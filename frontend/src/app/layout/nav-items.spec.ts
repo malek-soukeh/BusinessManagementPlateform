@@ -18,6 +18,15 @@ describe('visibleNavItems', () => {
       ['Tableau de bord', 'Clients', 'Produits', 'Stock', 'Commandes', 'Factures']);
   });
 
+  it('gives the reports and the audit log to the management only', () => {
+    for (const role of ['ADMIN', 'MANAGER'] as const) {
+      expect(labels(role)).toContain('Rapports');
+      expect(labels(role)).toContain('Journal d\'audit');
+    }
+    expect(labels('EMPLOYEE')).not.toContain('Rapports');
+    expect(labels('EMPLOYEE')).not.toContain('Journal d\'audit');
+  });
+
   it('shows nothing when nobody is logged in', () => {
     expect(visibleNavItems(null)).toEqual([]);
   });
@@ -29,8 +38,8 @@ describe('visibleNavItems', () => {
     expect(groups('ADMIN')).toEqual([
       '-: Tableau de bord',
       'Gestion: Clients, Produits, Catégories, Stock',
-      'Ventes: Commandes, Factures',
-      'Administration: Utilisateurs'
+      'Ventes: Commandes, Factures, Rapports',
+      'Administration: Utilisateurs, Journal d\'audit'
     ]);
     expect(groups('EMPLOYEE')).toEqual([
       '-: Tableau de bord',

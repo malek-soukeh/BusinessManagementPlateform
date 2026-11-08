@@ -1,0 +1,312 @@
+<div class="page">
+  <app-page-header
+    title="Rapports"
+    subtitle="Ventes, produits, stock et commandes de l'entreprise."
+    [breadcrumbs]="[{ label: 'Ventes' }, { label: 'Rapports' }]"
+  >
+    <button id="refresh-button" mat-stroked-button type="button" (click)="refresh()" [disabled]="refreshing">
+      <mat-icon>refresh</mat-icon>
+      Actualiser
+    </button>
+  </app-page-header>
+
+  <!-- Period -->
+  <mat-card class="period-card">
+    <form class="period-form" [formGroup]="form" (ngSubmit)="apply()">
+      <mat-form-field appearance="outline" class="field-sm" subscriptSizing="dynamic">
+        <mat-label>Vue</mat-label>
+        <mat-select formControlName="granularity" (selectionChange)="onGranularityChange()">
+          <mat-option *ngFor="let granularity of granularities" [value]="granularity.value">
+            {{ granularity.label }}
+          </mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="date-field" subscriptSizing="dynamic">
+        <mat-label>Du</mat-label>
+        <input id="period-from" matInput type="date" formControlName="from" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="date-field" subscriptSizing="dynamic">
+        <mat-label>Au</mat-label>
+        <input id="period-to" matInput type="date" formControlName="to" />
+      </mat-form-field>
+
+      <button id="apply-button" mat-flat-button color="primary" type="submit" [disabled]="refreshing">Appliquer</button>
+    </form>
+    <p class="period-error" role="alert" *ngIf="periodError">{{ periodError }}</p>
+  </mat-card>
+
+  <mat-progress-bar mode="indeterminate" class="refresh-bar" *ngIf="refreshing && sales.data" aria-label="Actualisation en cours"></mat-progress-bar>
+
+  <!-- Sales of the period -->
+  <section class="kpis" *ngIf="sales.data as report" aria-label="Indicateurs de la période">
+    <mat-card class="kpi">
+      <span class="kpi-label">Ventes TTC</span>
+      <span class="kpi-value">{{ report.totalSales | number: '1.3-3' }} TND</span>
+      <span class="kpi-hint">{{ periodText }}</span>
+    </mat-card>
+    <mat-card class="kpi">
+      <span class="kpi-label">Factures émises</span>
+      <span class="kpi-value">{{ report.invoiceCount | number }}</span>
+      <span class="kpi-hint">Émises, en retard ou payées</span>
+    </mat-card>
+    <mat-card class="kpi">
+      <span class="kpi-label">Facture moyenne</span>
+      <span class="kpi-value">{{ averageInvoice === null ? '—' : (averageInvoice | number: '1.3-3') + ' TND' }}</span>
+      <span class="kpi-hint">Ventes TTC ÷ factures</span>
+    </mat-card>
+  </section>
+
+  <mat-card class="panel" id="sales-panel">
+    <h2 class="panel-title">Ventes {{ granularityLabel }}</h2>
+    <p class="panel-sub">Montants TTC des factures émises, en retard ou payées.</p>
+
+    <div class="skeleton-rows" *ngIf="sales.loading && !sales.data" aria-busy="true">
+      <app-skeleton width="100%" height="220px" radius="8px"></app-skeleton>
+    </div>
+
+    <div class="error-panel" role="alert" *ngIf="sales.error">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-message">{{ sales.error }}</span>
+      <button mat-stroked-button type="button" (click)="refresh()">Réessayer</button>
+    </div>
+
+    <ng-container *ngIf="sales.data as report">
+      <div class="chart-box" *ngIf="report.invoiceCount > 0 && salesChart as chart; else noSales">
+        <canvas
+          baseChart
+          [type]="'bar'"
+          [data]="chart.data"
+          [options]="chart.options"
+          role="img"
+          [attr.aria-label]="chart.description"
+        ></canvas>
+      </div>
+      <ng-template #noSales>
+        <p class="empty"><mat-icon aria-hidden="true">receipt_long</mat-icon>Aucune facture émise sur cette période.</p>
+      </ng-template>
+    </ng-container>
+  </mat-card>
+
+  <!-- Sales per product and per customer -->
+  <section class="grid-2">
+    <mat-card class="panel" id="product-sales">
+      <h2 class="panel-title">Ventes par produit</h2>
+      <p class="panel-sub">Quantités et montants HT, les plus vendus en premier.</p>
+
+      <ng-container
+        [ngTemplateOutlet]="listState"
+        [ngTemplateOutletContext]="{ $implicit: productSales, empty: 'Aucune vente sur cette période.' }"
+      ></ng-container>
+
+      <ng-container *ngIf="productSales.data as rows">
+        <div class="table-scroll" *ngIf="rows.length">
+          <table mat-table [dataSource]="rows" class="data-table">
+            <ng-container matColumnDef="product">
+              <th mat-header-cell *matHeaderCellDef>Produit</th>
+              <td mat-cell *matCellDef="let product">
+                {{ product.name }}
+                <div class="cell-sub">{{ product.reference }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="quantity">
+              <th mat-header-cell *matHeaderCellDef class="num">Quantité</th>
+              <td mat-cell *matCellDef="let product" class="num tabular">{{ product.quantitySold | number }}</td>
+            </ng-container>
+            <ng-container matColumnDef="amount">
+              <th mat-header-cell *matHeaderCellDef class="num">Montant HT</th>
+              <td mat-cell *matCellDef="let product" class="num tabular">{{ product.amountHt | number: '1.3-3' }}</td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="productColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: productColumns"></tr>
+          </table>
+        </div>
+      </ng-container>
+    </mat-card>
+
+    <mat-card class="panel" id="customer-sales">
+      <h2 class="panel-title">Ventes par client</h2>
+      <p class="panel-sub">Totaux TTC des factures, les plus élevés en premier.</p>
+
+      <ng-container
+        [ngTemplateOutlet]="listState"
+        [ngTemplateOutletContext]="{ $implicit: customerSales, empty: 'Aucune vente sur cette période.' }"
+      ></ng-container>
+
+      <ng-container *ngIf="customerSales.data as rows">
+        <div class="table-scroll" *ngIf="rows.length">
+          <table mat-table [dataSource]="rows" class="data-table">
+            <ng-container matColumnDef="customer">
+              <th mat-header-cell *matHeaderCellDef>Client</th>
+              <td mat-cell *matCellDef="let customer">
+                {{ customer.customerName }}
+                <div class="cell-sub" *ngIf="customer.company">{{ customer.company }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="invoices">
+              <th mat-header-cell *matHeaderCellDef class="num">Factures</th>
+              <td mat-cell *matCellDef="let customer" class="num tabular">{{ customer.invoiceCount | number }}</td>
+            </ng-container>
+            <ng-container matColumnDef="total">
+              <th mat-header-cell *matHeaderCellDef class="num">Total TTC</th>
+              <td mat-cell *matCellDef="let customer" class="num tabular">{{ customer.total | number: '1.3-3' }}</td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="customerColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: customerColumns"></tr>
+          </table>
+        </div>
+      </ng-container>
+    </mat-card>
+  </section>
+
+  <!-- Best and least sold products -->
+  <section class="grid-2">
+    <mat-card class="panel" id="best-sellers">
+      <h2 class="panel-title">Produits les plus vendus</h2>
+      <p class="panel-sub">Top 5 en quantité sur la période.</p>
+
+      <ng-container
+        [ngTemplateOutlet]="listState"
+        [ngTemplateOutletContext]="{ $implicit: bestSellers, empty: 'Aucune vente sur cette période.' }"
+      ></ng-container>
+
+      <ul class="rank-list" *ngIf="bestSellers.data?.length">
+        <li class="rank-row" *ngFor="let product of bestSellers.data; let i = index; trackBy: trackByProduct">
+          <span class="rank-index">{{ i + 1 }}</span>
+          <div class="rank-main">
+            <span class="rank-title">{{ product.name }}</span>
+            <span class="rank-sub">{{ product.reference }}</span>
+          </div>
+          <div class="rank-side">
+            <strong class="tabular">{{ product.quantitySold | number }}</strong>
+            <span class="rank-sub">{{ product.amountHt | number: '1.3-3' }} TND HT</span>
+          </div>
+        </li>
+      </ul>
+    </mat-card>
+
+    <mat-card class="panel" id="least-sold">
+      <h2 class="panel-title">Produits les moins vendus</h2>
+      <p class="panel-sub">Produits actifs, ceux sans aucune vente en premier.</p>
+
+      <ng-container
+        [ngTemplateOutlet]="listState"
+        [ngTemplateOutletContext]="{ $implicit: leastSold, empty: 'Aucun produit actif.' }"
+      ></ng-container>
+
+      <ul class="rank-list" *ngIf="leastSold.data?.length">
+        <li class="rank-row" *ngFor="let product of leastSold.data; let i = index; trackBy: trackByProduct">
+          <span class="rank-index">{{ i + 1 }}</span>
+          <div class="rank-main">
+            <span class="rank-title">{{ product.name }}</span>
+            <span class="rank-sub">{{ product.reference }}</span>
+          </div>
+          <div class="rank-side">
+            <strong class="tabular">{{ product.quantitySold | number }}</strong>
+            <span class="rank-sub">vendu(s)</span>
+          </div>
+        </li>
+      </ul>
+    </mat-card>
+  </section>
+
+  <!-- Orders and stock -->
+  <section class="grid-2">
+    <mat-card class="panel" id="orders-by-status">
+      <h2 class="panel-title">Commandes par statut</h2>
+      <p class="panel-sub">Toutes les commandes, quelle que soit la date.</p>
+
+      <div class="skeleton-rows" *ngIf="orders.loading && !orders.data" aria-busy="true">
+        <app-skeleton width="100%" height="200px" radius="8px"></app-skeleton>
+      </div>
+
+      <div class="error-panel" role="alert" *ngIf="orders.error">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span class="error-message">{{ orders.error }}</span>
+        <button mat-stroked-button type="button" (click)="refresh()">Réessayer</button>
+      </div>
+
+      <ng-container *ngIf="orders.data as data">
+        <div class="chart-box small" *ngIf="data.total > 0 && ordersChart as chart; else noOrders">
+          <canvas
+            baseChart
+            [type]="'bar'"
+            [data]="chart.data"
+            [options]="chart.options"
+            role="img"
+            [attr.aria-label]="chart.description"
+          ></canvas>
+        </div>
+        <ng-template #noOrders>
+          <p class="empty"><mat-icon aria-hidden="true">shopping_cart</mat-icon>Aucune commande pour le moment.</p>
+        </ng-template>
+      </ng-container>
+    </mat-card>
+
+    <mat-card class="panel" id="stock-alerts">
+      <h2 class="panel-title">Stock</h2>
+      <p class="panel-sub">Produits actifs en rupture ou au seuil minimum.</p>
+
+      <div class="skeleton-rows" *ngIf="stock.loading && !stock.data" aria-busy="true">
+        <app-skeleton *ngFor="let row of skeletonRows" width="100%" height="14px"></app-skeleton>
+      </div>
+
+      <div class="error-panel" role="alert" *ngIf="stock.error">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span class="error-message">{{ stock.error }}</span>
+        <button mat-stroked-button type="button" (click)="refresh()">Réessayer</button>
+      </div>
+
+      <ng-container *ngIf="stock.data as alerts">
+        <h3 class="sub-title">Ruptures ({{ alerts.outOfStock.length }})</h3>
+        <p class="empty" *ngIf="!alerts.outOfStock.length">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>Aucun produit en rupture.
+        </p>
+        <ul class="rank-list scrollable" id="out-of-stock" *ngIf="alerts.outOfStock.length">
+          <li class="rank-row" *ngFor="let item of alerts.outOfStock; trackBy: trackByProduct">
+            <div class="rank-main">
+              <span class="rank-title">{{ item.name }}</span>
+              <span class="rank-sub">{{ item.reference }}</span>
+            </div>
+            <span class="status-chip tone-danger">Rupture</span>
+          </li>
+        </ul>
+
+        <h3 class="sub-title">Stock bas ({{ alerts.lowStock.length }})</h3>
+        <p class="empty" *ngIf="!alerts.lowStock.length">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>Aucun produit au seuil minimum.
+        </p>
+        <ul class="rank-list scrollable" id="low-stock" *ngIf="alerts.lowStock.length">
+          <li class="rank-row" *ngFor="let item of alerts.lowStock; trackBy: trackByProduct">
+            <div class="rank-main">
+              <span class="rank-title">{{ item.name }}</span>
+              <span class="rank-sub">{{ item.reference }}</span>
+            </div>
+            <div class="rank-side">
+              <strong class="tabular">{{ item.quantity }} / {{ item.minimumStock }} min.</strong>
+              <span class="status-chip tone-warning">Stock bas</span>
+            </div>
+          </li>
+        </ul>
+      </ng-container>
+    </mat-card>
+  </section>
+
+  <!-- Loading, error and empty states shared by the lists -->
+  <ng-template #listState let-section let-empty="empty">
+    <div class="skeleton-rows" *ngIf="section.loading && !section.data" aria-busy="true">
+      <app-skeleton *ngFor="let row of skeletonRows" width="100%" height="14px"></app-skeleton>
+    </div>
+
+    <div class="error-panel" role="alert" *ngIf="section.error">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-message">{{ section.error }}</span>
+      <button mat-stroked-button type="button" (click)="refresh()">Réessayer</button>
+    </div>
+
+    <p class="empty" *ngIf="section.data && section.data.length === 0">
+      <mat-icon aria-hidden="true">inbox</mat-icon>{{ empty }}
+    </p>
+  </ng-template>
+</div>

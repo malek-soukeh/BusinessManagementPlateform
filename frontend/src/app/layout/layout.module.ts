@@ -43,9 +43,19 @@ export const layoutRoutes: Routes = [
         loadChildren: () => import('../features/categories/categories.module').then(m => m.CategoriesModule)
       },
       {
+        path: 'reports',
+        canActivate: [roleGuard(['ADMIN', 'MANAGER'])],
+        loadChildren: () => import('../features/reports/reports.module').then(m => m.ReportsModule)
+      },
+      {
         path: 'users',
         canActivate: [roleGuard(['ADMIN'])],
         loadChildren: () => import('../features/users/users.module').then(m => m.UsersModule)
+      },
+      {
+        path: 'audit-logs',
+        canActivate: [roleGuard(['ADMIN', 'MANAGER'])],
+        loadChildren: () => import('../features/audit-logs/audit-logs.module').then(m => m.AuditLogsModule)
       },
       {
         path: 'profile',
