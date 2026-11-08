@@ -31,6 +31,19 @@ export class AuthService {
     return this.http.post<void>(`${environment.apiUrl}/auth/change-password`, payload);
   }
 
+  /**
+   * Logout asked by the user: the server revokes the token, then the session ends here.
+   * The call is subscribed before the session is cleared, so that it still carries the token;
+   * its answer is not awaited, and a failure (server down) does not keep the user logged in.
+   */
+  signOut(): void {
+    if (this.token) {
+      this.http.post<void>(`${environment.apiUrl}/auth/logout`, null).subscribe({ error: () => undefined });
+    }
+    this.logout();
+  }
+
+  /** Ends the session here only (expired or refused token): the server is not called. */
   logout(): void {
     this.removeStoredSession();
     this.sessionSubject.next(null);

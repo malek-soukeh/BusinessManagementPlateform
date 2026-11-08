@@ -17,7 +17,7 @@ describe('ProfileComponent', () => {
     role: 'MANAGER', status: 'ACTIVE'
   };
 
-  let auth: { role: Role; expiresAt: Date; me: jasmine.Spy; logout: jasmine.Spy; changePassword: jasmine.Spy };
+  let auth: { role: Role; expiresAt: Date; me: jasmine.Spy; signOut: jasmine.Spy; changePassword: jasmine.Spy };
   let router: Router;
   let snackBar: MatSnackBar;
 
@@ -26,7 +26,7 @@ describe('ProfileComponent', () => {
       role,
       expiresAt: new Date(2026, 9, 21, 15, 30),
       me: jasmine.createSpy('me').and.returnValue(me),
-      logout: jasmine.createSpy('logout'),
+      signOut: jasmine.createSpy('signOut'),
       changePassword: jasmine.createSpy('changePassword').and.returnValue(of(undefined))
     };
     TestBed.configureTestingModule({
@@ -153,7 +153,7 @@ describe('ProfileComponent', () => {
 
     fixture.nativeElement.querySelector('#profile-logout').click();
 
-    expect(auth.logout).toHaveBeenCalled();
+    expect(auth.signOut).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 

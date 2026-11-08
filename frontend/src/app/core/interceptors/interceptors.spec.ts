@@ -86,6 +86,17 @@ describe('HTTP interceptors', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
+  it('does not redirect a second time on a 401 from the logout call', () => {
+    http.post(`${environment.apiUrl}/auth/logout`, null).subscribe({ error: () => undefined });
+
+    controller
+      .expectOne(`${environment.apiUrl}/auth/logout`)
+      .flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authStub.logout).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('lets the other errors reach the caller without ending the session', () => {
     let status = 0;
 

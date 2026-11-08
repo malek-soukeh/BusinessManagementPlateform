@@ -70,7 +70,7 @@ export class ShellComponent {
   }
 
   logout(): void {
-    this.auth.logout();
+    this.auth.signOut();
     this.router.navigate(['/login']);
   }
 

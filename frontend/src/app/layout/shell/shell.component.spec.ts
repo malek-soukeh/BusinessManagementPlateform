@@ -17,7 +17,7 @@ describe('ShellComponent', () => {
     phone: null, role: 'MANAGER', status: 'ACTIVE'
   };
 
-  let auth: { role: Role | null; me: jasmine.Spy; logout: jasmine.Spy };
+  let auth: { role: Role | null; me: jasmine.Spy; signOut: jasmine.Spy };
   let router: Router;
 
   function create(role: Role | null, meFails = false): ComponentFixture<ShellComponent> {
@@ -25,7 +25,7 @@ describe('ShellComponent', () => {
       role,
       me: jasmine.createSpy('me').and.returnValue(
         meFails ? throwError(() => new Error('boom')) : of(profile)),
-      logout: jasmine.createSpy('logout')
+      signOut: jasmine.createSpy('signOut')
     };
     TestBed.configureTestingModule({
       declarations: [ShellComponent],
@@ -102,7 +102,7 @@ describe('ShellComponent', () => {
 
     (openMenu(fixture).querySelector('#logout-button') as HTMLButtonElement).click();
 
-    expect(auth.logout).toHaveBeenCalled();
+    expect(auth.signOut).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
