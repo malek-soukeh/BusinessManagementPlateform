@@ -49,6 +49,8 @@ const RULES: Rule[] = [
     () => 'Opération impossible : ces données sont liées à d\'autres enregistrements.'],
   ['INVALID_PARAMETER', /^Invalid value for parameter '(.+)'$/, name => `Valeur invalide pour le paramètre « ${name} ».`,
     'Une valeur envoyée est invalide.'],
+  ['INVALID_SORT_PROPERTY', /^Unknown sort property: (.+)$/, name => `Tri impossible sur la colonne « ${name} ».`,
+    'Tri impossible sur cette colonne.'],
   ['CONCURRENT_MODIFICATION', /modified by someone else/,
     () => 'Cet élément a été modifié entre-temps : rechargez la page et réessayez.'],
   ['RESOURCE_NOT_FOUND', /^(\w+) not found with id (\d+)$/, () => 'Élément introuvable : il a peut-être été supprimé.'],
@@ -132,7 +134,13 @@ const RULES: Rule[] = [
   // Password change
   ['INVALID_CURRENT_PASSWORD', /^Current password is incorrect/, () => 'Le mot de passe actuel est incorrect.'],
   ['NEW_PASSWORD_SAME_AS_CURRENT', /^The new password must be different/,
-    () => 'Le nouveau mot de passe doit être différent de l\'actuel.']
+    () => 'Le nouveau mot de passe doit être différent de l\'actuel.'],
+
+  // Reports
+  ['INVALID_PERIOD', /^The start of the period/, () => 'La date de début doit précéder la date de fin.'],
+  ['PERIOD_TOO_LONG', /^The (?:daily )?report covers at most (\d+) (days|months)/,
+    (max, unit) => `Période trop longue : ${max} ${unit === 'days' ? 'jours' : 'mois'} au maximum.`,
+    'Période trop longue pour ce rapport : réduisez-la.']
 ];
 
 /** The French sentence of a rule; the one without details when the message did not give them all. */

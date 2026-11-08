@@ -2,6 +2,8 @@ package com.businessmanagementplateform.backend.exception;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.data.core.TypeInformation;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -9,6 +11,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.authentication.BadCredentialsException;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -89,5 +92,27 @@ class GlobalExceptionHandlerTest {
         assertThat(body.timestamp()).isBetween(before, Instant.now());
         assertThat(body.path()).isEqualTo("/api/customers");
         assertThat(body.status()).isEqualTo(409);
+    }
+
+    @Test
+    void handleUnknownSortProperty_answers400WithItsCode() {
+        PropertyReferenceException exception = new PropertyReferenceException(
+                "foo", TypeInformation.of(Object.class), List.of());
+
+        ResponseEntity<ApiError> response = handler.handleUnknownSortProperty(exception, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().code()).isEqualTo(ErrorCode.INVALID_SORT_PROPERTY);
+        assertThat(response.getBody().message()).isEqualTo("Unknown sort property: foo");
+    }
+
+    @Test
+    void handleInvalidRequest_answers400WithTheCodeOfTheException() {
+        ResponseEntity<ApiError> response = handler.handleInvalidRequest(
+                new InvalidRequestException(ErrorCode.PERIOD_TOO_LONG, "Too long"), request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().code()).isEqualTo(ErrorCode.PERIOD_TOO_LONG);
+        assertThat(response.getBody().message()).isEqualTo("Too long");
     }
 }

@@ -73,6 +73,31 @@ describe('AuthService', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
+  it('asks the server to revoke the token when the user signs out, then ends the session', () => {
+    setup();
+    service.login(credentials).subscribe();
+    http.expectOne(loginUrl).flush(response);
+
+    service.signOut();
+
+    const logout = http.expectOne(`${environment.apiUrl}/auth/logout`);
+    expect(logout.request.method).toBe('POST');
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    // A failure of the call (server down) changes nothing: the user is already logged out.
+    logout.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    expect(service.isAuthenticated()).toBeFalse();
+  });
+
+  it('does not call the server on sign out when nobody is logged in', () => {
+    setup();
+
+    service.signOut();
+
+    http.expectNone(`${environment.apiUrl}/auth/logout`);
+    expect(service.isAuthenticated()).toBeFalse();
+  });
+
   it('restores a valid session found in the storage', () => {
     localStorage.setItem(
       STORAGE_KEY,

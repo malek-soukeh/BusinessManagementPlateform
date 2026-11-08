@@ -4,6 +4,7 @@ import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.PaymentResponse;
 import com.businessmanagementplateform.backend.service.PaymentService;
 import jakarta.validation.Valid;
+import com.businessmanagementplateform.backend.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +25,7 @@ import java.util.List;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final CurrentUser currentUser;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -36,16 +38,8 @@ public class PaymentController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
-    public List<PaymentResponse> findByInvoice(@PathVariable Long invoiceId,
-                                               Authentication authentication) {
-        return paymentService.findByInvoice(invoiceId, ownerFilter(authentication));
+    public List<PaymentResponse> findByInvoice(@PathVariable Long invoiceId) {
+        return paymentService.findByInvoice(invoiceId, currentUser.ownerFilter());
     }
 
-    /** ADMIN and MANAGER see every payment; an EMPLOYEE only those of invoices of his own orders. */
-    private String ownerFilter(Authentication authentication) {
-        boolean seesAll = authentication.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .anyMatch(role -> role.equals("ROLE_ADMIN") || role.equals("ROLE_MANAGER"));
-        return seesAll ? null : authentication.getName();
-    }
 }

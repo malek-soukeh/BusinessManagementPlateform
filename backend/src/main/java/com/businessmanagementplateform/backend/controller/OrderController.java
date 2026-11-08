@@ -8,6 +8,7 @@ import com.businessmanagementplateform.backend.dto.UpdateOrderStatusRequest;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.service.OrderService;
 import jakarta.validation.Valid;
+import com.businessmanagementplateform.backend.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final CurrentUser currentUser;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -47,15 +49,14 @@ public class OrderController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) OrderStatus status,
             @RequestParam(required = false) Long customerId,
-            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
-            Authentication authentication) {
-        return orderService.findAll(q, status, customerId, ownerFilter(authentication), pageable);
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return orderService.findAll(q, status, customerId, currentUser.ownerFilter(), pageable);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
-    public OrderResponse findById(@PathVariable Long id, Authentication authentication) {
-        return orderService.findById(id, ownerFilter(authentication));
+    public OrderResponse findById(@PathVariable Long id) {
+        return orderService.findById(id, currentUser.ownerFilter());
     }
 
     @PutMapping("/{id}")
@@ -73,11 +74,4 @@ public class OrderController {
         return orderService.changeStatus(id, request.status(), authentication.getName());
     }
 
-    /** ADMIN and MANAGER see every order; an EMPLOYEE only sees the orders he created. */
-    private String ownerFilter(Authentication authentication) {
-        boolean seesAll = authentication.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .anyMatch(role -> role.equals("ROLE_ADMIN") || role.equals("ROLE_MANAGER"));
-        return seesAll ? null : authentication.getName();
-    }
 }

@@ -12,8 +12,8 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
 
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
-      const isLogin = request.url.endsWith('/auth/login');
-      if (error.status === 401 && !isLogin) {
+      const isAuthCall = request.url.endsWith('/auth/login') || request.url.endsWith('/auth/logout');
+      if (error.status === 401 && !isAuthCall) {
         auth.logout();
         const returnUrl = router.url === '/' || router.url.startsWith('/login') ? null : router.url;
         router.navigate(['/login'], { queryParams: returnUrl ? { returnUrl } : {} });

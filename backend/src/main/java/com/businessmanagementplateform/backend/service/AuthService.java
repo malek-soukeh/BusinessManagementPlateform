@@ -9,6 +9,7 @@ import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.repository.UserRepository;
 import com.businessmanagementplateform.backend.security.JwtService;
+import com.businessmanagementplateform.backend.security.TokenRevocationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -17,6 +18,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +32,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final TokenRevocationService tokenRevocationService;
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
@@ -53,6 +57,11 @@ public class AuthService {
 
         String token = jwtService.generateToken(email, role);
         return new LoginResponse(token, "Bearer", jwtService.getExpirationSeconds(), email, role);
+    }
+
+    /** Ends the session: the token is refused from now on (the audit interceptor records the LOGOUT). */
+    public void logout(String tokenValue, Instant expiresAt) {
+        tokenRevocationService.revoke(tokenValue, expiresAt);
     }
 
     @Transactional(readOnly = true)

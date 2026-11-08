@@ -11,6 +11,8 @@ public enum ErrorCode {
     VALIDATION_FAILED,
     MALFORMED_REQUEST,
     INVALID_PARAMETER,
+    /** A sort on a property the resource does not have (e.g. {@code ?sort=foo}). */
+    INVALID_SORT_PROPERTY,
     UNAUTHENTICATED,
     INVALID_CREDENTIALS,
     ACCESS_DENIED,
@@ -61,5 +63,11 @@ public enum ErrorCode {
 
     // ----- Password change -----
     INVALID_CURRENT_PASSWORD,
-    NEW_PASSWORD_SAME_AS_CURRENT
+    NEW_PASSWORD_SAME_AS_CURRENT,
+
+    // ----- Reports -----
+    /** The start of the period is after its end. */
+    INVALID_PERIOD,
+    /** The period is longer than the report allows. */
+    PERIOD_TOO_LONG
 }

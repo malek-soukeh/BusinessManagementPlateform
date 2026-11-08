@@ -51,10 +51,12 @@ public final class AuditActionResolver {
 
         String resource = segments.get(0);
         if (resource.equals("auth")) {
-            boolean passwordChange = segments.size() == 2 && segments.get(1).equals("change-password");
-            return passwordChange
-                    ? Optional.of(new Resolved(AuditActions.CHANGE_PASSWORD, "USER", null, null))
-                    : Optional.empty();
+            String route = segments.size() == 2 ? segments.get(1) : "";
+            return switch (route) {
+                case "change-password" -> Optional.of(new Resolved(AuditActions.CHANGE_PASSWORD, "USER", null, null));
+                case "logout" -> Optional.of(new Resolved(AuditActions.LOGOUT, "USER", null, null));
+                default -> Optional.empty();
+            };
         }
 
         Long id = null;

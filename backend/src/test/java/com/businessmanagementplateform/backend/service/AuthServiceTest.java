@@ -8,6 +8,7 @@ import com.businessmanagementplateform.backend.enums.RoleType;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.repository.UserRepository;
 import com.businessmanagementplateform.backend.security.JwtService;
+import com.businessmanagementplateform.backend.security.TokenRevocationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -19,6 +20,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -141,5 +143,19 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.changePassword(EMAIL, new ChangePasswordRequest("Old@1234", "New@12345")))
                 .isInstanceOf(UsernameNotFoundException.class);
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    // ---------- logout ----------
+
+    @Mock
+    private TokenRevocationService tokenRevocationService;
+
+    @Test
+    void logout_revokesThePresentedTokenUntilItExpires() {
+        Instant expiresAt = Instant.parse("2026-11-08T20:00:00Z");
+
+        authService.logout("header.payload.signature", expiresAt);
+
+        verify(tokenRevocationService).revoke("header.payload.signature", expiresAt);
     }
 }

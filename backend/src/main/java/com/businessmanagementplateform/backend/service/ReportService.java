@@ -13,6 +13,8 @@ import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.ProductStatus;
 import com.businessmanagementplateform.backend.enums.SalesGranularity;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
+import com.businessmanagementplateform.backend.exception.InvalidRequestException;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.SalesReportRepository;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -49,6 +52,10 @@ public class ReportService {
     /** Default period for the monthly view: 12 months including the current one. */
     static final int DEFAULT_MONTH_RANGE = 11;
     static final int MAX_LIMIT = 50;
+    /** The daily view returns one point per day: the period is bounded to keep the answer small. */
+    static final int MAX_DAYS = 366;
+    /** The monthly view and the product / customer rankings cover at most five years. */
+    static final int MAX_MONTHS = 60;
 
     private final SalesReportRepository salesReports;
     private final OrderRepository orders;
@@ -62,6 +69,7 @@ public class ReportService {
                 : (granularity == SalesGranularity.MONTH
                         ? end.minusMonths(DEFAULT_MONTH_RANGE).withDayOfMonth(1)
                         : startOf(null, end));
+        checkPeriod(start, end, granularity);
 
         List<DailySalesRow> rows = salesReports.dailySales(SALES_STATUSES, start, end);
         List<SalesPointResponse> points = granularity == SalesGranularity.MONTH
@@ -79,7 +87,9 @@ public class ReportService {
     @Transactional(readOnly = true)
     public List<ProductSalesResponse> productSales(LocalDate from, LocalDate to) {
         LocalDate end = endOf(to);
-        return salesReports.productSales(SALES_STATUSES, startOf(from, end), end).stream()
+        LocalDate start = startOf(from, end);
+        checkPeriod(start, end, SalesGranularity.MONTH);
+        return salesReports.productSales(SALES_STATUSES, start, end).stream()
                 .sorted(Comparator.comparing(ProductSalesResponse::quantitySold, Comparator.reverseOrder()))
                 .toList();
     }
@@ -113,7 +123,9 @@ public class ReportService {
     @Transactional(readOnly = true)
     public List<CustomerSalesResponse> customerSales(LocalDate from, LocalDate to) {
         LocalDate end = endOf(to);
-        return salesReports.customerSales(SALES_STATUSES, startOf(from, end), end).stream()
+        LocalDate start = startOf(from, end);
+        checkPeriod(start, end, SalesGranularity.MONTH);
+        return salesReports.customerSales(SALES_STATUSES, start, end).stream()
                 .sorted(Comparator.comparing(CustomerSalesResponse::total, Comparator.reverseOrder()))
                 .toList();
     }
@@ -191,6 +203,30 @@ public class ReportService {
     private StockItemResponse stockItem(Product product) {
         return new StockItemResponse(product.getId(), product.getReference(), product.getName(),
                 product.getQuantity(), product.getMinimumStock());
+    }
+
+    /**
+     * Refuses a reversed period, and a period longer than the report allows (the same bounds as the
+     * screen: {@value #MAX_DAYS} days per day, {@value #MAX_MONTHS} months per month).
+     */
+    private void checkPeriod(LocalDate start, LocalDate end, SalesGranularity granularity) {
+        if (start.isAfter(end)) {
+            throw new InvalidRequestException(ErrorCode.INVALID_PERIOD,
+                    "The start of the period (" + start + ") is after its end (" + end + ")");
+        }
+        if (granularity == SalesGranularity.DAY) {
+            long days = ChronoUnit.DAYS.between(start, end) + 1;
+            if (days > MAX_DAYS) {
+                throw new InvalidRequestException(ErrorCode.PERIOD_TOO_LONG,
+                        "The daily report covers at most " + MAX_DAYS + " days, " + days + " asked");
+            }
+        } else {
+            long months = ChronoUnit.MONTHS.between(YearMonth.from(start), YearMonth.from(end)) + 1;
+            if (months > MAX_MONTHS) {
+                throw new InvalidRequestException(ErrorCode.PERIOD_TOO_LONG,
+                        "The report covers at most " + MAX_MONTHS + " months, " + months + " asked");
+            }
+        }
     }
 
     private LocalDate endOf(LocalDate to) {

@@ -51,6 +51,22 @@ describe('translateApiError', () => {
     expect(translateApiError('NEW_PASSWORD_SAME_AS_CURRENT', 'anything')).toContain('différent');
   });
 
+  it('translates a sort on an unknown column', () => {
+    expect(translateApiError('INVALID_SORT_PROPERTY', 'Unknown sort property: foo'))
+      .toBe('Tri impossible sur la colonne « foo ».');
+    expect(translateApiError('INVALID_SORT_PROPERTY', 'Another wording')).toBe('Tri impossible sur cette colonne.');
+  });
+
+  it('translates the errors of the report period', () => {
+    expect(translateApiError('INVALID_PERIOD', 'The start of the period (2026-05-01) is after its end (2026-04-01)'))
+      .toBe('La date de début doit précéder la date de fin.');
+    expect(translateApiError('PERIOD_TOO_LONG', 'The daily report covers at most 366 days, 400 asked'))
+      .toBe('Période trop longue : 366 jours au maximum.');
+    expect(translateApiError('PERIOD_TOO_LONG', 'The report covers at most 60 months, 61 asked'))
+      .toBe('Période trop longue : 60 mois au maximum.');
+    expect(translateApiError('PERIOD_TOO_LONG', 'Another wording')).toBe('Période trop longue pour ce rapport : réduisez-la.');
+  });
+
   it('is null when neither the code nor the message is known', () => {
     expect(translateApiError('CONFLICT', 'Something new')).toBeNull();
     expect(translateApiError(undefined, 'Something new')).toBeNull();

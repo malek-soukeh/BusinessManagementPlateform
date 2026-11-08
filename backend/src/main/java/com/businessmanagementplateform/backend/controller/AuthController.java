@@ -5,10 +5,13 @@ import com.businessmanagementplateform.backend.dto.LoginRequest;
 import com.businessmanagementplateform.backend.dto.LoginResponse;
 import com.businessmanagementplateform.backend.dto.UserProfileResponse;
 import com.businessmanagementplateform.backend.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +34,19 @@ public class AuthController {
     @GetMapping("/me")
     public UserProfileResponse me(Authentication authentication) {
         return authService.getProfile(authentication.getName());
+    }
+
+    /**
+     * Ends the session on the server: the token is refused until it expires, even if it was copied.
+     * Recorded as LOGOUT in the audit trail.
+     */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Se déconnecter",
+            description = "Révoque le jeton présenté : toute requête suivante avec ce jeton reçoit 401. "
+                    + "Une déconnexion répétée est sans effet supplémentaire.")
+    public void logout(@AuthenticationPrincipal Jwt jwt) {
+        authService.logout(jwt.getTokenValue(), jwt.getExpiresAt());
     }
 
     /** Any logged-in user changes his own password (the route is not public: the token identifies him). */

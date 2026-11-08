@@ -1,0 +1,454 @@
+===== backend/src/main/java/com/businessmanagementplateform/backend/controller/AuthController.java =====
+package com.businessmanagementplateform.backend.controller;
+
+import com.businessmanagementplateform.backend.dto.ChangePasswordRequest;
+import com.businessmanagementplateform.backend.dto.LoginRequest;
+import com.businessmanagementplateform.backend.dto.LoginResponse;
+import com.businessmanagementplateform.backend.dto.UserProfileResponse;
+import com.businessmanagementplateform.backend.service.AuthService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final AuthService authService;
+
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
+
+    @GetMapping("/me")
+    public UserProfileResponse me(Authentication authentication) {
+        return authService.getProfile(authentication.getName());
+    }
+
+    /** Any logged-in user changes his own password (the route is not public: the token identifies him). */
+    @PostMapping("/change-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(Authentication authentication, @Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(authentication.getName(), request);
+    }
+}
+
+===== backend/src/main/java/com/businessmanagementplateform/backend/service/AuthService.java =====
+package com.businessmanagementplateform.backend.service;
+
+import com.businessmanagementplateform.backend.dto.ChangePasswordRequest;
+import com.businessmanagementplateform.backend.dto.LoginRequest;
+import com.businessmanagementplateform.backend.dto.LoginResponse;
+import com.businessmanagementplateform.backend.dto.UserProfileResponse;
+import com.businessmanagementplateform.backend.entity.User;
+import com.businessmanagementplateform.backend.exception.ConflictException;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
+import com.businessmanagementplateform.backend.repository.UserRepository;
+import com.businessmanagementplateform.backend.security.JwtService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private static final String LOGIN_PATH = "/api/auth/login";
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
+
+    @Transactional(readOnly = true)
+    public LoginResponse login(LoginRequest request) {
+        String email = request.email().trim().toLowerCase();
+
+        try {
+            authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
+        } catch (AuthenticationException ex) {
+            // Who tried and when, never the password. The login route is public: the user is not known yet.
+            auditService.record(new AuditEntry(email, AuditActions.LOGIN_FAILED, "USER", null, null,
+                    "POST", LOGIN_PATH, "Invalid credentials or inactive account"));
+            throw ex;
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));
+        String role = user.getRole().getName().name();
+
+        auditService.record(new AuditEntry(email, AuditActions.LOGIN, "USER", user.getId(), email,
+                "POST", LOGIN_PATH, null));
+
+        String token = jwtService.generateToken(email, role);
+        return new LoginResponse(token, "Bearer", jwtService.getExpirationSeconds(), email, role);
+    }
+
+    @Transactional(readOnly = true)
+    public UserProfileResponse getProfile(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        return new UserProfileResponse(
+                user.getId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getEmail(),
+                user.getPhone(),
+                user.getRole().getName().name(),
+                user.getStatus().name());
+    }
+
+    /**
+     * Changes the password of the logged-in user. The current password is asked again so that a stolen
+     * token alone is not enough to take the account over. Refusals are 409 (a business rule), never 401:
+     * the frontend would take a 401 for an expired session and log the user out.
+     */
+    @Transactional
+    public void changePassword(String email, ChangePasswordRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new ConflictException(ErrorCode.INVALID_CURRENT_PASSWORD, "Current password is incorrect");
+        }
+        if (request.newPassword().equals(request.currentPassword())) {
+            throw new ConflictException(ErrorCode.NEW_PASSWORD_SAME_AS_CURRENT,
+                    "The new password must be different from the current one");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+}
+
+===== backend/src/main/java/com/businessmanagementplateform/backend/exception/GlobalExceptionHandler.java =====
+package com.businessmanagementplateform.backend.exception;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.time.Instant;
+import java.util.stream.Collectors;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex,
+                                                         HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_CREDENTIALS,
+                "Invalid credentials or inactive account", request);
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(ResourceNotFoundException ex,
+                                                   HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, ex.getCode(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiError> handleConflict(ConflictException ex,
+                                                   HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleOptimisticLock(ObjectOptimisticLockingFailureException ex,
+                                                         HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.CONCURRENT_MODIFICATION,
+                "The resource was modified by someone else: reload it and try again", request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(DataIntegrityViolationException ex,
+                                                        HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.DATA_INTEGRITY_VIOLATION,
+                "Data integrity violation", request);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex,
+                                                     HttpServletRequest request) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED, message, request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                       HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER,
+                "Invalid value for parameter '" + ex.getName() + "'", request);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex,
+                                                         HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ErrorCode.MALFORMED_REQUEST,
+                "Malformed or missing request body", request);
+    }
+
+    private ResponseEntity<ApiError> build(HttpStatus status, ErrorCode code, String message,
+                                           HttpServletRequest request) {
+        ApiError body = new ApiError(Instant.now(), status.value(), status.name(), code,
+                message, request.getRequestURI());
+        return ResponseEntity.status(status).body(body);
+    }
+}
+
+===== backend/src/main/java/com/businessmanagementplateform/backend/exception/ErrorCode.java =====
+package com.businessmanagementplateform.backend.exception;
+
+/**
+ * Stable, machine-readable identifier of an API error (field {@code code} of the JSON error).
+ * The English {@code message} is meant for developers and may be reworded: clients rely on the code.
+ * A code is never renamed once it is published.
+ */
+public enum ErrorCode {
+
+    // ----- Generic -----
+    VALIDATION_FAILED,
+    MALFORMED_REQUEST,
+    INVALID_PARAMETER,
+    UNAUTHENTICATED,
+    INVALID_CREDENTIALS,
+    ACCESS_DENIED,
+    RESOURCE_NOT_FOUND,
+    /** A conflict that has no more specific code. */
+    CONFLICT,
+    CONCURRENT_MODIFICATION,
+    DATA_INTEGRITY_VIOLATION,
+
+    // ----- Customers, users, products -----
+    EMAIL_ALREADY_USED,
+    TAX_NUMBER_ALREADY_USED,
+    REFERENCE_ALREADY_USED,
+    CUSTOMER_INACTIVE,
+    PRODUCT_INACTIVE,
+    INSUFFICIENT_STOCK,
+
+    // ----- Categories -----
+    CATEGORY_NAME_ALREADY_USED,
+    CATEGORY_HAS_SUBCATEGORIES,
+    CATEGORY_USED_BY_PRODUCTS,
+    CATEGORY_IN_USE,
+    PARENT_CATEGORY_NOT_FOUND,
+    CATEGORY_CYCLE,
+
+    // ----- Orders -----
+    DUPLICATE_ORDER_PRODUCT,
+    ORDER_NOT_MODIFIABLE,
+    INVALID_ORDER_TRANSITION,
+    ORDER_HAS_ACTIVE_INVOICE,
+
+    // ----- Invoices and payments -----
+    ORDER_NOT_INVOICEABLE,
+    ORDER_ALREADY_INVOICED,
+    DISCOUNT_EXCEEDS_TOTAL,
+    DUE_DATE_BEFORE_ISSUE_DATE,
+    INVOICE_NOT_CANCELLABLE,
+    INVOICE_HAS_PAYMENTS,
+    INVOICE_NOT_PAYABLE,
+    PAYMENT_EXCEEDS_REMAINING,
+
+    // ----- Users -----
+    CANNOT_CHANGE_OWN_EMAIL,
+    CANNOT_CHANGE_OWN_ROLE,
+    CANNOT_DEACTIVATE_OWN_ACCOUNT,
+    CANNOT_DELETE_OWN_ACCOUNT,
+    USER_HAS_RECORDS,
+
+    // ----- Password change -----
+    INVALID_CURRENT_PASSWORD,
+    NEW_PASSWORD_SAME_AS_CURRENT
+}
+
+===== backend/src/main/resources/application.yml =====
+spring:
+  application:
+    name: enterprise-management-platform
+
+  config:
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:business_management}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+app:
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+  invoice:
+    tax-rate: ${INVOICE_TAX_RATE:19}
+    payment-terms-days: ${INVOICE_PAYMENT_TERMS_DAYS:30}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+    persist-authorization: true
+===== frontend/src/app/core/services/auth.service.ts =====
+import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { BehaviorSubject, Observable, tap } from 'rxjs';
+
+import { environment } from '../../../environments/environment';
+import { AuthSession, ChangePasswordPayload, LoginRequest, LoginResponse, Role, UserProfile } from '../models/auth.models';
+
+const STORAGE_KEY = 'bmp.session';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly sessionSubject = new BehaviorSubject<AuthSession | null>(this.readStoredSession());
+
+  /** Emits the current session, or null when nobody is logged in. */
+  readonly session$ = this.sessionSubject.asObservable();
+
+  constructor(private readonly http: HttpClient) {}
+
+  login(request: LoginRequest): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(`${environment.apiUrl}/auth/login`, request)
+      .pipe(tap(response => this.startSession(response)));
+  }
+
+  me(): Observable<UserProfile> {
+    return this.http.get<UserProfile>(`${environment.apiUrl}/auth/me`);
+  }
+
+  /** Changes the password of the logged-in user. Refused (409) when the current one is wrong. */
+  changePassword(payload: ChangePasswordPayload): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/auth/change-password`, payload);
+  }
+
+  logout(): void {
+    this.removeStoredSession();
+    this.sessionSubject.next(null);
+  }
+
+  get token(): string | null {
+    return this.currentSession()?.accessToken ?? null;
+  }
+
+  get role(): Role | null {
+    return this.currentSession()?.role ?? null;
+  }
+
+  get email(): string | null {
+    return this.currentSession()?.email ?? null;
+  }
+
+  /** End of the session (expiration of the token), or null when nobody is logged in. */
+  get expiresAt(): Date | null {
+    const session = this.currentSession();
+    return session ? new Date(session.expiresAt) : null;
+  }
+
+  isAuthenticated(): boolean {
+    return this.currentSession() !== null;
+  }
+
+  hasAnyRole(roles: Role[]): boolean {
+    const role = this.role;
+    return role !== null && roles.includes(role);
+  }
+
+  /** Returns the session, or logs out first when its token has expired. */
+  private currentSession(): AuthSession | null {
+    const session = this.sessionSubject.value;
+    if (session && session.expiresAt <= Date.now()) {
+      this.logout();
+      return null;
+    }
+    return session;
+  }
+
+  private startSession(response: LoginResponse): void {
+    const session: AuthSession = {
+      accessToken: response.accessToken,
+      email: response.email,
+      role: response.role,
+      expiresAt: Date.now() + response.expiresIn * 1000
+    };
+    this.storeSession(session);
+    this.sessionSubject.next(session);
+  }
+
+  private readStoredSession(): AuthSession | null {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        return null;
+      }
+      const session = JSON.parse(raw) as AuthSession;
+      return session.accessToken && session.expiresAt > Date.now() ? session : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private storeSession(session: AuthSession): void {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    } catch {
+      // Storage unavailable (private mode, quota): the session then lasts until the page is reloaded.
+    }
+  }
+
+  private removeStoredSession(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Nothing to clean up.
+    }
+  }
+}
+
