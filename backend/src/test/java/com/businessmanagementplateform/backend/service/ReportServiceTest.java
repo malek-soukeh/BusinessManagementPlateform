@@ -10,6 +10,8 @@ import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.ProductStatus;
 import com.businessmanagementplateform.backend.enums.SalesGranularity;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
+import com.businessmanagementplateform.backend.exception.InvalidRequestException;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.SalesReportRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,8 +28,10 @@ import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -165,5 +169,45 @@ class ReportServiceTest {
                 .quantity(quantity)
                 .minimumStock(minimumStock)
                 .build();
+    }
+
+    // ---------- period bounds ----------
+
+    @Test
+    void aReversedPeriodIsRefused() {
+        LocalDate from = LocalDate.of(2026, 10, 10);
+        LocalDate to = LocalDate.of(2026, 10, 1);
+
+        assertThatThrownBy(() -> service.salesByPeriod(SalesGranularity.DAY, from, to))
+                .isInstanceOf(InvalidRequestException.class)
+                .satisfies(error -> assertThat(((InvalidRequestException) error).getCode()).isEqualTo(ErrorCode.INVALID_PERIOD));
+        assertThatThrownBy(() -> service.productSales(from, to)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service.customerSales(from, to)).isInstanceOf(InvalidRequestException.class);
+        verifyNoInteractions(salesReports);
+    }
+
+    @Test
+    void theDailyViewCoversAtMost366Days() {
+        LocalDate to = LocalDate.of(2026, 10, 31);
+        when(salesReports.dailySales(any(), any(), any())).thenReturn(List.of());
+
+        assertThat(service.salesByPeriod(SalesGranularity.DAY, to.minusDays(365), to).points()).hasSize(366);
+        assertThatThrownBy(() -> service.salesByPeriod(SalesGranularity.DAY, to.minusDays(366), to))
+                .isInstanceOf(InvalidRequestException.class)
+                .satisfies(error -> assertThat(((InvalidRequestException) error).getCode()).isEqualTo(ErrorCode.PERIOD_TOO_LONG));
+    }
+
+    @Test
+    void theMonthlyViewAndTheRankingsCoverAtMost60Months() {
+        LocalDate to = LocalDate.of(2026, 10, 31);
+        LocalDate sixtyMonths = LocalDate.of(2021, 11, 1);
+        LocalDate sixtyOneMonths = LocalDate.of(2021, 10, 1);
+        when(salesReports.dailySales(any(), any(), any())).thenReturn(List.of());
+
+        assertThat(service.salesByPeriod(SalesGranularity.MONTH, sixtyMonths, to).points()).hasSize(60);
+        assertThatThrownBy(() -> service.salesByPeriod(SalesGranularity.MONTH, sixtyOneMonths, to))
+                .isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service.productSales(sixtyOneMonths, to)).isInstanceOf(InvalidRequestException.class);
+        assertThatThrownBy(() -> service.customerSales(sixtyOneMonths, to)).isInstanceOf(InvalidRequestException.class);
     }
 }

@@ -87,4 +87,18 @@ class AuditActionResolverTest {
         assertThat(AuditActionResolver.resolve("POST", null)).isEmpty();
         assertThat(AuditActionResolver.resolve(null, "/api/orders")).isEmpty();
     }
+
+    @Test
+    void aLogoutIsRecordedAsLogout() {
+        Resolved logout = resolve("POST", "/api/auth/logout");
+
+        assertThat(logout.action()).isEqualTo("LOGOUT");
+        assertThat(logout.entityType()).isEqualTo("USER");
+        assertThat(logout.entityId()).isNull();
+    }
+
+    @Test
+    void theLoginIsNotRecordedByTheRoute() {
+        assertThat(AuditActionResolver.resolve("POST", "/api/auth/login")).isEmpty();
+    }
 }

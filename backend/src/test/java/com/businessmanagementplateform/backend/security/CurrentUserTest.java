@@ -8,6 +8,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CurrentUserTest {
 
@@ -89,5 +90,29 @@ class CurrentUserTest {
 
         logInAnonymously();
         assertThat(currentUser.email()).isNull();
+    }
+
+    @Test
+    void administratorsAndManagersAreNotRestrictedToTheirOwnRecords() {
+        logInAs("ADMIN");
+        assertThat(currentUser.ownerFilter()).isNull();
+
+        logInAs("MANAGER");
+        assertThat(currentUser.ownerFilter()).isNull();
+    }
+
+    @Test
+    void anEmployeeIsRestrictedToHisOwnRecords() {
+        logInAs("EMPLOYEE");
+
+        assertThat(currentUser.ownerFilter()).isEqualTo("user@techdistrib.tn");
+    }
+
+    @Test
+    void theOwnerFilterNeverMeansEverythingWithoutAnAuthenticatedUser() {
+        assertThatThrownBy(currentUser::ownerFilter).isInstanceOf(IllegalStateException.class);
+
+        logInAnonymously();
+        assertThatThrownBy(currentUser::ownerFilter).isInstanceOf(IllegalStateException.class);
     }
 }

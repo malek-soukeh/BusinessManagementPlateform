@@ -8,13 +8,13 @@ import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
 import com.businessmanagementplateform.backend.service.InvoiceService;
 import jakarta.validation.Valid;
+import com.businessmanagementplateform.backend.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final CurrentUser currentUser;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -49,22 +50,14 @@ public class InvoiceController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) InvoiceStatus status,
             @RequestParam(required = false) PaymentStatus paymentStatus,
-            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
-            Authentication authentication) {
-        return invoiceService.findAll(q, status, paymentStatus, ownerFilter(authentication), pageable);
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return invoiceService.findAll(q, status, paymentStatus, currentUser.ownerFilter(), pageable);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
-    public InvoiceResponse findById(@PathVariable Long id, Authentication authentication) {
-        return invoiceService.findById(id, ownerFilter(authentication));
+    public InvoiceResponse findById(@PathVariable Long id) {
+        return invoiceService.findById(id, currentUser.ownerFilter());
     }
 
-    /** ADMIN and MANAGER see every invoice; an EMPLOYEE only sees invoices of orders he created. */
-    private String ownerFilter(Authentication authentication) {
-        boolean seesAll = authentication.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .anyMatch(role -> role.equals("ROLE_ADMIN") || role.equals("ROLE_MANAGER"));
-        return seesAll ? null : authentication.getName();
-    }
 }

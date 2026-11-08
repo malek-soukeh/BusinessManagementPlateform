@@ -39,6 +39,22 @@ public class CurrentUser {
         return authentication.getName();
     }
 
+    /**
+     * Owner restriction of the orders, invoices and payments: null for ADMIN and MANAGER (they see
+     * everything), the e-mail of the user for an EMPLOYEE (he only sees what comes from his own orders).
+     */
+    public String ownerFilter() {
+        if (hasAnyAuthority(MANAGEMENT_ROLES)) {
+            return null;
+        }
+        String email = email();
+        if (email == null) {
+            // Never "no restriction" by accident: these routes always require an authenticated user.
+            throw new IllegalStateException("No authenticated user to restrict the data to");
+        }
+        return email;
+    }
+
     private boolean hasAnyAuthority(Set<String> authorities) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
