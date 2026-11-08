@@ -1,27 +1,31 @@
 # Frontend
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 16.2.14.
+Application Angular 16 (NgModules, Angular Material) de la Business Management
+Platform. Le lancement complet du projet est décrit dans le
+[README à la racine](../README.md).
 
-## Development server
+## Commandes
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+| Commande | Effet |
+|---|---|
+| `npm ci` | installe les dépendances |
+| `npx ng serve` | serveur de développement sur http://localhost:4200 (API attendue sur http://localhost:8081/api) |
+| `npx ng test --watch=false --browsers=ChromeHeadless` | tests unitaires (Jasmine, Karma) |
+| `npx ng build` | build de production dans `dist/frontend` (API sur `/api`, même origine) |
 
-## Code scaffolding
+L'URL de l'API est dans `src/environments/` : `environment.development.ts` pour
+`ng serve`, `environment.ts` pour le build de production.
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+## Organisation
 
-## Build
+| Dossier | Contenu |
+|---|---|
+| `src/app/core` | services (authentification…), intercepteurs HTTP (jeton, 401), garde des routes, modèles, traduction des codes d'erreur |
+| `src/app/shared` | composants, pipes et utilitaires réutilisables |
+| `src/app/layout` | coquille de l'application : menu latéral, barre du haut |
+| `src/app/features` | un module chargé à la demande par écran : tableau de bord, clients, catégories, produits, stock, commandes, factures, rapports, journal d'audit, utilisateurs, profil, connexion |
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+## Image Docker
 
-## Running unit tests
-
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
-
-## Running end-to-end tests
-
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+Le `Dockerfile` construit l'application avec Node 18, puis la sert avec nginx
+(`nginx.conf`), qui transmet `/api` et Swagger au conteneur `backend`.

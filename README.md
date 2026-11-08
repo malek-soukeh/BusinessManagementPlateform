@@ -1,42 +1,216 @@
 # Business Management Platform
 
-Plateforme web centralisée de gestion commerciale pour PME : clients, produits,
-stocks, commandes, factures et paiements, avec tableau de bord et reporting.
+[![CI](https://github.com/malek-soukeh/BusinessManagementPlateform/actions/workflows/ci.yml/badge.svg)](https://github.com/malek-soukeh/BusinessManagementPlateform/actions/workflows/ci.yml)
+
+Plateforme web de gestion commerciale pour PME : clients, produits, stock,
+commandes, factures et paiements, avec un tableau de bord, des rapports de ventes
+et un journal d'audit.
 
 > Projet fictif basé sur le cas **TechDistrib**, PME tunisienne de distribution de
-> matériel informatique.
+> matériel informatique. Les montants sont en dinars tunisiens (3 décimales).
+
+## Sommaire
+
+- [Fonctionnalités](#fonctionnalités)
+- [Rôles et droits](#rôles-et-droits)
+- [Stack technique](#stack-technique)
+- [Démarrer avec Docker](#démarrer-avec-docker)
+- [Développement local](#développement-local)
+- [Tests et intégration continue](#tests-et-intégration-continue)
+- [API](#api)
+- [Structure du dépôt](#structure-du-dépôt)
+- [Documentation](#documentation)
+
+## Fonctionnalités
+
+| Module | Ce qu'il permet |
+|---|---|
+| Authentification | Connexion par JWT, profil, changement de mot de passe, déconnexion côté serveur (le jeton est révoqué) |
+| Tableau de bord | Chiffres clés : clients, produits en alerte de stock, commandes par statut, factures impayées et en retard, chiffre d'affaires encaissé et restant dû |
+| Clients | Création, recherche, modification, activation et désactivation |
+| Catégories | Arbre de catégories (catégorie parente) |
+| Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
+| Stock | Ajustements manuels et historique de chaque mouvement |
+| Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
+| Factures | Facturation d'une commande confirmée, TVA, remise, échéance ; passage automatique en `OVERDUE` chaque nuit |
+| Paiements | Paiements partiels ou complets d'une facture (espèces, virement, carte, chèque) |
+| Rapports | Ventes par jour ou par mois, classement des produits et des clients, meilleures et moins bonnes ventes, alertes de stock, commandes par statut |
+| Journal d'audit | Qui a fait quoi et quand : connexions (réussies ou non), déconnexions, chaque création, modification ou suppression |
+| Utilisateurs | Gestion des comptes et des rôles (administrateur seulement) |
+
+## Rôles et droits
+
+| | ADMIN | MANAGER | EMPLOYEE |
+|---|:---:|:---:|:---:|
+| Tableau de bord | tout | tout | ses propres commandes et factures |
+| Clients : consulter, créer, modifier | ✓ | ✓ | ✓ |
+| Clients : activer, désactiver, supprimer | ✓ | ✓ | |
+| Produits et stock : consulter | ✓ | ✓ | ✓ (sans le prix d'achat) |
+| Produits, catégories et stock : modifier | ✓ | ✓ | |
+| Commandes : créer, consulter | ✓ | ✓ | ✓ (les siennes) |
+| Commandes : modifier, changer le statut | ✓ | ✓ | |
+| Factures et paiements : consulter | ✓ | ✓ | ✓ (ceux de ses commandes) |
+| Factures et paiements : créer, annuler | ✓ | ✓ | |
+| Rapports et journal d'audit | ✓ | ✓ | |
+| Utilisateurs | ✓ | | |
+
+Les droits sont appliqués par le backend (`@PreAuthorize` et filtres dans les
+services) ; le frontend se contente de cacher ce qui n'est pas autorisé.
 
 ## Stack technique
 
 | Couche | Technologies |
 |---|---|
-| Frontend | Angular 16, TypeScript, SCSS |
-| Backend | Java 17, Spring Boot, Spring Security, JWT, Spring Data JPA |
-| Base de données | PostgreSQL |
-| API | REST, OpenAPI / Swagger |
-| Tests | JUnit, Mockito |
-| DevOps | Docker, Docker Compose, GitHub Actions |
+| Frontend | Angular 16 (NgModules, lazy loading), Angular Material, TypeScript strict, SCSS |
+| Backend | Java 17, Spring Boot 4.1, Spring Security (OAuth2 Resource Server, JWT HS256), Spring Data JPA, Bean Validation |
+| Base de données | PostgreSQL, migrations Flyway (`ddl-auto=validate`) |
+| API | REST JSON, OpenAPI 3 / Swagger UI (springdoc) |
+| Tests | JUnit 5, Mockito, AssertJ ; Jasmine et Karma |
+| DevOps | Docker, Docker Compose, nginx, GitHub Actions |
+
+```
+Navigateur ──► nginx ──┬── /            fichiers de l'application Angular
+                       └── /api, Swagger ──► Spring Boot ──► PostgreSQL
+```
+
+## Démarrer avec Docker
+
+Il faut seulement [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+1. Créez le fichier de configuration et remplacez chaque `change_me` :
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Sous PowerShell : `Copy-Item .env.example .env`. Le fichier `.env` n'est jamais
+   commité. Pour `JWT_SECRET`, une valeur aléatoire d'au moins 32 caractères
+   (`openssl rand -base64 48` dans Git Bash).
+
+2. Construisez et démarrez (la première fois prend quelques minutes) :
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Ouvrez http://localhost:8080 et connectez-vous avec `ADMIN_EMAIL` et
+   `ADMIN_PASSWORD`. L'administrateur est créé au premier démarrage.
+   Swagger : http://localhost:8080/swagger-ui.html
+
+Si le port 8080 est déjà pris, changez `APP_PORT` dans `.env`.
+
+| Commande | Effet |
+|---|---|
+| `docker compose ps` | état des trois conteneurs |
+| `docker compose logs -f backend` | journaux du backend |
+| `docker compose down` | arrêt, les données sont gardées |
+| `docker compose down -v` | arrêt et **suppression** de la base |
+
+Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
+
+### Variables du fichier `.env`
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `APP_PORT` | port de l'application sur la machine | `8080` |
+| `DB_NAME`, `DB_USERNAME` | base PostgreSQL | `business_management`, `postgres` |
+| `DB_PASSWORD` | mot de passe de la base | obligatoire |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | premier administrateur | obligatoires |
+| `JWT_SECRET` | clé de signature des jetons (32 caractères minimum) | obligatoire |
+| `JWT_EXPIRATION_MINUTES` | durée de validité d'un jeton | `60` |
+| `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
+| `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |
+
+## Développement local
+
+Prérequis : Java 17, Node.js 18 ou plus, PostgreSQL 16 ou plus.
+
+### Backend
+
+1. Créez une base vide `business_management` : Flyway crée les tables au démarrage.
+2. Copiez `backend/.env.example` en `backend/.env` et renseignez-le. Le frontend de
+   développement appelle l'API sur le port **8081** : mettez `SERVER_PORT=8081`.
+3. Lancez l'API depuis `backend/` :
+
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+
+   Sous PowerShell : `.\mvnw.cmd spring-boot:run`. Swagger :
+   http://localhost:8081/swagger-ui.html
+
+Variables utiles en plus de celles du tableau ci-dessus : `DB_HOST`, `DB_PORT`,
+`SERVER_PORT`, `CORS_ALLOWED_ORIGINS` (défaut `http://localhost:4200`) et
+`JPA_SHOW_SQL=true` pour afficher les requêtes SQL.
+
+### Frontend
+
+Depuis `frontend/` :
+
+```bash
+npm ci
+npx ng serve
+```
+
+L'application est sur http://localhost:4200.
+
+## Tests et intégration continue
+
+| | Commande | |
+|---|---|---|
+| Backend | `./mvnw test` (dans `backend/`) | 222 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 416 tests |
+| Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
+
+La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
+sur `main` et à chaque pull request :
+
+1. **Backend** : `./mvnw test` contre un service PostgreSQL, avec une clé JWT
+   générée pour l'exécution ;
+2. **Frontend** : tests dans Chrome headless, puis build de production ;
+3. **Docker** : construction des deux images, si les deux jobs précédents passent.
+
+Rien n'est déployé ni publié.
+
+## API
+
+Toutes les routes sont sous `/api` et, sauf `POST /api/auth/login`, demandent un
+en-tête `Authorization: Bearer <jeton>`. La documentation complète et testable est
+dans Swagger UI (`/swagger-ui.html`).
+
+| Ressource | Routes principales |
+|---|---|
+| Authentification | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout` |
+| Tableau de bord | `GET /dashboard/stats` |
+| Clients | `GET/POST /customers`, `GET/PUT/DELETE /customers/{id}` |
+| Catégories | `GET/POST /categories`, `GET/PUT/DELETE /categories/{id}` |
+| Produits | `GET/POST /products`, `GET/PUT/DELETE /products/{id}` |
+| Stock | `POST /products/{id}/stock-adjustments`, `GET /products/{id}/stock-movements` |
+| Commandes | `GET/POST /orders`, `GET/PUT /orders/{id}`, `PATCH /orders/{id}/status` |
+| Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/cancel` |
+| Paiements | `GET/POST /invoices/{id}/payments` |
+| Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status` |
+| Journal d'audit | `GET /audit-logs` |
+| Utilisateurs | `GET/POST /users`, `GET/PUT/DELETE /users/{id}`, `PATCH /users/{id}/status` |
+
+Les listes sont paginées (`page`, `size`, `sort`). Chaque erreur a le même format
+JSON (`timestamp`, `status`, `error`, `code`, `message`, `path`) ; le `code` stable
+(par exemple `INSUFFICIENT_STOCK`) est traduit en français par le frontend.
 
 ## Structure du dépôt
 
 ```
 BusinessManagementPlateform/
-├── backend/     API Spring Boot
-├── frontend/    Application Angular
-├── docs/        Documentation technique et fonctionnelle
-└── README.md
+├── .github/workflows/   CI GitHub Actions
+├── backend/             API Spring Boot (Dockerfile, migrations Flyway dans src/main/resources/db/migration)
+├── frontend/            Application Angular (Dockerfile, nginx.conf)
+├── docs/                Architecture, base de données, conventions
+├── docker-compose.yml   PostgreSQL + backend + frontend
+└── .env.example         Modèle du fichier .env
 ```
-
-## État d'avancement
-
-- [x] Initialisation backend et frontend
-- [ ] Modèle de données
-- [ ] Authentification JWT et rôles
-- [ ] Modules métier
-- [ ] Frontend
-- [ ] Docker et CI/CD
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
+- [Architecture et décisions](docs/architecture.md)
+- [Base de données](docs/database.md) (diagramme, dictionnaire de données, index)
 - [Conventions](docs/conventions.md)

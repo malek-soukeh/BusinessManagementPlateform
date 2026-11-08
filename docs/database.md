@@ -1,12 +1,13 @@
 # Conception de la base de données
 
 **Projet :** Business Management Platform (Enterprise Management Platform)
-**SGBD :** PostgreSQL 17
-**Version du document :** 1.0 (proposition à valider)
+**SGBD :** PostgreSQL 16 ou plus (16 dans Docker et la CI)
+**Version du document :** 1.1 (schéma implémenté, migrations V1 à V12)
 **Source :** cahier des charges v1.0, sections 23 à 36 (modèle de données et contraintes)
 
-Ce document est la référence du schéma relationnel. Les entités JPA et les
-migrations Flyway seront écrites **à partir de ce document**, jamais l'inverse.
+Ce document est la référence du schéma relationnel. Les migrations Flyway
+(`backend/src/main/resources/db/migration`) ont été écrites à partir de lui ; en cas
+de doute, ce sont elles qui font foi. La liste des migrations est en section 9.
 
 ---
 
@@ -47,7 +48,7 @@ erDiagram
     products ||--o{ stock_movements : "tracked by"
     orders |o--o{ stock_movements : "triggers"
     users ||--o{ stock_movements : "performs"
-    users |o--o{ audit_logs : "generates"
+    users |o..o{ audit_logs : "generates (by e-mail, no FK)"
 
     roles {
         BIGINT id PK
@@ -168,15 +169,25 @@ erDiagram
 
     audit_logs {
         BIGINT id PK
-        BIGINT user_id FK
         VARCHAR user_email
         VARCHAR action
         VARCHAR entity_type
         BIGINT entity_id
-        TEXT details
+        VARCHAR entity_label
+        VARCHAR http_method
+        VARCHAR path
+        VARCHAR details
         TIMESTAMPTZ created_at
     }
+
+    revoked_tokens {
+        VARCHAR token_hash PK
+        TIMESTAMPTZ expires_at
+        TIMESTAMPTZ revoked_at
+    }
 ```
+
+`audit_logs` et `revoked_tokens` n'ont volontairement aucune clé étrangère.
 
 ---
 
@@ -340,13 +351,26 @@ Paiement simulé pour le MVP (cahier des charges, section 31).
 | Colonne | Type | Null | Contraintes / défaut | Remarque |
 |---|---|---|---|---|
 | id | BIGINT | NN | PK | |
-| user_id | BIGINT | | FK → users.id, `ON DELETE SET NULL` | |
-| user_email | VARCHAR(255) | NN | | copie de l'e-mail, lisible même si l'utilisateur disparaît (D19) |
-| action | VARCHAR(30) | NN | CHECK (voir 4) | |
-| entity_type | VARCHAR(50) | | | ex. `PRODUCT`, `ORDER` |
+| user_email | VARCHAR(255) | NN | | e-mail de l'auteur, lisible même si l'utilisateur disparaît (D19) |
+| action | VARCHAR(50) | NN | | ex. `LOGIN`, `LOGIN_FAILED`, `LOGOUT`, `CREATE_ORDER`, `UPDATE_PRODUCT` (voir 4) |
+| entity_type | VARCHAR(30) | | | ex. `PRODUCT`, `ORDER` |
 | entity_id | BIGINT | | | |
-| details | TEXT | | | description libre de la modification |
+| entity_label | VARCHAR(255) | | | libellé lisible, ex. numéro de commande |
+| http_method | VARCHAR(10) | | | méthode de la requête enregistrée |
+| path | VARCHAR(255) | | | route appelée |
+| details | VARCHAR(500) | | | précision libre (sous-action, ressource parente) |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | table en ajout seul (RG-14) |
+
+Pas de clé étrangère vers `users` : le journal doit survivre à la suppression d'un
+utilisateur et garder aussi les connexions échouées d'un e-mail inconnu.
+
+### 3.12 `revoked_tokens` (déconnexion, D7)
+
+| Colonne | Type | Null | Contraintes / défaut | Remarque |
+|---|---|---|---|---|
+| token_hash | VARCHAR(64) | NN | PK | empreinte SHA-256 en hexadécimal ; le jeton lui-même n'est jamais stocké |
+| expires_at | TIMESTAMPTZ | NN | | expiration du jeton ; la ligne est purgée ensuite |
+| revoked_at | TIMESTAMPTZ | NN | défaut `now()` | moment de la déconnexion |
 
 ---
 
@@ -355,15 +379,20 @@ Paiement simulé pour le MVP (cahier des charges, section 31).
 | Enum Java | Valeurs | Source |
 |---|---|---|
 | `RoleType` | ADMIN, MANAGER, EMPLOYEE | cahier des charges, section 16 |
-| `UserStatus` | ACTIVE, INACTIVE | à valider |
-| `CustomerStatus` | ACTIVE, INACTIVE | **enum à créer** (absent aujourd'hui) |
-| `ProductStatus` | ACTIVE, INACTIVE | à valider |
+| `UserStatus` | ACTIVE, INACTIVE | décision du projet |
+| `CustomerStatus` | ACTIVE, INACTIVE | D14 |
+| `ProductStatus` | ACTIVE, INACTIVE | décision du projet |
 | `OrderStatus` | PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED | section 28 |
 | `InvoiceStatus` | DRAFT, ISSUED, PAID, OVERDUE, CANCELLED | section 30 |
 | `PaymentStatus` | UNPAID, PARTIALLY_PAID, PAID | section 31 |
 | `PaymentMethod` | CASH, BANK_TRANSFER, CARD, CHECK | section 31 |
-| `AuditAction` | LOGIN, CREATE, UPDATE, DELETE, CREATE_ORDER, UPDATE_ORDER, CREATE_INVOICE, UPDATE_INVOICE | section 34 |
-| `StockMovementReason` | INITIAL_STOCK, ORDER_CONFIRMED, ORDER_CANCELLED, MANUAL_ADJUSTMENT | **enum à créer** si D10 est validé |
+| `StockMovementReason` | INITIAL_STOCK, ORDER_CONFIRMED, ORDER_CANCELLED, MANUAL_ADJUSTMENT | D10 |
+
+Les actions du journal d'audit ne sont pas une énumération figée : `LOGIN`,
+`LOGIN_FAILED`, `LOGOUT` et `CHANGE_PASSWORD`, plus `CREATE_`, `UPDATE_` ou
+`DELETE_` suivi de l'entité (`CREATE_ORDER`, `UPDATE_PRODUCT`, `DELETE_CUSTOMER`…),
+déduites de la route par `AuditActionResolver`. Elles couvrent et étendent la
+liste de la section 34 du cahier des charges.
 
 ---
 
@@ -384,7 +413,8 @@ Paiement simulé pour le MVP (cahier des charges, section 31).
 | stock_movements → products | RESTRICT |
 | stock_movements → orders | RESTRICT |
 | stock_movements → users | RESTRICT |
-| audit_logs → users | **SET NULL** |
+
+`audit_logs` n'a pas de clé étrangère (voir 3.11).
 
 Conséquence : un client, un produit ou un utilisateur déjà utilisé ne peut pas être
 supprimé physiquement. L'API le désactive (`status = INACTIVE`) ou renvoie
@@ -414,8 +444,10 @@ Les contraintes `UNIQUE` créent déjà un index. Index supplémentaires :
 | `idx_payments_invoice_id` | paiements d'une facture |
 | `idx_stock_movements_product_created` | historique de stock `(product_id, created_at)` |
 | `idx_audit_logs_created_at` | consultation chronologique |
-| `idx_audit_logs_user_id` | actions d'un utilisateur |
+| `idx_audit_logs_user_email` | actions d'un utilisateur |
+| `idx_audit_logs_action` | filtre par action |
 | `idx_audit_logs_entity` | historique d'une entité `(entity_type, entity_id)` |
+| `idx_revoked_tokens_expires_at` | purge des jetons expirés |
 | `uq_customers_tax_number` | unicité partielle `WHERE tax_number IS NOT NULL` |
 
 ---
@@ -433,7 +465,8 @@ Les contraintes `UNIQUE` créent déjà un index. Index supplémentaires :
 | Facture seulement pour une commande confirmée | | `InvoiceService` |
 | Somme des paiements <= total facture | | `PaymentService` |
 | Mise à jour du stock à la confirmation | | transaction unique dans `OrderService` |
-| Traçabilité (RG-14) | table `audit_logs` | service d'audit |
+| Traçabilité (RG-14) | table `audit_logs` | `AuditInterceptor` et `AuditService` |
+| Jeton refusé après déconnexion | table `revoked_tokens` | validateur JWT `NotRevokedTokenValidator` |
 
 ---
 
@@ -450,22 +483,37 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | D13 | `TIMESTAMPTZ` côté base, `Instant` côté Java | Technique | Valider. |
 | D14 | Créer l'enum `CustomerStatus` | Le champ `status` existe sur `Customer` mais pas l'enum | Valider. |
 | D15 | Catégories hiérarchiques via `parent_id` | Le cahier montre un arbre mais ne définit pas la colonne | Valider. |
-| D16 | Cohérence entre `invoices.status` et `payment_status` définie à l'étape Factures. `OVERDUE` calculé plus tard (tâche planifiée, version 2). | Précision | Reporter. |
+| D16 | Cohérence entre `invoices.status` et `payment_status` : `PAID` quand le paiement est complet ; `OVERDUE` posé chaque nuit par une tâche planifiée quand l'échéance est dépassée. | Précision | Implémenté. |
 | D17 | Pas de suppression physique d'un utilisateur déjà référencé | Précision de `DELETE /api/users/{id}` | Valider. |
 | D18 | `payments.created_by` obligatoire | Ajout minime | Valider. |
 | D19 | `audit_logs.user_email` conservé en copie | Précision | Valider. |
 
-### Points encore ouverts
+### Points tranchés
 
-- Taux de TVA : paramètre configurable, 19 % par défaut proposé.
-- Restauration du stock lors de l'annulation d'une commande confirmée : proposée, à confirmer à l'étape Commandes.
-- Format exact des numéros de commande et de facture : proposé `ORD-AAAA-NNNNNN` et `INV-AAAA-NNNNNN`.
+- Taux de TVA : configurable (`INVOICE_TAX_RATE`), 19 % par défaut.
+- Annulation d'une commande confirmée : le stock est restauré (mouvement
+  `ORDER_CANCELLED`) ; refusée tant qu'une facture active existe.
+- Numéros : `ORD-AAAA-NNNNN` et `INV-AAAA-NNNNN`, tirés des séquences
+  `order_number_seq` et `invoice_number_seq`.
 
 ---
 
-## 9. Étapes suivantes
+## 9. Migrations Flyway
 
-1. Valider ce document (réponses aux décisions D9 à D19).
-2. Ajouter Flyway et écrire `V1__init_schema.sql` à partir de ce document.
-3. Passer `ddl-auto` à `validate`.
-4. Créer les entités JPA une par une, en vérifiant que `validate` passe à chaque ajout.
+| Migration | Contenu |
+|---|---|
+| V1 | `roles` et les trois rôles |
+| V2 | `users` |
+| V3 | `customers` |
+| V4 | `categories` |
+| V5 | `products` |
+| V6 | `stock_movements` |
+| V7 | `orders`, `order_items`, séquence des numéros de commande |
+| V8 | `invoices`, séquence des numéros de facture |
+| V9 | `payments` |
+| V10 | refacturation possible d'une commande dont la facture a été annulée |
+| V11 | `audit_logs` |
+| V12 | `revoked_tokens` |
+
+Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
+nouvelle migration (V13, V14…).

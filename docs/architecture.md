@@ -3,12 +3,15 @@
 ## Vue d'ensemble
 
 ```
-Angular (frontend)  --HTTPS-->  Spring Boot REST API  -->  PostgreSQL
-                                   (JWT, RBAC)
+Navigateur ──► nginx ──┬── /                 application Angular (fichiers statiques)
+                       └── /api, Swagger ──► Spring Boot (JWT, rôles) ──► PostgreSQL
 ```
 
 Architecture en trois niveaux. Le frontend est indépendant du backend et
-communique uniquement via l'API REST au format JSON.
+communique uniquement via l'API REST au format JSON. En Docker, nginx sert
+l'application et transmet `/api` au backend : les deux ont la même origine, il n'y
+a donc pas de CORS. En développement, Angular (port 4200) appelle directement
+l'API (port 8081), autorisée par `CORS_ALLOWED_ORIGINS`.
 
 ## Backend : flux des couches
 
@@ -21,6 +24,66 @@ controller  ->  service  ->  repository  ->  base de données
 - Le service porte les règles de gestion et les transactions.
 - Les entités JPA ne sont jamais exposées par l'API : seuls des DTO circulent.
 
+| Package | Rôle |
+|---|---|
+| `controller` | routes REST, rôles autorisés (`@PreAuthorize`), documentation OpenAPI |
+| `service` | règles de gestion, transactions |
+| `repository` | accès aux données (Spring Data JPA, Specifications pour les filtres) |
+| `entity`, `enums` | modèle persistant |
+| `dto`, `mapper` | objets échangés avec l'API et leur conversion |
+| `security` | JWT, utilisateur courant (`CurrentUser`), révocation des jetons, création de l'administrateur |
+| `audit` | journal d'audit alimenté par un intercepteur |
+| `exception` | format d'erreur unique et codes stables (`ErrorCode`) |
+| `config` | JWT, CORS, OpenAPI, horloge, tâches planifiées |
+
+## Sécurité
+
+- **Authentification** : `POST /api/auth/login` renvoie un JWT signé en HS256
+  (clé `JWT_SECRET`), valable `JWT_EXPIRATION_MINUTES`. Les autres routes le
+  demandent dans l'en-tête `Authorization`.
+- **Déconnexion** : `POST /api/auth/logout` révoque le jeton présenté. Son empreinte
+  SHA-256 est gardée dans `revoked_tokens` jusqu'à son expiration, et un validateur
+  branché sur le décodeur JWT refuse ensuite ce jeton (401). Les lignes expirées sont
+  supprimées toutes les heures.
+- **Droits** : chaque route déclare ses rôles. Les règles plus fines sont dans
+  `CurrentUser` : l'employé ne voit que ses commandes, factures et paiements
+  (`ownerFilter`), ne voit jamais le prix d'achat (`canSeeCosts`) et ne peut pas
+  activer ou désactiver un client (`canChangeCustomerStatus`).
+- **Mots de passe** : hachés avec BCrypt. L'administrateur initial est créé au
+  premier démarrage à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD`.
+- **Secrets** : aucun dans le dépôt. Tout passe par des variables d'environnement
+  (`backend/.env` en local, `.env` pour Docker, valeurs générées dans la CI).
+
+## Erreurs
+
+Toutes les erreurs ont le même corps JSON : `timestamp`, `status`, `error`, `code`,
+`message`, `path`. Le `code` (par exemple `INSUFFICIENT_STOCK`, `PERIOD_TOO_LONG`)
+est stable : le frontend réagit à lui et le traduit en français, jamais au message
+anglais. Un paramètre invalide, un tri sur une colonne inconnue ou une période de
+rapport trop longue répondent 400, et non 500.
+
+## Journal d'audit
+
+`AuditInterceptor` enregistre chaque requête qui modifie des données (POST, PUT,
+PATCH, DELETE) réussie. `AuditActionResolver` déduit l'action de la route, par
+exemple `CREATE_ORDER`, `UPDATE_PRODUCT` ou `DELETE_CUSTOMER`. Les connexions
+(`LOGIN`, `LOGIN_FAILED`), les déconnexions (`LOGOUT`) et les changements de mot de
+passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
+
+## Tâches planifiées
+
+| Tâche | Fréquence |
+|---|---|
+| Passage en `OVERDUE` des factures échues et non payées | chaque jour à 00:05 (heure de Tunis) et au démarrage |
+| Purge des jetons révoqués expirés | toutes les heures |
+
+## Déploiement et CI
+
+- `docker-compose.yml` lance PostgreSQL (volume `db-data`), le backend (JRE 17,
+  utilisateur sans droits) et le frontend (nginx). Seul nginx publie un port.
+- La CI GitHub Actions lance les tests du backend contre un PostgreSQL, les tests et
+  le build du frontend, puis construit les deux images Docker.
+
 ## Décisions d'architecture
 
 | # | Décision | Justification |
@@ -29,15 +92,25 @@ controller  ->  service  ->  repository  ->  base de données
 | D2 | Montants en `BigDecimal` / `NUMERIC(14,3)` | Le dinar tunisien a 3 décimales, pas de `double` |
 | D3 | Soft delete (champ `status`) pour clients et produits | Préserve l'historique des commandes et factures |
 | D4 | Table `roles` (ADMIN, MANAGER, EMPLOYEE) + `@PreAuthorize` | Conforme au modèle du cahier des charges |
-| D5 | DTO + MapStruct | Découplage API / persistance |
+| D5 | DTO + mappers écrits à la main (package `mapper`) | Découplage API / persistance, sans dépendance de génération de code |
 | D6 | Verrou optimiste (`@Version`) sur `Product` | Évite la survente en cas de commandes concurrentes |
-| D7 | JWT stateless, logout côté client | Pas de refresh token dans le MVP |
+| D7 | JWT stateless, révoqué côté serveur à la déconnexion (empreinte en base) | Un jeton volé ne sert plus après la déconnexion ; pas de refresh token dans le MVP |
 | D8 | Prix unitaire figé dans `order_items` | Les anciennes commandes ne changent pas si le prix évolue |
+| D20 | Journal d'audit alimenté par un intercepteur HTTP | Aucune ligne d'audit à écrire dans chaque service, rien n'est oublié |
+| D21 | Codes d'erreur stables (`ErrorCode`) dans chaque réponse d'erreur | Le frontend traduit sans dépendre du texte anglais |
+| D22 | Période des rapports plafonnée côté serveur (366 jours par jour, 60 mois par mois) | Protège la base contre des requêtes trop lourdes ; mêmes bornes que l'écran |
+| D23 | nginx sert le frontend et transmet `/api` au backend | Une seule origine, pas de CORS, un seul port publié |
 
-## Points ouverts (à valider avant l'étape concernée)
+## Points tranchés
 
-- Table `stock_movements` en plus de `Product.quantity` (ajout par rapport au cahier des charges).
-- Taux de TVA configurable (19 % par défaut).
-- Restauration du stock lors de l'annulation d'une commande confirmée.
-- Règles de cohérence entre `Invoice.status` et `Invoice.paymentStatus`.
-- Droits exacts de l'employé sur produits et stock (lecture seule retenue).
+Les points ouverts au début du projet ont été réglés ainsi :
+
+- Table `stock_movements` en plus de `Product.quantity` : **ajoutée** (traçabilité du stock).
+- Taux de TVA : **configurable** (`INVOICE_TAX_RATE`, 19 % par défaut).
+- Annulation d'une commande confirmée : le stock **est restauré** ; refusée tant
+  qu'une facture active existe (il faut d'abord annuler la facture).
+- `Invoice.status` et `paymentStatus` : le statut passe à `PAID` quand le paiement
+  est complet, et à `OVERDUE` par la tâche planifiée quand l'échéance est dépassée.
+- Droits de l'employé sur produits et stock : **lecture seule**, sans le prix d'achat.
+
+Hors du MVP : gestion des rôles personnalisés et page « Paramètres ».
