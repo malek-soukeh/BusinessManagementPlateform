@@ -40,10 +40,12 @@ export const PAYMENT_STATUS_TONES: Record<PaymentStatus, string> = {
 export const INVOICEABLE_ORDER_STATUSES: OrderStatus[] = ['CONFIRMED', 'SHIPPED', 'DELIVERED'];
 
 /**
- * Tax rate applied by the API (app.invoice.tax-rate, 19 % by default). The API does not expose it:
- * the UI only uses it for the preview before creation, the real amounts come from the API.
+ * Tax rate and stamp duty applied by the API to a new invoice (app.invoice.tax-rate, 19 % by default;
+ * app.invoice.stamp-duty, 1 TND by default). The UI only uses them for the preview before creation:
+ * the invoice then carries its own rate and stamp duty.
  */
 export const DEFAULT_TAX_RATE = 19;
+export const DEFAULT_STAMP_DUTY = 1;
 
 /** Item of GET /api/invoices (dates are ISO yyyy-MM-dd). */
 export interface InvoiceSummary {
@@ -71,6 +73,10 @@ export interface Invoice extends InvoiceSummary {
   subtotal: number;
   taxAmount: number;
   discount: number;
+  /** VAT rate in percent the invoice was issued with. */
+  taxRate: number;
+  /** Stamp duty (timbre fiscal) included in the total; 0 on the invoices issued before it existed. */
+  stampDuty: number;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;

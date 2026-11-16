@@ -9,6 +9,17 @@
       <span class="status-chip" [ngClass]="paymentTone(invoice.paymentStatus)">{{ paymentLabel(invoice.paymentStatus) }}</span>
     </ng-container>
     <span class="spacer"></span>
+    <button
+      id="pdf-button"
+      mat-stroked-button
+      type="button"
+      *ngIf="invoice"
+      [disabled]="downloading"
+      (click)="downloadPdf()"
+    >
+      <mat-icon>picture_as_pdf</mat-icon>
+      {{ downloading ? 'Préparation…' : 'Télécharger le PDF' }}
+    </button>
     <button mat-stroked-button type="button" *ngIf="invoice" (click)="print()">
       <mat-icon>print</mat-icon>
       Imprimer
@@ -120,6 +131,7 @@
           <dt>TVA<span *ngIf="taxRate !== null"> ({{ taxRate | number: '1.0-1' }} %)</span></dt>
           <dd>{{ invoice.taxAmount | number: '1.3-3' }} TND</dd>
         </div>
+        <div *ngIf="invoice.stampDuty > 0"><dt>Timbre fiscal</dt><dd>{{ invoice.stampDuty | number: '1.3-3' }} TND</dd></div>
         <div class="grand-total"><dt>Total TTC</dt><dd>{{ invoice.totalAmount | number: '1.3-3' }} TND</dd></div>
       </dl>
     </mat-card>

@@ -8,7 +8,7 @@ import {
 } from 'rxjs';
 
 import {
-  DEFAULT_TAX_RATE, INVOICEABLE_ORDER_STATUSES, InvoiceSummary, todayIso
+  DEFAULT_STAMP_DUTY, DEFAULT_TAX_RATE, INVOICEABLE_ORDER_STATUSES, InvoiceSummary, todayIso
 } from '../../../core/models/invoice.models';
 import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../core/models/order.models';
 import { InvoiceService } from '../../../core/services/invoice.service';
@@ -48,6 +48,7 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
   private readonly subscriptions = new Subscription();
 
   readonly taxRate = DEFAULT_TAX_RATE;
+  readonly stampDuty = DEFAULT_STAMP_DUTY;
   readonly today = todayIso();
 
   orderOptions: OrderSummary[] = [];
@@ -70,7 +71,9 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
   }
 
   /** Estimate shown before creation, with the default tax rate; the invoice gives the real amounts. */
-  get preview(): { subtotal: number; discount: number; taxable: number; tax: number; total: number } | null {
+  get preview(): {
+    subtotal: number; discount: number; taxable: number; tax: number; stamp: number; total: number;
+  } | null {
     const order = this.order;
     if (!order) {
       return null;
@@ -78,7 +81,8 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
     const discount = Math.max(Number(this.form.controls.discount.value) || 0, 0);
     const taxable = Math.max(order.totalAmount - discount, 0);
     const tax = Math.round(taxable * this.taxRate * 10) / 1000;
-    return { subtotal: order.totalAmount, discount, taxable, tax, total: taxable + tax };
+    const stamp = this.stampDuty;
+    return { subtotal: order.totalAmount, discount, taxable, tax, stamp, total: taxable + tax + stamp };
   }
 
   get canSubmit(): boolean {

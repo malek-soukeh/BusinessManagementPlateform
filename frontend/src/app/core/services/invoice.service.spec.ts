@@ -87,6 +87,19 @@ describe('InvoiceService', () => {
     expect(found).toBeNull();
   });
 
+  it('downloads the PDF of an invoice as a file', () => {
+    let received: Blob | null = null;
+    service.downloadPdf(4).subscribe(pdf => (received = pdf));
+
+    const request = http.expectOne(`${url}/4/pdf`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    const pdf = new Blob(['%PDF-'], { type: 'application/pdf' });
+    request.flush(pdf);
+
+    expect(received as Blob | null).toBe(pdf);
+  });
+
   it('reads, creates and cancels an invoice', () => {
     service.get(4).subscribe();
     service.create({ orderId: 1, discount: 10, dueDate: '2026-11-30' }).subscribe();

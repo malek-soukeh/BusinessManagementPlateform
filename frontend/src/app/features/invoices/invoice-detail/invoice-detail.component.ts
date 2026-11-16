@@ -46,6 +46,7 @@ export class InvoiceDetailComponent implements OnInit {
   loading = true;
   loadError: string | null = null;
   busy = false;
+  downloading = false;
   actionError: string | null = null;
 
   payments: Payment[] = [];
@@ -81,13 +82,9 @@ export class InvoiceDetailComponent implements OnInit {
     return this.invoice?.status === 'OVERDUE' ? daysOverdue(this.invoice.dueDate) : 0;
   }
 
-  /** Effective tax rate of the invoice, from its own amounts. */
+  /** VAT rate the invoice was issued with (kept by the API on each invoice). */
   get taxRate(): number | null {
-    if (!this.invoice) {
-      return null;
-    }
-    const taxable = this.invoice.subtotal - this.invoice.discount;
-    return taxable > 0 ? Math.round((this.invoice.taxAmount * 1000) / taxable) / 10 : null;
+    return this.invoice?.taxRate ?? null;
   }
 
   ngOnInit(): void {
@@ -186,6 +183,31 @@ export class InvoiceDetailComponent implements OnInit {
 
   print(): void {
     this.document.defaultView?.print();
+  }
+
+  /** Downloads the PDF made by the API: the call carries the token, so a plain link would not do. */
+  downloadPdf(): void {
+    const invoice = this.invoice;
+    if (!invoice || this.downloading) {
+      return;
+    }
+    this.downloading = true;
+    this.invoices.downloadPdf(invoice.id).subscribe({
+      next: pdf => {
+        this.downloading = false;
+        const url = URL.createObjectURL(pdf);
+        const link = this.document.createElement('a');
+        link.href = url;
+        link.download = `facture-${invoice.invoiceNumber}.pdf`;
+        link.click();
+        // The browser has started the download: the object URL can go.
+        setTimeout(() => URL.revokeObjectURL(url));
+      },
+      error: () => {
+        this.downloading = false;
+        this.snackBar.open('Le PDF de la facture n\'a pas pu être téléchargé. Réessayez.', 'OK', { duration: 5000 });
+      }
+    });
   }
 
   cancel(): void {

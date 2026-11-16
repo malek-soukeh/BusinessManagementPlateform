@@ -25,7 +25,7 @@ describe('InvoiceDetailComponent', () => {
   const invoice = (changes: Partial<Invoice> = {}): Invoice => ({
     id: 4, invoiceNumber: 'INV-2026-00004', orderId: 7, orderNumber: 'ORD-2026-00007', customerId: 3,
     customerName: 'Sami Trabelsi', issueDate: '2026-10-01', dueDate: '2099-10-31',
-    subtotal: 1000, discount: 100, taxAmount: 171, totalAmount: 1071, paidAmount: 0, remainingAmount: 1071,
+    subtotal: 1000, discount: 100, taxRate: 19, taxAmount: 171, stampDuty: 0, totalAmount: 1071, paidAmount: 0, remainingAmount: 1071,
     status: 'ISSUED', paymentStatus: 'UNPAID',
     createdAt: '2026-10-01T10:00:00Z', updatedAt: '2026-10-01T10:00:00Z',
     items: [{ id: 1, productId: 4, productReference: 'LAP-001', productName: 'Portable Pro', quantity: 1, unitPrice: 1000, subtotal: 1000 }],
@@ -60,7 +60,7 @@ describe('InvoiceDetailComponent', () => {
     (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['list', 'get', 'create', 'cancel', 'findByOrder']);
+    service = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['list', 'get', 'create', 'cancel', 'findByOrder', 'downloadPdf']);
     service.get.and.returnValue(of(invoice()));
     payments = jasmine.createSpyObj<PaymentService>('PaymentService', ['list', 'record']);
     payments.list.and.returnValue(of([]));
@@ -142,6 +142,48 @@ describe('InvoiceDetailComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.action-error').textContent)
       .toContain('Une facture qui a déjà reçu des paiements ne peut pas être annulée.');
+  });
+
+  it('shows the stamp duty only when the invoice has one', () => {
+    expect(text(create())).not.toContain('Timbre fiscal');
+
+    TestBed.resetTestingModule();
+    service.get.and.returnValue(of(invoice({ stampDuty: 1, totalAmount: 1072 })));
+    const content = text(create());
+
+    expect(content).toContain('Timbre fiscal');
+    expect(content).toContain('1,000 TND');
+    expect(content).toContain('1 072,000 TND');
+  });
+
+  it('downloads the PDF of the invoice under its number', () => {
+    const pdf = new Blob(['%PDF-'], { type: 'application/pdf' });
+    service.downloadPdf.and.returnValue(of(pdf));
+    const createUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:invoice');
+    let clicked: HTMLAnchorElement | null = null;
+    spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+      clicked = this;
+    });
+    const fixture = create();
+
+    (fixture.nativeElement.querySelector('#pdf-button') as HTMLButtonElement).click();
+
+    expect(service.downloadPdf).toHaveBeenCalledWith(4);
+    expect(createUrl).toHaveBeenCalledWith(pdf);
+    expect(clicked).not.toBeNull();
+    expect(clicked!.download).toBe('facture-INV-2026-00004.pdf');
+    expect(clicked!.href).toBe('blob:invoice');
+    expect(fixture.componentInstance.downloading).toBeFalse();
+  });
+
+  it('tells the user when the PDF cannot be downloaded', () => {
+    service.downloadPdf.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const fixture = create();
+
+    fixture.componentInstance.downloadPdf();
+
+    expect(snackBar.open).toHaveBeenCalledWith(jasmine.stringContaining('PDF'), 'OK', jasmine.any(Object));
+    expect(fixture.componentInstance.downloading).toBeFalse();
   });
 
   it('prints the page', () => {

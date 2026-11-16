@@ -82,9 +82,10 @@
         <div><dt>Total commande HT</dt><dd>{{ p.subtotal | number: '1.3-3' }} TND</dd></div>
         <div *ngIf="p.discount > 0"><dt>Remise</dt><dd>− {{ p.discount | number: '1.3-3' }} TND</dd></div>
         <div><dt>TVA estimée ({{ taxRate }} %)</dt><dd>{{ p.tax | number: '1.3-3' }} TND</dd></div>
+        <div *ngIf="p.stamp > 0"><dt>Timbre fiscal</dt><dd>{{ p.stamp | number: '1.3-3' }} TND</dd></div>
         <div class="grand-total"><dt>Total TTC estimé</dt><dd>{{ p.total | number: '1.3-3' }} TND</dd></div>
       </dl>
-      <p class="hint">Le taux de TVA appliqué est celui configuré sur le serveur : la facture fait foi.</p>
+      <p class="hint">Le taux de TVA et le timbre fiscal appliqués sont ceux configurés sur le serveur : la facture fait foi.</p>
     </mat-card>
 
     <p class="form-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>

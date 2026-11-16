@@ -92,12 +92,12 @@ describe('InvoiceFormComponent', () => {
     flush();
   }));
 
-  it('previews the amounts with the tax and the discount', () => {
+  it('previews the amounts with the tax, the stamp duty and the discount', () => {
     const component = create('7').componentInstance;
 
     component.form.controls.discount.setValue(100);
 
-    expect(component.preview).toEqual({ subtotal: 1000, discount: 100, taxable: 900, tax: 171, total: 1071 });
+    expect(component.preview).toEqual({ subtotal: 1000, discount: 100, taxable: 900, tax: 171, stamp: 1, total: 1072 });
   });
 
   it('refuses a discount above the order total or with too many decimals', () => {

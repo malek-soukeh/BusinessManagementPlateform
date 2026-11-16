@@ -52,6 +52,11 @@ export class InvoiceService {
     return this.http.post<Invoice>(this.url, payload);
   }
 
+  /** The PDF of the invoice, ready to be sent to the customer (same access rule as {@link get}). */
+  downloadPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.url}/${id}/pdf`, { responseType: 'blob' });
+  }
+
   /** Refused (409) unless the invoice is issued or overdue and has received no payment. */
   cancel(id: number): Observable<Invoice> {
     return this.http.post<Invoice>(`${this.url}/${id}/cancel`, {});
