@@ -32,7 +32,7 @@ et un journal d'audit.
 | Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
 | Stock | Ajustements manuels et historique de chaque mouvement |
 | Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
-| Factures | Facturation d'une commande confirmée, TVA, remise, échéance ; passage automatique en `OVERDUE` chaque nuit |
+| Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, échéance ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) ; passage automatique en `OVERDUE` chaque nuit |
 | Paiements | Paiements partiels ou complets d'une facture (espèces, virement, carte, chèque) |
 | Rapports | Ventes par jour ou par mois, classement des produits et des clients, meilleures et moins bonnes ventes, alertes de stock, commandes par statut |
 | Journal d'audit | Qui a fait quoi et quand : connexions (réussies ou non), déconnexions, chaque création, modification ou suppression |
@@ -119,7 +119,9 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `JWT_SECRET` | clé de signature des jetons (32 caractères minimum) | obligatoire |
 | `JWT_EXPIRATION_MINUTES` | durée de validité d'un jeton | `60` |
 | `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
+| `INVOICE_STAMP_DUTY` | timbre fiscal ajouté à chaque nouvelle facture (0 le désactive) | `1.000` |
 | `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |
+| `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur imprimé en haut des factures PDF (une valeur vide est omise) | vides |
 
 ## Développement local
 
@@ -158,8 +160,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 222 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 416 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 278 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 420 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -187,7 +189,7 @@ dans Swagger UI (`/swagger-ui.html`).
 | Produits | `GET/POST /products`, `GET/PUT/DELETE /products/{id}` |
 | Stock | `POST /products/{id}/stock-adjustments`, `GET /products/{id}/stock-movements` |
 | Commandes | `GET/POST /orders`, `GET/PUT /orders/{id}`, `PATCH /orders/{id}/status` |
-| Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/cancel` |
+| Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`, `POST /invoices/{id}/cancel` |
 | Paiements | `GET/POST /invoices/{id}/payments` |
 | Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status` |
 | Journal d'audit | `GET /audit-logs` |

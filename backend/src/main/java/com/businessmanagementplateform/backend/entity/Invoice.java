@@ -44,6 +44,15 @@ public class Invoice extends BaseEntity {
     @Column(nullable = false, precision = 14, scale = 3)
     private BigDecimal discount;
 
+    /** VAT rate in percent the invoice was issued with (V13). */
+    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    private BigDecimal taxRate;
+
+    /** Stamp duty (timbre fiscal) included in the total (V13); 0 on the invoices issued before. */
+    @Column(name = "stamp_duty", nullable = false, precision = 14, scale = 3)
+    @Builder.Default
+    private BigDecimal stampDuty = BigDecimal.ZERO.setScale(3);
+
     @Column(name = "total_amount", nullable = false, precision = 14, scale = 3)
     private BigDecimal totalAmount;
 

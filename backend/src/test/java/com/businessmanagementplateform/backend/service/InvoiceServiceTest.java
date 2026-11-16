@@ -70,10 +70,15 @@ class InvoiceServiceTest {
 
     private InvoiceService invoiceService;
 
+    /** Most tests leave the stamp duty out (0) to keep their totals simple; its own tests set it. */
     @BeforeEach
     void setUp() {
-        invoiceService = new InvoiceService(invoiceRepository, orderRepository, paymentRepository,
-                new InvoiceMapper(), CLOCK, new BigDecimal("19"), 30);
+        invoiceService = service("0");
+    }
+
+    private InvoiceService service(String stampDuty) {
+        return new InvoiceService(invoiceRepository, orderRepository, paymentRepository,
+                new InvoiceMapper(), CLOCK, new BigDecimal("19"), new BigDecimal(stampDuty), 30);
     }
 
     private Order order(OrderStatus status, String total) {
@@ -252,7 +257,7 @@ class InvoiceServiceTest {
                 .order(order(OrderStatus.CONFIRMED, "100.000"))
                 .issueDate(TODAY).dueDate(TODAY.plusDays(30))
                 .subtotal(new BigDecimal("100.000")).taxAmount(new BigDecimal("19.000"))
-                .discount(new BigDecimal("0.000")).totalAmount(new BigDecimal("119.000"))
+                .discount(new BigDecimal("0.000")).taxRate(new BigDecimal("19.00")).totalAmount(new BigDecimal("119.000"))
                 .status(InvoiceStatus.ISSUED).paymentStatus(PaymentStatus.UNPAID).build();
     }
 
@@ -385,6 +390,56 @@ class InvoiceServiceTest {
 
         assertThat(response.status()).isEqualTo("PAID");
         assertThat(response.paymentStatus()).isEqualTo("PAID");
+    }
+
+    // ---------- stamp duty and VAT rate (V13) ----------
+
+    @Test
+    void generate_addsTheStampDutyToTheTotalAndKeepsTheRate() {
+        invoiceService = service("1");
+        givenOrder(OrderStatus.CONFIRMED, "5000.000");
+        givenSuccessfulSave();
+
+        InvoiceResponse response = invoiceService.generate(
+                new CreateInvoiceRequest(5L, new BigDecimal("500"), null));
+
+        assertThat(response.taxAmount()).isEqualByComparingTo("855.000");
+        assertThat(response.stampDuty()).isEqualByComparingTo("1.000").hasScaleOf(3);
+        assertThat(response.taxRate()).isEqualByComparingTo("19");
+        // 5000 - 500 + 855 + 1
+        assertThat(response.totalAmount()).isEqualByComparingTo("5356.000");
+        assertThat(response.remainingAmount()).isEqualByComparingTo("5356.000");
+    }
+
+    @Test
+    void generate_withAStampDuty_aFullDiscountStillOwesTheStamp() {
+        invoiceService = service("1.000");
+        givenOrder(OrderStatus.CONFIRMED, "100.000");
+        givenSuccessfulSave();
+
+        InvoiceResponse response = invoiceService.generate(
+                new CreateInvoiceRequest(5L, new BigDecimal("100"), null));
+
+        assertThat(response.totalAmount()).isEqualByComparingTo("1.000");
+        assertThat(response.status()).isEqualTo("ISSUED");
+        assertThat(response.paymentStatus()).isEqualTo("UNPAID");
+    }
+
+    @Test
+    void findVisible_appliesTheSameRuleAsFindById() {
+        when(invoiceRepository.findById(9L)).thenReturn(Optional.of(invoice()));
+
+        assertThat(invoiceService.findVisible(9L, EMAIL).getId()).isEqualTo(9L);
+        assertThat(invoiceService.findVisible(9L, null).getId()).isEqualTo(9L);
+        assertThatThrownBy(() -> invoiceService.findVisible(9L, "other@techdistrib.tn"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void paidAmount_isZero_whenTheInvoiceHasNoPayment() {
+        when(paymentRepository.sumAmountByInvoiceIds(List.of(9L))).thenReturn(List.of());
+
+        assertThat(invoiceService.paidAmount(9L)).isEqualByComparingTo("0").hasScaleOf(3);
     }
 
     // ---------- cancel ----------

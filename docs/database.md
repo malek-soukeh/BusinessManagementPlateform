@@ -326,7 +326,9 @@ Contrainte unique `(order_id, product_id)` : une seule ligne par produit dans un
 | subtotal | NUMERIC(14,3) | NN | CHECK >= 0 | |
 | tax_amount | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | taux de TVA à définir (point ouvert) |
 | discount | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | |
-| total_amount | NUMERIC(14,3) | NN | CHECK = subtotal − discount + tax_amount | |
+| tax_rate | NUMERIC(5,2) | NN | CHECK 0 à 100 | taux de TVA de la facture, figé à l'émission (V13) |
+| stamp_duty | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | timbre fiscal ; 0 sur les factures antérieures à V13 |
+| total_amount | NUMERIC(14,3) | NN | CHECK = subtotal − discount + tax_amount + stamp_duty | |
 | status | VARCHAR(20) | NN | défaut `DRAFT`, CHECK (voir 4) | |
 | payment_status | VARCHAR(20) | NN | défaut `UNPAID`, CHECK (voir 4) | |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | |
@@ -514,6 +516,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V10 | refacturation possible d'une commande dont la facture a été annulée |
 | V11 | `audit_logs` |
 | V12 | `revoked_tokens` |
+| V13 | taux de TVA et timbre fiscal sur chaque facture |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V13, V14…).
+nouvelle migration (V14, V15…).

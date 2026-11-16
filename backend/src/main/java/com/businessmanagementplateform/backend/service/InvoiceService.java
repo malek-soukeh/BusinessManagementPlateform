@@ -46,6 +46,7 @@ public class InvoiceService {
     private final InvoiceMapper invoiceMapper;
     private final Clock clock;
     private final BigDecimal taxRatePercent;
+    private final BigDecimal stampDuty;
     private final int paymentTermsDays;
 
     public InvoiceService(InvoiceRepository invoiceRepository,
@@ -54,6 +55,7 @@ public class InvoiceService {
                           InvoiceMapper invoiceMapper,
                           Clock clock,
                           @Value("${app.invoice.tax-rate:19}") BigDecimal taxRatePercent,
+                          @Value("${app.invoice.stamp-duty:1.000}") BigDecimal stampDuty,
                           @Value("${app.invoice.payment-terms-days:30}") int paymentTermsDays) {
         this.invoiceRepository = invoiceRepository;
         this.orderRepository = orderRepository;
@@ -61,6 +63,7 @@ public class InvoiceService {
         this.invoiceMapper = invoiceMapper;
         this.clock = clock;
         this.taxRatePercent = taxRatePercent;
+        this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
         this.paymentTermsDays = paymentTermsDays;
     }
 
@@ -98,7 +101,7 @@ public class InvoiceService {
         BigDecimal taxable = subtotal.subtract(discount);
         BigDecimal tax = taxable.multiply(taxRatePercent)
                 .divide(BigDecimal.valueOf(100), 3, RoundingMode.HALF_UP);
-        BigDecimal total = taxable.add(tax);
+        BigDecimal total = taxable.add(tax).add(stampDuty);
         // A zero-amount invoice (100 % discount) can never receive a payment: it is settled at creation.
         boolean settled = total.signum() == 0;
         Invoice invoice = Invoice.builder()
@@ -110,6 +113,8 @@ public class InvoiceService {
                 .subtotal(subtotal)
                 .taxAmount(tax)
                 .discount(discount)
+                .taxRate(taxRatePercent)
+                .stampDuty(stampDuty)
                 .totalAmount(total)
                 .status(settled ? InvoiceStatus.PAID : InvoiceStatus.ISSUED)
                 .paymentStatus(settled ? PaymentStatus.PAID : PaymentStatus.UNPAID)
@@ -136,6 +141,17 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public InvoiceResponse findById(Long id, String ownerEmail) {
+        Invoice invoice = findVisible(id, ownerEmail);
+        return invoiceMapper.toResponse(invoice, paidAmount(id));
+    }
+
+    /**
+     * The invoice, when the user may see it: with an owner filter (employee), only an invoice of one of
+     * his orders; another one is answered "not found", so that its existence is not revealed.
+     * To be called inside a transaction: the order, its lines and its customer are loaded lazily.
+     */
+    @Transactional(readOnly = true)
+    public Invoice findVisible(Long id, String ownerEmail) {
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found with id " + id));
 
@@ -143,7 +159,14 @@ public class InvoiceService {
                 && !invoice.getOrder().getCreatedBy().getEmail().equalsIgnoreCase(ownerEmail)) {
             throw new ResourceNotFoundException("Invoice not found with id " + id);
         }
-        return invoiceMapper.toResponse(invoice, paidAmounts(List.of(id)).get(id));
+        return invoice;
+    }
+
+    /** Sum of the payments of one invoice, 0 when it has none. */
+    @Transactional(readOnly = true)
+    public BigDecimal paidAmount(Long invoiceId) {
+        BigDecimal paid = paidAmounts(List.of(invoiceId)).get(invoiceId);
+        return (paid == null ? BigDecimal.ZERO : paid).setScale(3, RoundingMode.HALF_UP);
     }
 
     @Transactional

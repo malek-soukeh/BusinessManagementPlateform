@@ -32,6 +32,8 @@ public class InvoiceMapper {
                 invoice.getSubtotal(),
                 invoice.getTaxAmount(),
                 invoice.getDiscount(),
+                invoice.getTaxRate(),
+                invoice.getStampDuty(),
                 invoice.getTotalAmount(),
                 paid,
                 remaining(invoice, paid),

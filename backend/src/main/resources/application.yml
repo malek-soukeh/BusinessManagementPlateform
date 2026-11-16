@@ -33,7 +33,17 @@ app:
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
   invoice:
     tax-rate: ${INVOICE_TAX_RATE:19}
+    # Stamp duty (timbre fiscal) added to each new invoice; 0 turns it off.
+    stamp-duty: ${INVOICE_STAMP_DUTY:1.000}
     payment-terms-days: ${INVOICE_PAYMENT_TERMS_DAYS:30}
+  # Seller printed on the PDF documents (invoices). Empty values are left out.
+  company:
+    name: ${COMPANY_NAME:}
+    address: ${COMPANY_ADDRESS:}
+    tax-number: ${COMPANY_TAX_NUMBER:}
+    phone: ${COMPANY_PHONE:}
+    email: ${COMPANY_EMAIL:}
+    bank-account: ${COMPANY_BANK_ACCOUNT:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
 
