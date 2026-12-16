@@ -154,6 +154,13 @@ const RULES: Rule[] = [
     (left, invoice) => `Le paiement dépasse le reste à payer de la facture ${invoice} (${money(left)} TND).`,
     'Le paiement dépasse le reste à payer de la facture.'],
 
+  // Payment reminders
+  ['INVOICE_NOT_REMINDABLE', /^Invoice (\S+) cannot be reminded/,
+    invoice => `La facture ${invoice} ne peut pas être relancée : elle est payée, annulée ou n'a plus de reste à payer.`,
+    'Cette facture ne peut pas être relancée.'],
+  ['MAIL_NOT_CONFIGURED', /^No mail server is configured/,
+    () => 'L\'envoi d\'e-mails n\'est pas configuré sur le serveur : la relance ne peut pas partir.'],
+
   // Users
   ['CANNOT_CHANGE_OWN_EMAIL', /^You cannot change your own email$/, () => 'Vous ne pouvez pas modifier votre propre email.'],
   ['CANNOT_CHANGE_OWN_ROLE', /^You cannot change your own role$/, () => 'Vous ne pouvez pas modifier votre propre rôle.'],

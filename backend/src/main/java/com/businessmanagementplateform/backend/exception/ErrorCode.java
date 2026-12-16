@@ -65,6 +65,12 @@ public enum ErrorCode {
     INVOICE_NOT_PAYABLE,
     PAYMENT_EXCEEDS_REMAINING,
 
+    // ----- Payment reminders -----
+    /** Only an issued or overdue invoice with something left to pay can be reminded. */
+    INVOICE_NOT_REMINDABLE,
+    /** No mail server is configured: no e-mail can be sent. */
+    MAIL_NOT_CONFIGURED,
+
     // ----- Users -----
     CANNOT_CHANGE_OWN_EMAIL,
     CANNOT_CHANGE_OWN_ROLE,

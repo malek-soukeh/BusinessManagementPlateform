@@ -1,0 +1,9 @@
+.reminders { margin-top: 16px; }
+.spacer { flex: 1 1 auto; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.state-icon { font-size: 18px; width: 18px; height: 18px; vertical-align: middle; color: var(--app-success); }
+.failed .state-icon { color: var(--app-danger); }
+.error-detail { color: var(--app-danger); }
+.notice { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: var(--app-muted); font-size: 14px; }
+.action-error { margin: 12px 0 0; color: var(--app-danger); font-size: 14px; }
+.error-line { display: flex; align-items: center; gap: 8px; color: var(--app-danger); }

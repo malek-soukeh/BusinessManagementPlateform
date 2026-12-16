@@ -40,6 +40,17 @@ services:
       INVOICE_STAMP_DUTY: ${INVOICE_STAMP_DUTY:-1.000}
       INVOICE_PAYMENT_TERMS_DAYS: ${INVOICE_PAYMENT_TERMS_DAYS:-30}
       QUOTE_VALIDITY_DAYS: ${QUOTE_VALIDITY_DAYS:-30}
+      # E-mails (payment reminders): by default they go to Mailpit, a test mailbox
+      # (http://localhost:${MAILPIT_PORT:-8025}); set a real SMTP server in .env to send them for real.
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-}
+      REMINDERS_AUTOMATIC: ${REMINDERS_AUTOMATIC:-true}
+      REMINDER_LEVEL_DAYS: ${REMINDER_LEVEL_DAYS:-1,15,30}
       COMPANY_NAME: ${COMPANY_NAME:-}
       COMPANY_ADDRESS: ${COMPANY_ADDRESS:-}
       COMPANY_TAX_NUMBER: ${COMPANY_TAX_NUMBER:-}
@@ -55,6 +66,15 @@ services:
       start_period: 60s
       retries: 6
     # No port published: the API is reached through nginx (/api, /swagger-ui.html).
+
+  # Test mailbox: catches every e-mail sent by the backend and shows it on its web page.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+      # SMTP, for a backend started outside Docker (MAIL_HOST=localhost, MAIL_PORT=1025).
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
 
   frontend:
     build: ./frontend

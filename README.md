@@ -34,6 +34,7 @@ et un journal d'audit.
 | Devis | Offre en brouillon puis envoyée, acceptée ou refusée, **expirée automatiquement** après sa date de validité ; **PDF avec « bon pour accord »** ([exemple](docs/images/devis-exemple.pdf)) ; transformée en commande en un clic, aux prix du devis ; taux de transformation au tableau de bord |
 | Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
 | Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, échéance ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) ; passage automatique en `OVERDUE` chaque nuit |
+| Relances | **Relances automatiques** des factures en retard, chaque matin, en 3 niveaux (rappel courtois à J+1, relance à J+15, dernier rappel à J+30) : e-mail au client avec la facture PDF ; relance manuelle depuis la facture ; historique de chaque envoi, échecs compris |
 | Paiements | Paiements partiels ou complets d'une facture (espèces, virement, carte, chèque) |
 | Rapports | Ventes par jour ou par mois, classement des produits et des clients, meilleures et moins bonnes ventes, alertes de stock, commandes par statut |
 | Journal d'audit | Qui a fait quoi et quand : connexions (réussies ou non), déconnexions, chaque création, modification ou suppression |
@@ -123,6 +124,9 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
 | `INVOICE_STAMP_DUTY` | timbre fiscal ajouté à chaque nouvelle facture (0 le désactive) | `1.000` |
 | `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | serveur d'e-mail (SMTP) des relances ; vide : aucun e-mail ne part. Docker les envoie par défaut à Mailpit | Mailpit |
+| `MAIL_FROM` | adresse d'expéditeur des relances | `COMPANY_EMAIL` |
+| `REMINDERS_AUTOMATIC`, `REMINDER_LEVEL_DAYS` | relances automatiques chaque matin, et jours de retard de chaque niveau | `true`, `1,15,30` |
 | `QUOTE_VALIDITY_DAYS` | validité d'un devis quand aucune date n'est choisie | `30` |
 | `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur imprimé en haut des factures PDF (une valeur vide est omise) | vides |
 
@@ -163,8 +167,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 318 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 452 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 341 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 459 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -195,6 +199,7 @@ dans Swagger UI (`/swagger-ui.html`).
 | Commandes | `GET/POST /orders`, `GET/PUT /orders/{id}`, `PATCH /orders/{id}/status` |
 | Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`, `POST /invoices/{id}/cancel` |
 | Paiements | `GET/POST /invoices/{id}/payments` |
+| Relances | `GET/POST /invoices/{id}/reminders` |
 | Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status` |
 | Journal d'audit | `GET /audit-logs` |
 | Utilisateurs | `GET/POST /users`, `GET/PUT/DELETE /users/{id}`, `PATCH /users/{id}/status` |

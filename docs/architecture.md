@@ -76,6 +76,7 @@ passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
 |---|---|
 | Passage en `OVERDUE` des factures échues et non payées | chaque jour à 00:05 (heure de Tunis) et au démarrage |
 | Passage en `EXPIRED` des devis brouillons ou envoyés dont la date de validité est dépassée | chaque jour à 00:10 (heure de Tunis) et au démarrage |
+| Relances des factures en retard (niveau dû selon les jours de retard, jamais deux fois le même) | chaque jour à 9:00 (heure de Tunis), pas au démarrage |
 | Purge des jetons révoqués expirés | toutes les heures |
 
 ## Déploiement et CI

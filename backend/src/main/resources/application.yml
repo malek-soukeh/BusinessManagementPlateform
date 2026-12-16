@@ -11,6 +11,19 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  # Outgoing e-mails (payment reminders). Without MAIL_HOST no e-mail is sent.
+  # Local test: the mailpit service of docker-compose (MAIL_HOST=mailpit, MAIL_PORT=1025, no auth).
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -39,6 +52,13 @@ app:
   quote:
     # Default validity of a quote, in days.
     validity-days: ${QUOTE_VALIDITY_DAYS:30}
+  reminders:
+    # Days after the due date from which levels 1, 2 and 3 are sent.
+    level-days: ${REMINDER_LEVEL_DAYS:1,15,30}
+    # The daily job (9:00, Tunis time) sends the reminders that are due.
+    automatic: ${REMINDERS_AUTOMATIC:true}
+    # Sender address; the company e-mail when empty.
+    from: ${MAIL_FROM:}
   # Seller printed on the PDF documents (invoices). Empty values are left out.
   company:
     name: ${COMPANY_NAME:}

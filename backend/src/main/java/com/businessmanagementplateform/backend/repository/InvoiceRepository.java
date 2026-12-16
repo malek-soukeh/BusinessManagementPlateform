@@ -35,6 +35,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     long countByStatus(InvoiceStatus status);
 
+    List<Invoice> findByStatus(InvoiceStatus status);
+
     long countByStatusAndOrder_CreatedBy_EmailIgnoreCase(InvoiceStatus status, String email);
 
     /** Sum of the invoice totals for the given statuses, or null when there is none. */

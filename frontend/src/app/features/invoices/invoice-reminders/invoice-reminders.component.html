@@ -1,0 +1,58 @@
+<section class="panel reminders no-print" aria-label="Relances">
+  <div class="panel-head">
+    <h2 class="panel-title">Relances</h2>
+    <span class="muted" *ngIf="history">{{ history.reminders.length }} relance(s)</span>
+    <span class="spacer"></span>
+    <button
+      id="remind-button"
+      mat-stroked-button
+      color="primary"
+      type="button"
+      *ngIf="canSend && history"
+      [disabled]="sending"
+      (click)="send()"
+    >
+      <mat-icon>forward_to_inbox</mat-icon>
+      Envoyer : {{ levelLabel(history.nextLevel) }}
+    </button>
+  </div>
+
+  <app-skeleton *ngIf="loading && !history" height="40px"></app-skeleton>
+
+  <div class="error-line" role="alert" *ngIf="error">
+    <span>{{ error }}</span>
+    <button mat-button color="primary" type="button" (click)="load()">Réessayer</button>
+  </div>
+
+  <ng-container *ngIf="history">
+    <p class="notice" role="status" *ngIf="!history.emailEnabled && history.remindable">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      L'envoi d'e-mails n'est pas configuré sur le serveur : aucune relance ne peut partir pour l'instant.
+    </p>
+
+    <p class="action-error" role="alert" *ngIf="sendError">{{ sendError }}</p>
+
+    <ul class="compact-list" *ngIf="history.reminders.length">
+      <li class="compact-row" *ngFor="let reminder of history.reminders" [class.failed]="reminder.status === 'FAILED'">
+        <div class="compact-main">
+          <span class="compact-title">
+            <mat-icon class="state-icon" aria-hidden="true">{{ reminder.status === 'SENT' ? 'mark_email_read' : 'error' }}</mat-icon>
+            Niveau {{ reminder.level }} · {{ levelLabel(reminder.level) }}
+            <span class="status-chip tone-danger" *ngIf="reminder.status === 'FAILED'">Échec</span>
+          </span>
+          <span class="compact-sub">
+            {{ reminder.sentAt | date: 'dd/MM/yyyy HH:mm' }} ·
+            {{ reminder.automatic ? 'envoi automatique' : 'par ' + reminder.sentBy }} ·
+            {{ reminder.recipient }}
+          </span>
+          <span class="compact-sub error-detail" *ngIf="reminder.error">{{ reminder.error }}</span>
+        </div>
+      </li>
+    </ul>
+
+    <p class="empty" *ngIf="!history.reminders.length">
+      Aucune relance envoyée.
+      <ng-container *ngIf="history.remindable">Une facture en retard est relancée automatiquement chaque matin.</ng-container>
+    </p>
+  </ng-container>
+</section>

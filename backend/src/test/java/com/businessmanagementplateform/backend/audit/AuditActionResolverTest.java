@@ -108,6 +108,14 @@ class AuditActionResolverTest {
     }
 
     @Test
+    void aReminderSentByHandIsRecordedUnderItsInvoice() {
+        Resolved reminder = resolve("POST", "/api/invoices/9/reminders");
+
+        assertThat(reminder.action()).isEqualTo("CREATE_REMINDER");
+        assertThat(reminder.details()).isEqualTo("invoices=9");
+    }
+
+    @Test
     void theLoginIsNotRecordedByTheRoute() {
         assertThat(AuditActionResolver.resolve("POST", "/api/auth/login")).isEmpty();
     }

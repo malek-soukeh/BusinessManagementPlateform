@@ -16,7 +16,9 @@ import { Payment } from '../../../core/models/payment.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { PaymentService } from '../../../core/services/payment.service';
+import { ReminderService } from '../../../core/services/reminder.service';
 import { SharedModule } from '../../../shared/shared.module';
+import { InvoiceRemindersComponent } from '../invoice-reminders/invoice-reminders.component';
 import { InvoiceDetailComponent } from './invoice-detail.component';
 
 registerLocaleData(localeFr);
@@ -39,11 +41,18 @@ describe('InvoiceDetailComponent', () => {
 
   function create(role: Role = 'MANAGER', id = '4'): ComponentFixture<InvoiceDetailComponent> {
     TestBed.configureTestingModule({
-      declarations: [InvoiceDetailComponent],
+      declarations: [InvoiceDetailComponent, InvoiceRemindersComponent],
       imports: [SharedModule, NoopAnimationsModule, RouterTestingModule],
       providers: [
         { provide: InvoiceService, useValue: service },
         { provide: PaymentService, useValue: payments },
+        {
+          provide: ReminderService,
+          useValue: {
+            history: () => of({ emailEnabled: true, remindable: false, nextLevel: 1, recipient: 'sami@mail.tn', reminders: [] }),
+            send: jasmine.createSpy('send')
+          }
+        },
         { provide: AuthService, useValue: { hasAnyRole: (roles: Role[]) => roles.includes(role) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id }) } } },
         { provide: MatDialog, useValue: dialog },

@@ -397,6 +397,21 @@ Même structure que `order_items` : `quote_id` (FK, `ON DELETE CASCADE`), `produ
 `quantity > 0`, `unit_price > 0` (prix de vente au moment du devis), `subtotal = quantity × unit_price`,
 un produit au plus une fois par devis.
 
+
+### 3.15 `payment_reminders` (relances, V15)
+
+| Colonne | Type | Null | Contraintes / défaut | Remarque |
+|---|---|---|---|---|
+| id | BIGINT | NN | PK | |
+| invoice_id | BIGINT | NN | FK → invoices.id, RESTRICT | |
+| level | SMALLINT | NN | CHECK 1 à 3 | 1 rappel courtois, 2 relance, 3 dernier rappel |
+| recipient | VARCHAR(255) | NN | | e-mail du client au moment de l'envoi |
+| status | VARCHAR(20) | NN | CHECK `SENT`, `FAILED` | un échec est gardé |
+| error | VARCHAR(500) | | | raison de l'échec |
+| automatic | BOOLEAN | NN | | envoyée par la tâche du matin ou à la main |
+| sent_by | VARCHAR(255) | | CHECK présent si envoi manuel | e-mail de l'utilisateur |
+| sent_at | TIMESTAMPTZ | NN | défaut `now()` | |
+
 ---
 
 ## 4. Énumérations
@@ -542,6 +557,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V12 | `revoked_tokens` |
 | V13 | taux de TVA et timbre fiscal sur chaque facture |
 | V14 | `quotes` et `quote_items`, séquence des numéros de devis |
+| V15 | `payment_reminders` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V15, V16…).
+nouvelle migration (V16, V17…).
