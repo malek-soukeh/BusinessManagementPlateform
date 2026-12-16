@@ -58,10 +58,28 @@ public class OrderService {
     private final InvoiceRepository invoiceRepository;
     private final OrderMapper orderMapper;
 
+    /** A line whose price is already decided (null: the current selling price of the product). */
+    public record PricedLine(Long productId, int quantity, BigDecimal unitPrice) {
+    }
+
     @Transactional
     public OrderResponse create(CreateOrderRequest request, String userEmail) {
+        return orderMapper.toResponse(
+                createOrder(request.customerId(), atCurrentPrices(request.items()), userEmail));
+    }
+
+    /**
+     * Creates a PENDING order whose lines keep the given prices: a quote turned into an order keeps
+     * the prices the customer accepted. The same checks apply (active customer and products, stock).
+     */
+    @Transactional
+    public Order createWithPrices(Long customerId, List<PricedLine> lines, String userEmail) {
+        return createOrder(customerId, lines, userEmail);
+    }
+
+    private Order createOrder(Long customerId, List<PricedLine> lines, String userEmail) {
         User user = getUser(userEmail);
-        Customer customer = getActiveCustomer(request.customerId());
+        Customer customer = getActiveCustomer(customerId);
 
         Order order = Order.builder()
                 .customer(customer)
@@ -70,10 +88,14 @@ public class OrderService {
                 .createdBy(user)
                 .build();
 
-        order.setTotalAmount(fillItems(order, request.items()));
+        order.setTotalAmount(fillItems(order, lines));
         order.setOrderNumber(nextOrderNumber());
 
-        return orderMapper.toResponse(orderRepository.saveAndFlush(order));
+        return orderRepository.saveAndFlush(order);
+    }
+
+    private static List<PricedLine> atCurrentPrices(List<OrderItemRequest> items) {
+        return items.stream().map(item -> new PricedLine(item.productId(), item.quantity(), null)).toList();
     }
 
     @Transactional
@@ -91,7 +113,7 @@ public class OrderService {
         orderRepository.flush();
 
         order.setCustomer(customer);
-        order.setTotalAmount(fillItems(order, request.items()));
+        order.setTotalAmount(fillItems(order, atCurrentPrices(request.items())));
 
         return orderMapper.toResponse(orderRepository.saveAndFlush(order));
     }
@@ -141,9 +163,9 @@ public class OrderService {
     }
 
     /** Validates the requested lines, adds them to the order and returns the order total. */
-    private BigDecimal fillItems(Order order, List<OrderItemRequest> requested) {
+    private BigDecimal fillItems(Order order, List<PricedLine> requested) {
         Set<Long> productIds = new HashSet<>();
-        for (OrderItemRequest item : requested) {
+        for (PricedLine item : requested) {
             if (!productIds.add(item.productId())) {
                 throw new ConflictException(ErrorCode.DUPLICATE_ORDER_PRODUCT,
                         "Product appears more than once in the order: " + item.productId());
@@ -151,7 +173,7 @@ public class OrderService {
         }
 
         BigDecimal total = BigDecimal.ZERO;
-        for (OrderItemRequest item : requested) {
+        for (PricedLine item : requested) {
             Product product = productRepository.findById(item.productId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Product not found with id " + item.productId()));
@@ -163,7 +185,7 @@ public class OrderService {
                         + ": available " + product.getQuantity() + ", requested " + item.quantity());
             }
 
-            BigDecimal unitPrice = product.getSellingPrice();
+            BigDecimal unitPrice = item.unitPrice() != null ? item.unitPrice() : product.getSellingPrice();
             BigDecimal subtotal = unitPrice
                     .multiply(BigDecimal.valueOf(item.quantity()))
                     .setScale(3, RoundingMode.HALF_UP);

@@ -55,6 +55,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     products: this.routeIfAvailable('/products'),
     inventory: this.routeIfAvailable('/inventory'),
     orders: this.routeIfAvailable('/orders'),
+    quotes: this.routeIfAvailable('/quotes'),
     invoices: this.routeIfAvailable('/invoices')
   };
 
@@ -210,6 +211,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
         hint: s.pendingOrders > 0 ? `${count(s.pendingOrders, 'en attente', 'en attente')} de confirmation`
           : 'Aucune commande en attente',
         link: this.routes.orders
+      },
+      {
+        id: 'quotes', label: this.isEmployee ? 'Mes devis en cours' : 'Devis en cours', icon: 'request_quote',
+        tone: 'info', value: s.openQuotes,
+        hint: s.quoteConversionRate !== null
+          ? `${s.quoteConversionRate} % des devis transformés en commande`
+          : 'Aucun devis conclu pour l\'instant',
+        link: this.routes.quotes
       },
       {
         id: 'unpaid', label: 'Factures impayées', icon: 'receipt_long',

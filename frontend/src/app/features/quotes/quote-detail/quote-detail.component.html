@@ -1,0 +1,174 @@
+<div class="page">
+  <div class="header">
+    <a mat-icon-button routerLink="/quotes" aria-label="Retour aux devis">
+      <mat-icon>arrow_back</mat-icon>
+    </a>
+    <h1>{{ quote?.quoteNumber ?? 'Devis' }}</h1>
+    <span class="status-chip" *ngIf="quote" [ngClass]="statusTone(quote.status)">{{ statusLabel(quote.status) }}</span>
+    <span class="spacer"></span>
+    <button
+      id="pdf-button"
+      mat-stroked-button
+      type="button"
+      *ngIf="quote"
+      [disabled]="downloading"
+      (click)="downloadPdf()"
+    >
+      <mat-icon>picture_as_pdf</mat-icon>
+      {{ downloading ? 'Préparation…' : 'Télécharger le PDF' }}
+    </button>
+    <a mat-stroked-button *ngIf="canEdit && quote" [routerLink]="['/quotes', quote.id, 'edit']" id="edit-button">
+      <mat-icon>edit</mat-icon>
+      Modifier
+    </a>
+  </div>
+
+  <div class="panel loading" *ngIf="loading" aria-busy="true" aria-label="Chargement du devis">
+    <app-skeleton width="40%" height="20px"></app-skeleton>
+    <app-skeleton height="60px"></app-skeleton>
+    <app-skeleton height="160px"></app-skeleton>
+  </div>
+
+  <div class="panel error-panel" role="alert" *ngIf="loadError">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-message">{{ loadError }}</span>
+    <button mat-button color="primary" type="button" *ngIf="loadError !== 'Devis introuvable.'" (click)="load()">
+      Réessayer
+    </button>
+    <a mat-button color="primary" routerLink="/quotes">Retour aux devis</a>
+  </div>
+
+  <ng-container *ngIf="quote && !loading">
+    <section class="panel workflow" aria-label="Avancement du devis">
+      <ol class="steps" *ngIf="quote.status !== 'REJECTED' && quote.status !== 'EXPIRED'; else stopped">
+        <li
+          *ngFor="let step of workflow"
+          class="step"
+          [class.done]="isDone(step)"
+          [class.current]="step === quote.status"
+          [attr.aria-current]="step === quote.status ? 'step' : null"
+        >
+          <span class="dot" aria-hidden="true"><mat-icon *ngIf="isDone(step)">check</mat-icon></span>
+          <span class="step-label">{{ statusLabel(step) }}</span>
+        </li>
+      </ol>
+      <ng-template #stopped>
+        <p class="cancelled" *ngIf="quote.status === 'REJECTED'">
+          <mat-icon aria-hidden="true">thumb_down</mat-icon>Le client a refusé ce devis.
+        </p>
+        <p class="cancelled" *ngIf="quote.status === 'EXPIRED'">
+          <mat-icon aria-hidden="true">event_busy</mat-icon>
+          Ce devis a expiré le {{ quote.validUntil | date: 'dd/MM/yyyy' }} sans réponse du client.
+        </p>
+      </ng-template>
+
+      <p class="outdated-note" role="status" *ngIf="outdated">
+        <mat-icon aria-hidden="true">event_busy</mat-icon>
+        La date de validité ({{ quote.validUntil | date: 'dd/MM/yyyy' }}) est dépassée : le devis ne peut plus être
+        envoyé, accepté ni transformé. Il sera marqué expiré cette nuit.
+      </p>
+
+      <p class="billing-line" *ngIf="quote.orderId !== null">
+        <mat-icon aria-hidden="true">shopping_cart</mat-icon>
+        Commande issue de ce devis :
+        <a class="order-link" [routerLink]="['/orders', quote.orderId]">{{ quote.orderNumber }}</a>
+      </p>
+
+      <div class="actions" *ngIf="actions.length || canConvert">
+        <button
+          *ngFor="let target of actions"
+          [attr.data-target]="target"
+          [color]="target === 'REJECTED' ? 'warn' : 'primary'"
+          mat-stroked-button
+          type="button"
+          class="action"
+          [disabled]="busy"
+          (click)="changeStatus(target)"
+        >
+          <mat-icon>{{ actionIcon(target) }}</mat-icon>
+          {{ actionLabel(target) }}
+        </button>
+        <button
+          *ngIf="canConvert"
+          id="convert-button"
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="busy"
+          (click)="convert()"
+        >
+          <mat-icon>shopping_cart_checkout</mat-icon>
+          Transformer en commande
+        </button>
+      </div>
+      <p class="action-error" role="alert" *ngIf="actionError">{{ actionError }}</p>
+    </section>
+
+    <section class="info">
+      <div class="panel info-item">
+        <span class="info-label">Client</span>
+        <span class="info-value">{{ quote.customerName }}</span>
+      </div>
+      <div class="panel info-item">
+        <span class="info-label">Émis le</span>
+        <span class="info-value">{{ quote.issueDate | date: 'dd/MM/yyyy' }}</span>
+      </div>
+      <div class="panel info-item">
+        <span class="info-label">Valable jusqu'au</span>
+        <span class="info-value">{{ quote.validUntil | date: 'dd/MM/yyyy' }}</span>
+      </div>
+      <div class="panel info-item">
+        <span class="info-label">Créé par</span>
+        <span class="info-value small">{{ quote.createdBy }}</span>
+      </div>
+    </section>
+
+    <mat-card class="lines">
+      <h2 class="panel-title lines-title">Lignes ({{ itemCount | number }} article{{ itemCount > 1 ? 's' : '' }})</h2>
+      <div class="table-wrapper">
+        <table mat-table [dataSource]="quote.items" class="lines-table">
+          <ng-container matColumnDef="product">
+            <th mat-header-cell *matHeaderCellDef>Produit</th>
+            <td mat-cell *matCellDef="let item">
+              <div class="product-name">{{ item.productName }}</div>
+              <div class="muted">{{ item.productReference }}</div>
+            </td>
+            <td mat-footer-cell *matFooterCellDef>Total HT</td>
+          </ng-container>
+
+          <ng-container matColumnDef="quantity">
+            <th mat-header-cell *matHeaderCellDef class="number">Qté</th>
+            <td mat-cell *matCellDef="let item" class="number">{{ item.quantity | number }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <ng-container matColumnDef="unitPrice">
+            <th mat-header-cell *matHeaderCellDef class="number">Prix unitaire HT</th>
+            <td mat-cell *matCellDef="let item" class="number">{{ item.unitPrice | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <ng-container matColumnDef="subtotal">
+            <th mat-header-cell *matHeaderCellDef class="number">Sous-total HT</th>
+            <td mat-cell *matCellDef="let item" class="number">{{ item.subtotal | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="number total">{{ quote.totalAmount | number: '1.3-3' }} TND</td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr mat-footer-row *matFooterRowDef="columns"></tr>
+        </table>
+      </div>
+      <dl class="totals quote-totals">
+        <div><dt>TVA ({{ quote.taxRate | number: '1.0-2' }} %)</dt><dd>{{ quote.taxAmount | number: '1.3-3' }} TND</dd></div>
+        <div class="grand-total"><dt>Total TTC</dt><dd>{{ quote.totalWithTax | number: '1.3-3' }} TND</dd></div>
+      </dl>
+      <p class="tax-note">Hors timbre fiscal, ajouté sur la facture.</p>
+    </mat-card>
+
+    <section class="panel notes" *ngIf="quote.notes">
+      <h2 class="panel-title">Conditions et remarques</h2>
+      <p>{{ quote.notes }}</p>
+    </section>
+  </ng-container>
+</div>

@@ -36,6 +36,9 @@ app:
     # Stamp duty (timbre fiscal) added to each new invoice; 0 turns it off.
     stamp-duty: ${INVOICE_STAMP_DUTY:1.000}
     payment-terms-days: ${INVOICE_PAYMENT_TERMS_DAYS:30}
+  quote:
+    # Default validity of a quote, in days.
+    validity-days: ${QUOTE_VALIDITY_DAYS:30}
   # Seller printed on the PDF documents (invoices). Empty values are left out.
   company:
     name: ${COMPANY_NAME:}

@@ -5,10 +5,12 @@ import com.businessmanagementplateform.backend.enums.CustomerStatus;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.ProductStatus;
+import com.businessmanagementplateform.backend.enums.QuoteStatus;
 import com.businessmanagementplateform.backend.repository.CustomerRepository;
 import com.businessmanagementplateform.backend.repository.InvoiceRepository;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.PaymentRepository;
+import com.businessmanagementplateform.backend.repository.QuoteRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +48,9 @@ import static org.mockito.Mockito.when;
 
     @Mock
     private PaymentRepository paymentRepository;
+
+    @Mock
+    private QuoteRepository quoteRepository;
 
     @InjectMocks
     private DashboardService dashboardService;
@@ -110,6 +115,35 @@ import static org.mockito.Mockito.when;
         verify(invoiceRepository, never()).countByStatus(any());
         verify(invoiceRepository, never()).sumTotalByStatusIn(anyCollection());
         verify(paymentRepository, never()).sumAllAmounts();
+    }
+
+    @Test
+    void getStats_countsTheOpenQuotesAndTheirConversionRate() {
+        givenCatalogue();
+        when(quoteRepository.countByStatus(QuoteStatus.DRAFT)).thenReturn(1L);
+        when(quoteRepository.countByStatus(QuoteStatus.SENT)).thenReturn(2L);
+        when(quoteRepository.countByStatus(QuoteStatus.ACCEPTED)).thenReturn(1L);
+        when(quoteRepository.countByStatus(QuoteStatus.CONVERTED)).thenReturn(2L);
+        when(quoteRepository.countByStatus(QuoteStatus.REJECTED)).thenReturn(3L);
+        when(quoteRepository.countByStatus(QuoteStatus.EXPIRED)).thenReturn(1L);
+
+        DashboardStatsResponse stats = dashboardService.getStats(null);
+
+        assertThat(stats.openQuotes()).isEqualTo(4);
+        // 2 converted out of 6 decided
+        assertThat(stats.quoteConversionRate()).isEqualTo(33);
+    }
+
+    @Test
+    void getStats_limitsTheQuotesToTheEmployee_andHasNoRateBeforeAnyDecision() {
+        givenCatalogue();
+        when(quoteRepository.countByStatusAndCreatedByEmailIgnoreCase(QuoteStatus.SENT, EMPLOYEE)).thenReturn(2L);
+
+        DashboardStatsResponse stats = dashboardService.getStats(EMPLOYEE);
+
+        assertThat(stats.openQuotes()).isEqualTo(2);
+        assertThat(stats.quoteConversionRate()).isNull();
+        verify(quoteRepository, never()).countByStatus(any());
     }
 
     @Test

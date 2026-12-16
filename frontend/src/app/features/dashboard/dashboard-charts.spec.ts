@@ -15,7 +15,7 @@ describe('dashboard charts', () => {
     totalCustomers: 4, totalProducts: 3, lowStockProducts: 1, totalOrders: 10, pendingOrders: 1,
     ordersByStatus: { PENDING: 1, CONFIRMED: 4, SHIPPED: 0, DELIVERED: 0, CANCELLED: 5 },
     unpaidInvoices: 1, overdueInvoices: 1,
-    totalRevenue: 1000, totalCollected: 750, totalOutstanding: 250
+    totalRevenue: 1000, totalCollected: 750, totalOutstanding: 250, openQuotes: 2, quoteConversionRate: 40
   };
 
   it('splits the orders by status in the workflow order', () => {

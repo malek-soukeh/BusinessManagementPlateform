@@ -23,6 +23,21 @@ const STATUS_LABELS: Record<string, string> = {
 
 const status = (value: string) => STATUS_LABELS[value] ?? value;
 
+/** A quote is masculine: « un devis envoyé ». */
+const QUOTE_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'brouillon',
+  SENT: 'envoyé',
+  ACCEPTED: 'accepté',
+  REJECTED: 'refusé',
+  EXPIRED: 'expiré',
+  CONVERTED: 'transformé en commande'
+};
+
+const quoteStatus = (value: string) => QUOTE_STATUS_LABELS[value] ?? value;
+
+/** The API writes dates as yyyy-MM-dd: they are shown as dd/MM/yyyy. */
+const isoDate = (value: string) => value.split('-').reverse().join('/');
+
 /** The API writes amounts the English way (1234.500): they are shown the French way (1 234,500). */
 const money = (value: string) => {
   const amount = Number(value);
@@ -85,6 +100,24 @@ const RULES: Rule[] = [
   ['INSUFFICIENT_STOCK', /^Insufficient stock: available (-?\d+), requested change (-?\d+)$/,
     (available, change) => `Stock insuffisant : ${available} disponible(s), variation demandée ${change}.`,
     'Stock insuffisant.'],
+
+  // Quotes
+  ['DUPLICATE_QUOTE_PRODUCT', /^Product appears more than once in the quote/,
+    () => 'Un même produit apparaît plusieurs fois dans le devis.'],
+  ['QUOTE_NOT_MODIFIABLE', /^Only DRAFT quotes can be modified, current status: (\w+)$/,
+    current => `Seul un devis en brouillon peut être modifié (statut actuel : ${quoteStatus(current)}).`,
+    'Seul un devis en brouillon peut être modifié.'],
+  ['INVALID_QUOTE_TRANSITION', /^Cannot change quote status from (\w+) to (\w+)$/,
+    (from, to) => `Impossible de passer un devis de « ${quoteStatus(from)} » à « ${quoteStatus(to)} ».`,
+    'Ce changement de statut du devis n\'est pas autorisé.'],
+  ['QUOTE_NOT_CONVERTIBLE', /^Only SENT or ACCEPTED quotes can be turned into an order, current status: (\w+)$/,
+    current => `Seul un devis envoyé ou accepté peut devenir une commande (statut actuel : ${quoteStatus(current)}).`,
+    'Seul un devis envoyé ou accepté peut devenir une commande.'],
+  ['QUOTE_EXPIRED', /^Quote (\S+) expired on (\d{4}-\d{2}-\d{2})$/,
+    (quote, date) => `Le devis ${quote} a expiré le ${isoDate(date)} : préparez un nouveau devis.`,
+    'Ce devis a expiré : préparez un nouveau devis.'],
+  ['QUOTE_VALIDITY_BEFORE_ISSUE_DATE', /^The validity date cannot be before the issue date/,
+    () => 'La date de validité ne peut pas être antérieure à la date du devis.'],
 
   // Orders
   ['DUPLICATE_ORDER_PRODUCT', /^Product appears more than once in the order/,

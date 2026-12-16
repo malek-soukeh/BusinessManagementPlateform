@@ -31,6 +31,7 @@ et un journal d'audit.
 | Catégories | Arbre de catégories (catégorie parente) |
 | Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
 | Stock | Ajustements manuels et historique de chaque mouvement |
+| Devis | Offre en brouillon puis envoyée, acceptée ou refusée, **expirée automatiquement** après sa date de validité ; **PDF avec « bon pour accord »** ([exemple](docs/images/devis-exemple.pdf)) ; transformée en commande en un clic, aux prix du devis ; taux de transformation au tableau de bord |
 | Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
 | Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, échéance ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) ; passage automatique en `OVERDUE` chaque nuit |
 | Paiements | Paiements partiels ou complets d'une facture (espèces, virement, carte, chèque) |
@@ -47,6 +48,7 @@ et un journal d'audit.
 | Clients : activer, désactiver, supprimer | ✓ | ✓ | |
 | Produits et stock : consulter | ✓ | ✓ | ✓ (sans le prix d'achat) |
 | Produits, catégories et stock : modifier | ✓ | ✓ | |
+| Devis : créer, envoyer, transformer en commande | ✓ | ✓ | ✓ (les siens) |
 | Commandes : créer, consulter | ✓ | ✓ | ✓ (les siennes) |
 | Commandes : modifier, changer le statut | ✓ | ✓ | |
 | Factures et paiements : consulter | ✓ | ✓ | ✓ (ceux de ses commandes) |
@@ -121,6 +123,7 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
 | `INVOICE_STAMP_DUTY` | timbre fiscal ajouté à chaque nouvelle facture (0 le désactive) | `1.000` |
 | `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |
+| `QUOTE_VALIDITY_DAYS` | validité d'un devis quand aucune date n'est choisie | `30` |
 | `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur imprimé en haut des factures PDF (une valeur vide est omise) | vides |
 
 ## Développement local
@@ -160,8 +163,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 278 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 420 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 318 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 452 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -188,6 +191,7 @@ dans Swagger UI (`/swagger-ui.html`).
 | Catégories | `GET/POST /categories`, `GET/PUT/DELETE /categories/{id}` |
 | Produits | `GET/POST /products`, `GET/PUT/DELETE /products/{id}` |
 | Stock | `POST /products/{id}/stock-adjustments`, `GET /products/{id}/stock-movements` |
+| Devis | `GET/POST /quotes`, `GET/PUT /quotes/{id}`, `PATCH /quotes/{id}/status`, `POST /quotes/{id}/convert`, `GET /quotes/{id}/pdf` |
 | Commandes | `GET/POST /orders`, `GET/PUT /orders/{id}`, `PATCH /orders/{id}/status` |
 | Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`, `POST /invoices/{id}/cancel` |
 | Paiements | `GET/POST /invoices/{id}/payments` |

@@ -98,6 +98,16 @@ class AuditActionResolverTest {
     }
 
     @Test
+    void theQuotesAreRecordedLikeTheOtherRecords() {
+        assertThat(resolve("POST", "/api/quotes").action()).isEqualTo("CREATE_QUOTE");
+        Resolved convert = resolve("POST", "/api/quotes/5/convert");
+        assertThat(convert.action()).isEqualTo("UPDATE_QUOTE");
+        assertThat(convert.entityId()).isEqualTo(5L);
+        assertThat(convert.details()).isEqualTo("convert");
+        assertThat(AuditActionResolver.resolve("GET", "/api/quotes/5/pdf")).isEmpty();
+    }
+
+    @Test
     void theLoginIsNotRecordedByTheRoute() {
         assertThat(AuditActionResolver.resolve("POST", "/api/auth/login")).isEmpty();
     }

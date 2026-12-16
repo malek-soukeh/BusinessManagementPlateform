@@ -15,7 +15,7 @@ describe('visibleNavItems', () => {
 
   it('keeps an employee away from the categories and the users', () => {
     expect(labels('EMPLOYEE')).toEqual(
-      ['Tableau de bord', 'Clients', 'Produits', 'Stock', 'Commandes', 'Factures']);
+      ['Tableau de bord', 'Clients', 'Produits', 'Stock', 'Devis', 'Commandes', 'Factures']);
   });
 
   it('gives the reports and the audit log to the management only', () => {
@@ -38,13 +38,13 @@ describe('visibleNavItems', () => {
     expect(groups('ADMIN')).toEqual([
       '-: Tableau de bord',
       'Gestion: Clients, Produits, Catégories, Stock',
-      'Ventes: Commandes, Factures, Rapports',
+      'Ventes: Devis, Commandes, Factures, Rapports',
       'Administration: Utilisateurs, Journal d\'audit'
     ]);
     expect(groups('EMPLOYEE')).toEqual([
       '-: Tableau de bord',
       'Gestion: Clients, Produits, Stock',
-      'Ventes: Commandes, Factures'
+      'Ventes: Devis, Commandes, Factures'
     ]);
   });
 });

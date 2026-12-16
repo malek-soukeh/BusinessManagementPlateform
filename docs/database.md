@@ -374,6 +374,29 @@ utilisateur et garder aussi les connexions échouées d'un e-mail inconnu.
 | expires_at | TIMESTAMPTZ | NN | | expiration du jeton ; la ligne est purgée ensuite |
 | revoked_at | TIMESTAMPTZ | NN | défaut `now()` | moment de la déconnexion |
 
+### 3.13 `quotes` (devis, V14)
+
+| Colonne | Type | Null | Contraintes / défaut | Remarque |
+|---|---|---|---|---|
+| id | BIGINT | NN | PK | |
+| quote_number | VARCHAR(30) | NN | UQ | `DEV-AAAA-NNNNN`, séquence `quote_number_seq` |
+| customer_id | BIGINT | NN | FK → customers.id, RESTRICT | |
+| issue_date | DATE | NN | | |
+| valid_until | DATE | NN | CHECK >= issue_date | 30 jours par défaut (`QUOTE_VALIDITY_DAYS`) |
+| status | VARCHAR(20) | NN | défaut `DRAFT`, CHECK (voir 4) | |
+| total_amount | NUMERIC(14,3) | NN | CHECK >= 0 | total HT |
+| tax_rate | NUMERIC(5,2) | NN | CHECK 0 à 100 | taux de TVA retenu à la création |
+| notes | VARCHAR(1000) | | | conditions imprimées sur le PDF |
+| order_id | BIGINT | | FK → orders.id, RESTRICT, UQ | commande issue du devis ; CHECK : présente si et seulement si `status = CONVERTED` |
+| created_by | BIGINT | NN | FK → users.id, RESTRICT | |
+| created_at, updated_at | TIMESTAMPTZ | NN | défaut `now()` | |
+
+### 3.14 `quote_items`
+
+Même structure que `order_items` : `quote_id` (FK, `ON DELETE CASCADE`), `product_id`,
+`quantity > 0`, `unit_price > 0` (prix de vente au moment du devis), `subtotal = quantity × unit_price`,
+un produit au plus une fois par devis.
+
 ---
 
 ## 4. Énumérations
@@ -385,6 +408,7 @@ utilisateur et garder aussi les connexions échouées d'un e-mail inconnu.
 | `CustomerStatus` | ACTIVE, INACTIVE | D14 |
 | `ProductStatus` | ACTIVE, INACTIVE | décision du projet |
 | `OrderStatus` | PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED | section 28 |
+| `QuoteStatus` | DRAFT, SENT, ACCEPTED, REJECTED, EXPIRED, CONVERTED | ajout (devis) |
 | `InvoiceStatus` | DRAFT, ISSUED, PAID, OVERDUE, CANCELLED | section 30 |
 | `PaymentStatus` | UNPAID, PARTIALLY_PAID, PAID | section 31 |
 | `PaymentMethod` | CASH, BANK_TRANSFER, CARD, CHECK | section 31 |
@@ -517,6 +541,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V11 | `audit_logs` |
 | V12 | `revoked_tokens` |
 | V13 | taux de TVA et timbre fiscal sur chaque facture |
+| V14 | `quotes` et `quote_items`, séquence des numéros de devis |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V14, V15…).
+nouvelle migration (V15, V16…).

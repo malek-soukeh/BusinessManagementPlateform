@@ -40,7 +40,7 @@ describe('DashboardComponent', () => {
     totalCustomers: 4, totalProducts: 3, lowStockProducts: 1, totalOrders: 11, pendingOrders: 1,
     ordersByStatus: { PENDING: 1, CONFIRMED: 4, SHIPPED: 0, DELIVERED: 1, CANCELLED: 5 },
     unpaidInvoices: 1, overdueInvoices: 1,
-    totalRevenue: 12378.38, totalCollected: 9303.785, totalOutstanding: 3074.595
+    totalRevenue: 12378.38, totalCollected: 9303.785, totalOutstanding: 3074.595, openQuotes: 2, quoteConversionRate: 40
   };
   const employeeStats: DashboardStats = {
     ...stats, totalRevenue: null, totalCollected: null, totalOutstanding: null
@@ -115,11 +115,12 @@ describe('DashboardComponent', () => {
     const fixture = create('MANAGER');
 
     const values = texts(fixture, '.kpi-value');
-    expect(values.length).toBe(8);
+    expect(values.length).toBe(9);
     expect(values[0]).toMatch(/^12\D378,380 TND$/);
     expect(values[1]).toMatch(/^9\D303,785 TND$/);
     expect(values[2]).toMatch(/^3\D074,595 TND$/);
-    expect(values.slice(3)).toEqual(['11', '1', '1', '4', '3']);
+    expect(values.slice(3)).toEqual(['11', '2', '1', '1', '4', '3']);
+    expect(texts(fixture, '.kpi-hint')).toContain('40 % des devis transformés en commande');
     expect(texts(fixture, '.kpi-hint')).toContain('75 % du chiffre d\'affaires');
     expect(query(fixture, '.notice')).toBeNull();
   });
@@ -129,7 +130,8 @@ describe('DashboardComponent', () => {
 
     const fixture = create('EMPLOYEE');
 
-    expect(texts(fixture, '.kpi-value')).toEqual(['11', '1', '1', '4', '3']);
+    expect(texts(fixture, '.kpi-value')).toEqual(['11', '2', '1', '1', '4', '3']);
+    expect(texts(fixture, '.kpi-label')).toContain('Mes devis en cours');
     expect(texts(fixture, '.kpi-label')).toContain('Mes commandes');
     expect(query(fixture, '.notice')?.textContent).toContain('réservés');
     expect(texts(fixture, '.panel-title')).not.toContain('Encaissement');
@@ -200,7 +202,7 @@ describe('DashboardComponent', () => {
 
     expect(service.getStats).toHaveBeenCalledTimes(2);
     expect(query(fixture, '.error-panel')).toBeNull();
-    expect(texts(fixture, '.kpi-value').length).toBe(8);
+    expect(texts(fixture, '.kpi-value').length).toBe(9);
   });
 
   it('keeps the other blocks when one list fails', () => {
@@ -211,7 +213,7 @@ describe('DashboardComponent', () => {
     expect(query(fixture, '#recent-orders .list-error')?.textContent)
       .toContain('Impossible de charger les dernières commandes.');
     expect(query(fixture, '#low-stock .compact-title')).not.toBeNull();
-    expect(texts(fixture, '.kpi-value').length).toBe(8);
+    expect(texts(fixture, '.kpi-value').length).toBe(9);
   });
 
   it('keeps the figures on screen while refreshing', () => {
@@ -223,7 +225,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
 
     expect(query(fixture, '.refresh-bar')).not.toBeNull();
-    expect(texts(fixture, '.kpi-value').length).toBe(8);
+    expect(texts(fixture, '.kpi-value').length).toBe(9);
     expect((query(fixture, '#refresh-button') as HTMLButtonElement).disabled).toBeTrue();
 
     pending.next({ ...stats, totalCustomers: 5 });
@@ -231,7 +233,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
 
     expect(query(fixture, '.refresh-bar')).toBeNull();
-    expect(texts(fixture, '.kpi-value')[6]).toBe('5');
+    expect(texts(fixture, '.kpi-value')[7]).toBe('5');
   });
 
   it('only links the cards to the pages that exist', () => {
@@ -240,7 +242,7 @@ describe('DashboardComponent', () => {
     const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll('app-kpi-card a'))
       .map(link => link.getAttribute('href'));
     expect(links).toEqual(
-      ['/invoices', '/invoices', '/orders', '/invoices', '/products?lowStock=true', '/customers', '/products']);
+      ['/invoices', '/invoices', '/orders', '/quotes', '/invoices', '/products?lowStock=true', '/customers', '/products']);
   });
 
   it('redraws the charts when the theme changes', () => {

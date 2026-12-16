@@ -5,10 +5,12 @@ import com.businessmanagementplateform.backend.enums.CustomerStatus;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.ProductStatus;
+import com.businessmanagementplateform.backend.enums.QuoteStatus;
 import com.businessmanagementplateform.backend.repository.CustomerRepository;
 import com.businessmanagementplateform.backend.repository.InvoiceRepository;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.PaymentRepository;
+import com.businessmanagementplateform.backend.repository.QuoteRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,6 +34,7 @@ public class DashboardService {
     private final OrderRepository orderRepository;
     private final InvoiceRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
+    private final QuoteRepository quoteRepository;
 
     /**
      * @param ownerEmail null for ADMIN and MANAGER (global figures); the employee's email to restrict
@@ -70,7 +73,23 @@ public class DashboardService {
                 overdue,
                 revenue,
                 collected,
-                outstanding);
+                outstanding,
+                countQuotes(QuoteStatus.DRAFT, ownerEmail) + countQuotes(QuoteStatus.SENT, ownerEmail)
+                        + countQuotes(QuoteStatus.ACCEPTED, ownerEmail),
+                conversionRate(ownerEmail));
+    }
+
+    private Integer conversionRate(String ownerEmail) {
+        long converted = countQuotes(QuoteStatus.CONVERTED, ownerEmail);
+        long decided = converted + countQuotes(QuoteStatus.REJECTED, ownerEmail)
+                + countQuotes(QuoteStatus.EXPIRED, ownerEmail);
+        return decided == 0 ? null : (int) Math.round(converted * 100.0 / decided);
+    }
+
+    private long countQuotes(QuoteStatus status, String ownerEmail) {
+        return ownerEmail == null
+                ? quoteRepository.countByStatus(status)
+                : quoteRepository.countByStatusAndCreatedByEmailIgnoreCase(status, ownerEmail);
     }
 
     private long countOrders(OrderStatus status, String ownerEmail) {

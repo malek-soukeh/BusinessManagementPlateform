@@ -129,8 +129,8 @@ class InvoicePdfServiceTest {
 
     @Test
     void formats_useTheFrenchConventions() {
-        assertThat(InvoicePdfService.money(new BigDecimal("1234567.5"))).isEqualTo("1 234 567,500");
-        assertThat(InvoicePdfService.percent(new BigDecimal("19.00"))).isEqualTo("19 %");
-        assertThat(InvoicePdfService.percent(new BigDecimal("13.50"))).isEqualTo("13,5 %");
+        assertThat(PdfBlocks.money(new BigDecimal("1234567.5"))).isEqualTo("1 234 567,500");
+        assertThat(PdfBlocks.percent(new BigDecimal("19.00"))).isEqualTo("19 %");
+        assertThat(PdfBlocks.percent(new BigDecimal("13.50"))).isEqualTo("13,5 %");
     }
 }

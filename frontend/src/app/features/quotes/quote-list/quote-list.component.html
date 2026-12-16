@@ -1,0 +1,132 @@
+<div class="page">
+  <app-page-header
+    [title]="isEmployee ? 'Mes devis' : 'Devis'"
+    [subtitle]="isEmployee ? 'Les devis que vous avez préparés.' : 'Les offres envoyées aux clients, avant la commande.'"
+    [breadcrumbs]="[{ label: 'Ventes' }, { label: 'Devis' }]"
+  >
+    <a mat-flat-button color="primary" routerLink="new">
+      <mat-icon>add</mat-icon>
+      Nouveau devis
+    </a>
+  </app-page-header>
+
+  <mat-card class="table-card">
+    <div class="list-toolbar">
+      <app-search-field [formControl]="search" placeholder="N° de devis, client"></app-search-field>
+
+      <mat-form-field appearance="outline" class="field-sm filter-field" subscriptSizing="dynamic">
+        <mat-select [value]="query.status" (selectionChange)="onStatusChange($event.value)" aria-label="Filtrer par statut">
+          <mat-select-trigger><span class="filter-label">Statut</span>{{ statusFilterLabel(query.status) }}</mat-select-trigger>
+          <mat-option value="">Tous</mat-option>
+          <mat-option *ngFor="let status of statuses" [value]="status">{{ statusLabel(status) }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <span class="spacer"></span>
+      <span class="list-count" *ngIf="!errorMessage && !loading">{{ total }} devis</span>
+    </div>
+
+    <div class="active-filters" *ngIf="hasFilters">
+      <button type="button" class="filter-chip" *ngIf="search.value" (click)="search.setValue('')">
+        « {{ search.value }} » <mat-icon>close</mat-icon>
+      </button>
+      <button type="button" class="filter-chip" *ngIf="query.status" (click)="onStatusChange('')">
+        Statut : {{ statusFilterLabel(query.status) }} <mat-icon>close</mat-icon>
+      </button>
+      <button
+        type="button"
+        class="filter-chip customer-filter clear-customer"
+        *ngIf="customerFilterName as name"
+        aria-label="Retirer le filtre client"
+        (click)="clearCustomer()"
+      >
+        Client : {{ name }} <mat-icon>close</mat-icon>
+      </button>
+      <button mat-button type="button" class="reset-filters" (click)="resetFilters()">Réinitialiser</button>
+    </div>
+
+    <mat-progress-bar mode="indeterminate" *ngIf="loading && rows.length"></mat-progress-bar>
+
+    <div class="error-panel" role="alert" *ngIf="errorMessage">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-message">{{ errorMessage }}</span>
+      <button mat-stroked-button type="button" (click)="reload()">Réessayer</button>
+    </div>
+
+    <app-table-skeleton *ngIf="loading && !rows.length" [columns]="5" label="Chargement des devis"></app-table-skeleton>
+
+    <div class="table-wrapper" *ngIf="!errorMessage && !(loading && !rows.length)">
+      <table mat-table [dataSource]="rows" class="data-table" *ngIf="rows.length; else empty">
+        <ng-container matColumnDef="number">
+          <th mat-header-cell *matHeaderCellDef>N° devis</th>
+          <td mat-cell *matCellDef="let quote">
+            <a class="cell-link quote-link tabular" [routerLink]="[quote.id]">{{ quote.quoteNumber }}</a>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="customer">
+          <th mat-header-cell *matHeaderCellDef>Client</th>
+          <td mat-cell *matCellDef="let quote">{{ quote.customerName }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="validUntil">
+          <th mat-header-cell *matHeaderCellDef class="hide-sm">Valable jusqu'au</th>
+          <td mat-cell *matCellDef="let quote" class="hide-sm nowrap tabular" [class.muted]="!isOutdated(quote)">
+            {{ quote.validUntil | date: 'dd/MM/yyyy' }}
+            <span class="status-chip tone-warning outdated" *ngIf="isOutdated(quote)">Dépassée</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef class="num">Montant TTC</th>
+          <td mat-cell *matCellDef="let quote" class="num">{{ quote.totalWithTax | number: '1.3-3' }} TND</td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Statut</th>
+          <td mat-cell *matCellDef="let quote">
+            <span class="status-chip" [ngClass]="statusTone(quote.status)">{{ statusLabel(quote.status) }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="author">
+          <th mat-header-cell *matHeaderCellDef class="hide-md">Créé par</th>
+          <td mat-cell *matCellDef="let quote" class="hide-md muted">{{ quote.createdBy }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    </div>
+
+    <ng-template #empty>
+      <app-empty-state
+        *ngIf="hasFilters; else noQuote"
+        icon="search_off"
+        title="Aucun devis trouvé."
+        description="Aucun devis ne correspond à ces critères."
+      >
+        <button mat-stroked-button type="button" (click)="resetFilters()">Réinitialiser les filtres</button>
+      </app-empty-state>
+      <ng-template #noQuote>
+        <app-empty-state
+          icon="request_quote"
+          title="Aucun devis pour l'instant."
+          description="Préparez une offre pour un client : elle deviendra une commande en un clic une fois acceptée."
+        >
+          <a mat-flat-button color="primary" routerLink="new"><mat-icon>add</mat-icon>Nouveau devis</a>
+        </app-empty-state>
+      </ng-template>
+    </ng-template>
+
+    <mat-paginator
+      *ngIf="!errorMessage && total > 0"
+      [length]="total"
+      [pageIndex]="query.page"
+      [pageSize]="query.size"
+      [pageSizeOptions]="[10, 20, 50]"
+      showFirstLastButtons
+      (page)="onPage($event)"
+    ></mat-paginator>
+  </mat-card>
+</div>

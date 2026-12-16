@@ -30,6 +30,10 @@ export const layoutRoutes: Routes = [
         loadChildren: () => import('../features/inventory/inventory.module').then(m => m.InventoryModule)
       },
       {
+        path: 'quotes',
+        loadChildren: () => import('../features/quotes/quotes.module').then(m => m.QuotesModule)
+      },
+      {
         path: 'orders',
         loadChildren: () => import('../features/orders/orders.module').then(m => m.OrdersModule)
       },

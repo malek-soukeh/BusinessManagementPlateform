@@ -44,6 +44,17 @@ public enum ErrorCode {
     INVALID_ORDER_TRANSITION,
     ORDER_HAS_ACTIVE_INVOICE,
 
+    // ----- Quotes -----
+    DUPLICATE_QUOTE_PRODUCT,
+    /** Only a draft quote can be modified. */
+    QUOTE_NOT_MODIFIABLE,
+    INVALID_QUOTE_TRANSITION,
+    /** Only a sent or accepted quote can be turned into an order. */
+    QUOTE_NOT_CONVERTIBLE,
+    /** The validity date of the quote is past. */
+    QUOTE_EXPIRED,
+    QUOTE_VALIDITY_BEFORE_ISSUE_DATE,
+
     // ----- Invoices and payments -----
     ORDER_NOT_INVOICEABLE,
     ORDER_ALREADY_INVOICED,

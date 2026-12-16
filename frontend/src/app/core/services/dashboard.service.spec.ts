@@ -22,7 +22,7 @@ describe('DashboardService', () => {
       totalCustomers: 4, totalProducts: 3, lowStockProducts: 1, totalOrders: 11, pendingOrders: 1,
       ordersByStatus: { PENDING: 1, CONFIRMED: 4, SHIPPED: 0, DELIVERED: 1, CANCELLED: 5 },
       unpaidInvoices: 1, overdueInvoices: 1,
-      totalRevenue: 12378.38, totalCollected: 9303.785, totalOutstanding: 3074.595
+      totalRevenue: 12378.38, totalCollected: 9303.785, totalOutstanding: 3074.595, openQuotes: 2, quoteConversionRate: 40
     };
     let received: DashboardStats | undefined;
 

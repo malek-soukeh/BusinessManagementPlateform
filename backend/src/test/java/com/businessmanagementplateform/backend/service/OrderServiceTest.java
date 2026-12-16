@@ -210,6 +210,42 @@ class OrderServiceTest {
         verify(orderRepository, never()).saveAndFlush(any(Order.class));
     }
 
+    // ---------- createWithPrices (a quote turned into an order) ----------
+
+    @Test
+    void createWithPrices_keepsTheGivenPrices_andTheCurrentOnesWhenNoneIsGiven() {
+        givenUserAndCustomer(CustomerStatus.ACTIVE);
+        when(productRepository.findById(7L))
+                .thenReturn(Optional.of(product(7L, "PC001", 15, "2500.000", ProductStatus.ACTIVE)));
+        when(productRepository.findById(8L))
+                .thenReturn(Optional.of(product(8L, "MON001", 20, "700.500", ProductStatus.ACTIVE)));
+        when(orderRepository.nextOrderSequence()).thenReturn(43L);
+        when(orderRepository.saveAndFlush(any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order order = orderService.createWithPrices(3L, List.of(
+                new OrderService.PricedLine(7L, 2, new BigDecimal("2300.000")),
+                new OrderService.PricedLine(8L, 1, null)), EMAIL);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(order.getItems().get(0).getUnitPrice()).isEqualByComparingTo("2300.000");
+        assertThat(order.getItems().get(1).getUnitPrice()).isEqualByComparingTo("700.500");
+        assertThat(order.getTotalAmount()).isEqualByComparingTo("5300.500");
+    }
+
+    @Test
+    void createWithPrices_stillChecksTheStock() {
+        givenUserAndCustomer(CustomerStatus.ACTIVE);
+        when(productRepository.findById(7L))
+                .thenReturn(Optional.of(product(7L, "PC001", 1, "2500.000", ProductStatus.ACTIVE)));
+
+        assertThatThrownBy(() -> orderService.createWithPrices(3L,
+                List.of(new OrderService.PricedLine(7L, 2, new BigDecimal("2300.000"))), EMAIL))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Insufficient stock for PC001");
+        verify(orderRepository, never()).saveAndFlush(any(Order.class));
+    }
+
     // ---------- findById / findAll ----------
 
     private Order existingOrder() {

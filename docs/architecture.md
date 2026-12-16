@@ -75,6 +75,7 @@ passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
 | Tâche | Fréquence |
 |---|---|
 | Passage en `OVERDUE` des factures échues et non payées | chaque jour à 00:05 (heure de Tunis) et au démarrage |
+| Passage en `EXPIRED` des devis brouillons ou envoyés dont la date de validité est dépassée | chaque jour à 00:10 (heure de Tunis) et au démarrage |
 | Purge des jetons révoqués expirés | toutes les heures |
 
 ## Déploiement et CI
@@ -100,6 +101,8 @@ passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
 | D21 | Codes d'erreur stables (`ErrorCode`) dans chaque réponse d'erreur | Le frontend traduit sans dépendre du texte anglais |
 | D22 | Période des rapports plafonnée côté serveur (366 jours par jour, 60 mois par mois) | Protège la base contre des requêtes trop lourdes ; mêmes bornes que l'écran |
 | D23 | nginx sert le frontend et transmet `/api` au backend | Une seule origine, pas de CORS, un seul port publié |
+| D24 | Devis séparés des commandes, transformés en commande aux prix du devis ; pas de contrôle de stock sur un devis | Un devis peut proposer un produit à commander au fournisseur ; le stock est vérifié à la transformation et pris à la confirmation |
+| D25 | PDF (factures, devis) générés côté serveur avec OpenPDF, mise en page commune (`PdfBlocks`) | Même document pour tous, montant en toutes lettres, aucune dépendance côté navigateur |
 
 ## Points tranchés
 
