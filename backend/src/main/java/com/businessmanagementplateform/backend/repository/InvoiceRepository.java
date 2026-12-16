@@ -37,6 +37,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     List<Invoice> findByStatus(InvoiceStatus status);
 
+    /** The invoices of the given statuses, with their order and customer (cash forecast). */
+    @EntityGraph(attributePaths = {"order", "order.customer"})
+    List<Invoice> findByStatusIn(Collection<InvoiceStatus> statuses);
+
     /** The invoices of the given statuses of several customers, with their total and due date. */
     @Query("select i.order.customer.id as customerId, i.id as invoiceId, i.totalAmount as totalAmount, "
             + "i.dueDate as dueDate from Invoice i "

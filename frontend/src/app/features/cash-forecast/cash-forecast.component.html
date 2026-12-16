@@ -1,0 +1,121 @@
+<div class="page">
+  <app-page-header
+    title="Trésorerie"
+    subtitle="Ce que les factures impayées devraient rapporter, et quand : l'échéance plus le retard habituel de chaque client."
+    [breadcrumbs]="[{ label: 'Ventes' }, { label: 'Trésorerie' }]"
+  >
+    <div class="lengths" role="group" aria-label="Durée de la prévision">
+      <button
+        *ngFor="let length of lengths"
+        mat-stroked-button
+        type="button"
+        class="length"
+        [class.active]="length.weeks === weeks"
+        [attr.aria-pressed]="length.weeks === weeks"
+        (click)="setWeeks(length.weeks)"
+      >{{ length.label }}</button>
+    </div>
+  </app-page-header>
+
+  <div class="panel error-panel" role="alert" *ngIf="error">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-message">{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="reload()">Réessayer</button>
+  </div>
+
+  <div class="tiles" *ngIf="loading && !forecast" aria-busy="true" aria-label="Calcul de la prévision">
+    <app-skeleton *ngFor="let i of [0, 1, 2, 3]" height="86px"></app-skeleton>
+  </div>
+
+  <ng-container *ngIf="forecast as f">
+    <mat-progress-bar mode="indeterminate" *ngIf="loading"></mat-progress-bar>
+
+    <section class="tiles" aria-label="Chiffres clés">
+      <div class="panel tile tile-danger" *ngIf="f.overdueCount > 0">
+        <span class="tile-label">En retard</span>
+        <strong class="tile-value">{{ f.overdueAmount | number: '1.3-3' }} TND</strong>
+        <span class="tile-hint">{{ f.overdueCount }} facture{{ f.overdueCount > 1 ? 's' : '' }} : date prévue dépassée</span>
+      </div>
+      <div class="panel tile tile-success">
+        <span class="tile-label">Cette semaine</span>
+        <strong class="tile-value">{{ f.thisWeekAmount | number: '1.3-3' }} TND</strong>
+        <span class="tile-hint">attendu d'ici dimanche</span>
+      </div>
+      <div class="panel tile">
+        <span class="tile-label">30 prochains jours</span>
+        <strong class="tile-value">{{ f.next30DaysAmount | number: '1.3-3' }} TND</strong>
+        <span class="tile-hint">encaissé ce mois-ci : {{ f.collectedThisMonth | number: '1.3-3' }} TND</span>
+      </div>
+      <div class="panel tile">
+        <span class="tile-label">Sur {{ f.weeks }} semaines</span>
+        <strong class="tile-value">{{ f.horizonAmount | number: '1.3-3' }} TND</strong>
+        <span class="tile-hint" *ngIf="f.laterAmount > 0">puis {{ f.laterAmount | number: '1.3-3' }} TND plus tard</span>
+        <span class="tile-hint" *ngIf="f.laterAmount === 0">jusqu'au {{ f.horizonEnd | date: 'dd/MM/yyyy' }}</span>
+      </div>
+    </section>
+
+    <mat-card class="section">
+      <h2 class="panel-title">Encaissements attendus par semaine</h2>
+      <div class="chart-box" *ngIf="f.horizonAmount > 0 && chart as c; else noForecast">
+        <canvas
+          baseChart
+          [type]="'bar'"
+          [data]="c.data"
+          [options]="c.options"
+          role="img"
+          [attr.aria-label]="c.description"
+        ></canvas>
+      </div>
+      <ng-template #noForecast>
+        <p class="empty"><mat-icon aria-hidden="true">savings</mat-icon>Aucun encaissement attendu sur cette période.</p>
+      </ng-template>
+      <p class="hint">La semaine en cours est en vert. Les montants en retard ne sont pas dans le graphique.</p>
+    </mat-card>
+
+    <mat-card class="section table-card">
+      <h2 class="panel-title list-title">Factures à encaisser ({{ f.payments.length }})</h2>
+      <div class="table-wrapper" *ngIf="f.payments.length; else nothingDue">
+        <table mat-table [dataSource]="f.payments" class="data-table">
+          <ng-container matColumnDef="expected">
+            <th mat-header-cell *matHeaderCellDef>Date prévue</th>
+            <td mat-cell *matCellDef="let p" class="nowrap tabular">
+              {{ p.expectedDate | date: 'dd/MM/yyyy' }}
+              <span class="status-chip tone-danger late" *ngIf="p.overdue">En retard</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="invoice">
+            <th mat-header-cell *matHeaderCellDef>Facture</th>
+            <td mat-cell *matCellDef="let p">
+              <a class="cell-link tabular" [routerLink]="['/invoices', p.invoiceId]">{{ p.invoiceNumber }}</a>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="customer">
+            <th mat-header-cell *matHeaderCellDef>Client</th>
+            <td mat-cell *matCellDef="let p">{{ p.customerName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="due">
+            <th mat-header-cell *matHeaderCellDef class="hide-sm">Échéance</th>
+            <td mat-cell *matCellDef="let p" class="hide-sm muted">
+              {{ p.dueDate | date: 'dd/MM/yyyy' }}
+              <div class="delay" *ngIf="delayLabel(p) as delay">{{ delay }}</div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="amount">
+            <th mat-header-cell *matHeaderCellDef class="num">Reste à payer</th>
+            <td mat-cell *matCellDef="let p" class="num">{{ p.remaining | number: '1.3-3' }} TND</td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns" [class.overdue-row]="row.overdue"></tr>
+        </table>
+      </div>
+      <ng-template #nothingDue>
+        <p class="empty"><mat-icon aria-hidden="true">task_alt</mat-icon>Aucune facture impayée : tout est encaissé.</p>
+      </ng-template>
+    </mat-card>
+  </ng-container>
+</div>

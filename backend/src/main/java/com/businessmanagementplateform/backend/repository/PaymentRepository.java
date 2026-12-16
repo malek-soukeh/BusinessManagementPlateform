@@ -15,6 +15,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("select sum(p.amount) from Payment p where p.invoice.id = :invoiceId")
     BigDecimal sumAmountByInvoiceId(@Param("invoiceId") Long invoiceId);
 
+    /** Sum of the payments received since the given instant, or null when there is none. */
+    @Query("select sum(p.amount) from Payment p where p.paymentDate >= :from")
+    BigDecimal sumAmountSince(@Param("from") java.time.Instant from);
+
     /** Sum of every payment, or null when there is none. */
     @Query("select sum(p.amount) from Payment p")
     BigDecimal sumAllAmounts();

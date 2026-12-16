@@ -36,6 +36,7 @@ et un journal d'audit.
 | Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, échéance ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) ; passage automatique en `OVERDUE` chaque nuit |
 | Relances | **Relances automatiques** des factures en retard, chaque matin, en 3 niveaux (rappel courtois à J+1, relance à J+15, dernier rappel à J+30) : e-mail au client avec la facture PDF ; relance manuelle depuis la facture ; historique de chaque envoi, échecs compris |
 | Paiements | Paiements partiels ou complets d'une facture (espèces, virement, carte, chèque) |
+| Trésorerie | **Prévision des encaissements** semaine par semaine (4 semaines, 3 ou 6 mois) : chaque facture impayée est attendue à son échéance plus le retard habituel de son client ; montants en retard à part, encaissé du mois |
 | Rapports | Ventes par jour ou par mois, classement des produits et des clients, meilleures et moins bonnes ventes, alertes de stock, commandes par statut |
 | Journal d'audit | Qui a fait quoi et quand : connexions (réussies ou non), déconnexions, chaque création, modification ou suppression |
 | Utilisateurs | Gestion des comptes et des rôles (administrateur seulement) |
@@ -55,7 +56,7 @@ et un journal d'audit.
 | Commandes : modifier, changer le statut | ✓ | ✓ | |
 | Factures et paiements : consulter | ✓ | ✓ | ✓ (ceux de ses commandes) |
 | Factures et paiements : créer, annuler | ✓ | ✓ | |
-| Rapports et journal d'audit | ✓ | ✓ | |
+| Rapports, trésorerie et journal d'audit | ✓ | ✓ | |
 | Utilisateurs | ✓ | | |
 
 Les droits sont appliqués par le backend (`@PreAuthorize` et filtres dans les
@@ -168,8 +169,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 356 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 473 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 359 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 479 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -201,7 +202,7 @@ dans Swagger UI (`/swagger-ui.html`).
 | Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`, `POST /invoices/{id}/cancel` |
 | Paiements | `GET/POST /invoices/{id}/payments` |
 | Relances | `GET/POST /invoices/{id}/reminders` |
-| Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status` |
+| Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status`, `/reports/cash-forecast?weeks=` |
 | Journal d'audit | `GET /audit-logs` |
 | Utilisateurs | `GET/POST /users`, `GET/PUT/DELETE /users/{id}`, `PATCH /users/{id}/status` |
 

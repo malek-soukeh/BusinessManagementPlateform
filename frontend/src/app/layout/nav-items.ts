@@ -26,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Devis', icon: 'request_quote', route: '/quotes', roles: EVERYONE, group: 'Ventes' },
   { label: 'Commandes', icon: 'shopping_cart', route: '/orders', roles: EVERYONE, group: 'Ventes' },
   { label: 'Factures', icon: 'receipt_long', route: '/invoices', roles: EVERYONE, group: 'Ventes' },
+  { label: 'Trésorerie', icon: 'account_balance', route: '/cash-forecast', roles: MANAGEMENT, group: 'Ventes' },
   { label: 'Rapports', icon: 'bar_chart', route: '/reports', roles: MANAGEMENT, group: 'Ventes' },
   { label: 'Utilisateurs', icon: 'manage_accounts', route: '/users', roles: ['ADMIN'], group: 'Administration' },
   { label: 'Journal d\'audit', icon: 'history', route: '/audit-logs', roles: MANAGEMENT, group: 'Administration' }

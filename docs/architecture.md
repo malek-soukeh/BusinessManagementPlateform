@@ -103,6 +103,7 @@ passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
 | D22 | Période des rapports plafonnée côté serveur (366 jours par jour, 60 mois par mois) | Protège la base contre des requêtes trop lourdes ; mêmes bornes que l'écran |
 | D23 | nginx sert le frontend et transmet `/api` au backend | Une seule origine, pas de CORS, un seul port publié |
 | D24 | Devis séparés des commandes, transformés en commande aux prix du devis ; pas de contrôle de stock sur un devis | Un devis peut proposer un produit à commander au fournisseur ; le stock est vérifié à la transformation et pris à la confirmation |
+| D27 | Prévision de trésorerie calculée à la demande : échéance + retard moyen passé du client, semaines du lundi au dimanche | Une projection simple et explicable, qui s'améliore avec l'historique des paiements |
 | D26 | Score de risque client calculé à la demande (aucune table), par une fonction pure (`CustomerRiskCalculator`) ; trois requêtes groupées pour une page de clients | Toujours à jour, sans tâche planifiée ni donnée dupliquée ; formule testée et documentée dans le code |
 | D25 | PDF (factures, devis) générés côté serveur avec OpenPDF, mise en page commune (`PdfBlocks`) | Même document pour tous, montant en toutes lettres, aucune dépendance côté navigateur |
 
