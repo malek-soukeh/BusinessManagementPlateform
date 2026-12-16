@@ -18,6 +18,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +41,10 @@ public class CustomerService {
             throw new ConflictException(ErrorCode.TAX_NUMBER_ALREADY_USED, "Tax number already in use: " + taxNumber);
         }
 
+        if (request.creditLimit() != null && !currentUser.canChangeCustomerStatus()) {
+            throw new AccessDeniedException("Only ADMIN and MANAGER can set the credit limit of a customer");
+        }
+
         Customer customer = Customer.builder()
                 .firstName(request.firstName().trim())
                 .lastName(request.lastName().trim())
@@ -48,6 +54,7 @@ public class CustomerService {
                 .company(clean(request.company()))
                 .taxNumber(taxNumber)
                 .status(CustomerStatus.ACTIVE)
+                .creditLimit(money(request.creditLimit()))
                 .build();
 
         return customerMapper.toResponse(customerRepository.saveAndFlush(customer));
@@ -74,6 +81,11 @@ public class CustomerService {
                 && !currentUser.canChangeCustomerStatus()) {
             throw new AccessDeniedException("Only ADMIN and MANAGER can change the status of a customer");
         }
+        // The credit limit too; resending the current one is harmless.
+        BigDecimal creditLimit = money(request.creditLimit());
+        if (!sameAmount(creditLimit, customer.getCreditLimit()) && !currentUser.canChangeCustomerStatus()) {
+            throw new AccessDeniedException("Only ADMIN and MANAGER can change the credit limit of a customer");
+        }
         String email = request.email().trim().toLowerCase();
         String taxNumber = clean(request.taxNumber());
 
@@ -94,6 +106,7 @@ public class CustomerService {
         if (request.status() != null) {
             customer.setStatus(request.status());
         }
+        customer.setCreditLimit(creditLimit);
 
         return customerMapper.toResponse(customerRepository.saveAndFlush(customer));
     }
@@ -112,5 +125,13 @@ public class CustomerService {
 
     private String clean(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static BigDecimal money(BigDecimal amount) {
+        return amount == null ? null : amount.setScale(3, RoundingMode.HALF_UP);
+    }
+
+    private static boolean sameAmount(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 }

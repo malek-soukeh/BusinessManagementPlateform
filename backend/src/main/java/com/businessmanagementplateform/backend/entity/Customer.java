@@ -3,6 +3,7 @@ package com.businessmanagementplateform.backend.entity;
 import com.businessmanagementplateform.backend.enums.CustomerStatus;
 import jakarta.persistence.*;
 import lombok.*;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "customers")
@@ -37,6 +38,10 @@ public class Customer extends BaseEntity {
 
     @Column(name = "tax_number", length = 50)
     private String taxNumber;
+
+    /** The most the customer may owe at once (unpaid invoices); null: no limit (V16). */
+    @Column(name = "credit_limit", precision = 14, scale = 3)
+    private BigDecimal creditLimit;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

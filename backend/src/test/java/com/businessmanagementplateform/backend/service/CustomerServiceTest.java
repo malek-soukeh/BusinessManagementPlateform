@@ -64,7 +64,7 @@ class CustomerServiceTest {
 
     private UpdateCustomerRequest updateRequest(String email, String taxNumber, CustomerStatus status) {
         return new UpdateCustomerRequest("Ahmed", "Ben Ali", email, "98765432", "La Marsa",
-                null, taxNumber, status);
+                null, taxNumber, status, null);
     }
 
     // ---------- create ----------
@@ -72,7 +72,7 @@ class CustomerServiceTest {
     @Test
     void create_normalizesEmailAndTurnsBlankOptionalFieldsIntoNull() {
         CreateCustomerRequest request = new CreateCustomerRequest(
-                "Ahmed", "Ben Ali", "  Ahmed@Email.com ", "   ", null, null, "");
+                "Ahmed", "Ben Ali", "  Ahmed@Email.com ", "   ", null, null, "", null);
         when(customerRepository.saveAndFlush(any(Customer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -92,7 +92,7 @@ class CustomerServiceTest {
     @Test
     void create_doesNotCheckTaxNumberUniquenessWhenNoneIsGiven() {
         CreateCustomerRequest request = new CreateCustomerRequest(
-                "Karim", "Mansour", "karim@email.com", null, null, null, null);
+                "Karim", "Mansour", "karim@email.com", null, null, null, null, null);
         when(customerRepository.saveAndFlush(any(Customer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -104,7 +104,7 @@ class CustomerServiceTest {
     @Test
     void create_throwsConflict_whenEmailAlreadyUsed() {
         CreateCustomerRequest request = new CreateCustomerRequest(
-                "Autre", "Client", "Ahmed@Email.com", null, null, null, null);
+                "Autre", "Client", "Ahmed@Email.com", null, null, null, null, null);
         when(customerRepository.existsByEmail("ahmed@email.com")).thenReturn(true);
 
         assertThatThrownBy(() -> customerService.create(request))
@@ -116,7 +116,7 @@ class CustomerServiceTest {
     @Test
     void create_throwsConflict_whenTaxNumberAlreadyUsed() {
         CreateCustomerRequest request = new CreateCustomerRequest(
-                "Autre", "Societe", "autre@email.com", null, null, null, "TN-1001");
+                "Autre", "Societe", "autre@email.com", null, null, null, "TN-1001", null);
         when(customerRepository.existsByTaxNumber("TN-1001")).thenReturn(true);
 
         assertThatThrownBy(() -> customerService.create(request))
@@ -234,6 +234,52 @@ class CustomerServiceTest {
 
         assertThat(response.status()).isEqualTo("ACTIVE");
         verify(currentUser, never()).canChangeCustomerStatus();
+    }
+
+    // ---------- credit limit (V16) ----------
+
+    private UpdateCustomerRequest withLimit(String creditLimit) {
+        return new UpdateCustomerRequest("Ahmed", "Ben Ali", "ahmed@email.com", "98765432", "La Marsa",
+                null, null, CustomerStatus.ACTIVE, creditLimit == null ? null : new java.math.BigDecimal(creditLimit));
+    }
+
+    @Test
+    void update_letsAManagerSetOrRemoveTheCreditLimit() {
+        Customer existing = customer(7L, "ahmed@email.com", null);
+        when(customerRepository.findById(7L)).thenReturn(Optional.of(existing));
+        when(currentUser.canChangeCustomerStatus()).thenReturn(true);
+        when(customerRepository.saveAndFlush(any(Customer.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(customerService.update(7L, withLimit("5000")).creditLimit()).isEqualByComparingTo("5000.000");
+        assertThat(customerService.update(7L, withLimit(null)).creditLimit()).isNull();
+    }
+
+    @Test
+    void update_refusesACreditLimitChangeFromAnEmployee_butAcceptsTheCurrentOne() {
+        Customer existing = customer(7L, "ahmed@email.com", null);
+        existing.setCreditLimit(new java.math.BigDecimal("5000.000"));
+        when(customerRepository.findById(7L)).thenReturn(Optional.of(existing));
+
+        when(customerRepository.saveAndFlush(any(Customer.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        // Resending the same limit (written differently) is harmless.
+        assertThat(customerService.update(7L, withLimit("5000")).creditLimit()).isEqualByComparingTo("5000");
+
+        when(currentUser.canChangeCustomerStatus()).thenReturn(false);
+        assertThatThrownBy(() -> customerService.update(7L, withLimit("9000")))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(existing.getCreditLimit()).isEqualByComparingTo("5000");
+    }
+
+    @Test
+    void create_refusesACreditLimitFromAnEmployee() {
+        when(currentUser.canChangeCustomerStatus()).thenReturn(false);
+        CreateCustomerRequest request = new CreateCustomerRequest(
+                "Karim", "Mansour", "karim@email.com", null, null, null, null, new java.math.BigDecimal("100"));
+
+        assertThatThrownBy(() -> customerService.create(request)).isInstanceOf(AccessDeniedException.class);
+        verify(customerRepository, never()).saveAndFlush(any(Customer.class));
     }
 
     // ---------- deactivate ----------

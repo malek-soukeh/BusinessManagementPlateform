@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 
-import { Customer } from '../../../core/models/customer.models';
+import { Customer, CustomerRisk } from '../../../core/models/customer.models';
 import { Order } from '../../../core/models/order.models';
 import { Page } from '../../../core/models/page.models';
 import { Product } from '../../../core/models/product.models';
@@ -24,7 +24,7 @@ describe('OrderFormComponent', () => {
   });
   const customer: Customer = {
     id: 3, firstName: 'Sami', lastName: 'Trabelsi', email: 'sami@mail.tn', phone: null, address: null,
-    company: 'Acme', taxNumber: null, status: 'ACTIVE', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
+    company: 'Acme', taxNumber: null, status: 'ACTIVE', creditLimit: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
   };
   const sami: CustomerOption = { id: 3, name: 'Sami Trabelsi', detail: 'Acme' };
   const order = (changes: Partial<Order> = {}): Order => ({
@@ -72,12 +72,33 @@ describe('OrderFormComponent', () => {
 
   beforeEach(() => {
     orders = jasmine.createSpyObj<OrderService>('OrderService', ['list', 'get', 'create', 'update', 'changeStatus']);
-    customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['list']);
+    customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['list', 'risk']);
+    customers.risk.and.returnValue(of({ customerId: 3, level: 'NEW', score: null, openInvoices: 0, outstanding: null, overdueInvoices: 0, overdueAmount: null, maxDaysLate: 0, paidInvoices: 0, onTimeRate: null, averageDaysLate: null, creditLimit: null, availableCredit: null, creditExceeded: false } as CustomerRisk));
     customers.list.and.returnValue(of(page([customer])));
     products = jasmine.createSpyObj<ProductService>('ProductService', ['list', 'get']);
     products.list.and.returnValue(of(page([product(1), product(2)])));
     products.get.and.callFake(id => of(product(id)));
     snackBar = { open: jasmine.createSpy('open') };
+  });
+
+  it('warns about a customer at risk as soon as he is picked', () => {
+    customers.risk.and.returnValue(of({
+      customerId: 3, level: 'RISKY', score: 20, openInvoices: 2, outstanding: null, overdueInvoices: 2,
+      overdueAmount: null, maxDaysLate: 60, paidInvoices: 0, onTimeRate: null, averageDaysLate: null,
+      creditLimit: null, availableCredit: null, creditExceeded: false
+    } as CustomerRisk));
+    const fixture = create();
+    const component = fixture.componentInstance;
+
+    component.form.controls.customer.setValue('Sam');
+    fixture.detectChanges();
+    expect(component.selectedCustomerId).toBeNull();
+
+    component.form.controls.customer.setValue(sami);
+    fixture.detectChanges();
+
+    expect(customers.risk).toHaveBeenCalledWith(3);
+    expect(fixture.nativeElement.textContent).toContain('Attention : client à risque');
   });
 
   it('starts with one empty line and does not call the API while invalid', () => {

@@ -7,6 +7,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CustomerPayload, CustomerStatus } from '../../../core/models/customer.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { CustomerService } from '../../../core/services/customer.service';
+import { maxDecimals } from '../../../shared/validators';
 import { extractErrorMessage, apiErrorCode } from '../../../core/utils/http-error.util';
 
 @Component({
@@ -39,8 +40,13 @@ export class CustomerFormComponent implements OnInit {
     company: ['', [Validators.maxLength(150)]],
     address: ['', [Validators.maxLength(255)]],
     taxNumber: ['', [Validators.maxLength(50)]],
-    status: ['ACTIVE' as CustomerStatus]
+    status: ['ACTIVE' as CustomerStatus],
+    /** Empty: no limit. Only administrators and managers see and change it. */
+    creditLimit: ['' as string | number, [Validators.min(0), Validators.max(99_999_999_999), maxDecimals(3)]]
   });
+
+  /** The limit as loaded: an employee sends it back unchanged (the API refuses any change from him). */
+  private loadedCreditLimit: number | null = null;
 
   get isEdit(): boolean {
     return this.customerId !== null;
@@ -78,7 +84,8 @@ export class CustomerFormComponent implements OnInit {
       phone: this.blankToNull(value.phone),
       address: this.blankToNull(value.address),
       company: this.blankToNull(value.company),
-      taxNumber: this.blankToNull(value.taxNumber)
+      taxNumber: this.blankToNull(value.taxNumber),
+      creditLimit: this.canChangeStatus ? this.toAmount(value.creditLimit) : this.loadedCreditLimit
     };
 
     const request$ = this.customerId === null
@@ -111,8 +118,10 @@ export class CustomerFormComponent implements OnInit {
           address: customer.address ?? '',
           company: customer.company ?? '',
           taxNumber: customer.taxNumber ?? '',
-          status: customer.status
+          status: customer.status,
+          creditLimit: customer.creditLimit ?? ''
         });
+        this.loadedCreditLimit = customer.creditLimit;
         this.loading = false;
       },
       error: (error: unknown) => {
@@ -140,6 +149,10 @@ export class CustomerFormComponent implements OnInit {
       }
     }
     this.errorMessage = extractErrorMessage(error, 'Enregistrement impossible. Réessayez plus tard.');
+  }
+
+  private toAmount(value: string | number): number | null {
+    return value === '' || value === null ? null : Number(value);
   }
 
   private blankToNull(value: string): string | null {

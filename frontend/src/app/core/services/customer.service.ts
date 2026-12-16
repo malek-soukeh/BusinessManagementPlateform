@@ -3,12 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import {
-  Customer,
-  CustomerPayload,
-  CustomerQuery,
-  CustomerUpdatePayload
-} from '../models/customer.models';
+import { Customer, CustomerPayload, CustomerQuery, CustomerRisk, CustomerUpdatePayload } from '../models/customer.models';
 import { Page } from '../models/page.models';
 
 @Injectable({ providedIn: 'root' })
@@ -29,6 +24,16 @@ export class CustomerService {
       params = params.set('status', query.status);
     }
     return this.http.get<Page<Customer>>(this.url, { params });
+  }
+
+  /** Payment risk of a customer: score, delays, credit limit. */
+  risk(id: number): Observable<CustomerRisk> {
+    return this.http.get<CustomerRisk>(`${this.url}/${id}/risk`);
+  }
+
+  /** Payment risk of several customers at once (a page of the list, 100 at most). */
+  risks(ids: number[]): Observable<CustomerRisk[]> {
+    return this.http.get<CustomerRisk[]>(`${this.url}/risks`, { params: { ids: ids.join(',') } });
   }
 
   get(id: number): Observable<Customer> {

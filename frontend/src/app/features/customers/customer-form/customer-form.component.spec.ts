@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 
-import { Customer } from '../../../core/models/customer.models';
+import { Customer, CustomerRisk } from '../../../core/models/customer.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { CustomerService } from '../../../core/services/customer.service';
 
@@ -15,7 +15,7 @@ import { CustomerFormComponent } from './customer-form.component';
 describe('CustomerFormComponent', () => {
   const existing: Customer = {
     id: 5, firstName: 'Ahmed', lastName: 'Ben Ali', email: 'ahmed@mail.tn', phone: '20123456',
-    address: null, company: 'Acme', taxNumber: 'TN-1', status: 'INACTIVE',
+    address: null, company: 'Acme', taxNumber: 'TN-1', status: 'INACTIVE', creditLimit: 5000,
     createdAt: '2026-10-01T10:00:00Z', updatedAt: '2026-10-01T10:00:00Z'
   };
 
@@ -43,7 +43,8 @@ describe('CustomerFormComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<CustomerService>(
-      'CustomerService', ['list', 'get', 'create', 'update', 'deactivate']);
+      'CustomerService', ['list', 'get', 'create', 'update', 'deactivate', 'risk']);
+    service.risk.and.returnValue(of({ customerId: 3, level: 'NEW', score: null, openInvoices: 0, outstanding: null, overdueInvoices: 0, overdueAmount: null, maxDaysLate: 0, paidInvoices: 0, onTimeRate: null, averageDaysLate: null, creditLimit: null, availableCredit: null, creditExceeded: false } as CustomerRisk));
   });
 
   it('does not call the API while the form is invalid', () => {
@@ -65,7 +66,7 @@ describe('CustomerFormComponent', () => {
 
     expect(service.create).toHaveBeenCalledWith({
       firstName: 'Sami', lastName: 'Trabelsi', email: 'sami@mail.tn',
-      phone: null, address: null, company: null, taxNumber: null
+      phone: null, address: null, company: null, taxNumber: null, creditLimit: null
     });
     expect(router.navigate).toHaveBeenCalledWith(['/customers']);
   });
@@ -138,6 +139,41 @@ describe('CustomerFormComponent', () => {
     fixture.componentInstance.submit();
 
     expect('status' in service.update.calls.mostRecent().args[1]).toBeFalse();
+  });
+
+  it('lets a manager set the credit limit, and shows the payment risk', () => {
+    service.get.and.returnValue(of(existing));
+    service.update.and.returnValue(of(existing));
+    const fixture = create({ id: '5' });
+
+    expect(fixture.componentInstance.form.controls.creditLimit.value).toBe(5000);
+    expect(fixture.nativeElement.querySelector('app-customer-risk')).not.toBeNull();
+    expect(service.risk).toHaveBeenCalledWith(5);
+
+    fixture.componentInstance.form.patchValue({ creditLimit: '' });
+    fixture.componentInstance.submit();
+
+    expect(service.update).toHaveBeenCalledWith(5, jasmine.objectContaining({ creditLimit: null }));
+  });
+
+  it('sends back the credit limit of an employee unchanged, without showing it', () => {
+    service.get.and.returnValue(of(existing));
+    service.update.and.returnValue(of(existing));
+    const fixture = create({ id: '5', manager: false });
+
+    expect(fixture.nativeElement.querySelector('input[formControlName="creditLimit"]')).toBeNull();
+    fixture.componentInstance.submit();
+
+    expect(service.update.calls.mostRecent().args[1].creditLimit).toBe(5000);
+  });
+
+  it('refuses a negative credit limit or more than 3 decimals', () => {
+    const component = create().componentInstance;
+
+    component.form.controls.creditLimit.setValue(-1);
+    expect(component.form.controls.creditLimit.hasError('min')).toBeTrue();
+    component.form.controls.creditLimit.setValue(10.1234);
+    expect(component.form.controls.creditLimit.hasError('maxDecimals')).toBeTrue();
   });
 
   it('tells the user when the customer does not exist', () => {

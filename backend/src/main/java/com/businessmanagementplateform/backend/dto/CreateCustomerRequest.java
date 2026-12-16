@@ -3,6 +3,10 @@ package com.businessmanagementplateform.backend.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import java.math.BigDecimal;
 
 public record CreateCustomerRequest(
         @NotBlank @Size(max = 100)
@@ -24,6 +28,10 @@ public record CreateCustomerRequest(
         String company,
 
         @Size(max = 50)
-        String taxNumber
+        String taxNumber,
+        @DecimalMin("0") @Digits(integer = 11, fraction = 3)
+        @Schema(description = "Plafond d'encours (factures impayées) ; vide : pas de plafond. Réservé à ADMIN et MANAGER.",
+                example = "5000.000")
+        BigDecimal creditLimit
 ) {
 }

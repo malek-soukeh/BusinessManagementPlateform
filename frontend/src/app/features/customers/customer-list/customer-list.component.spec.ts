@@ -16,7 +16,7 @@ import { CustomerListComponent } from './customer-list.component';
 describe('CustomerListComponent', () => {
   const customer = (id: number, status: CustomerStatus = 'ACTIVE'): Customer => ({
     id, firstName: 'Ahmed', lastName: `Ben Ali ${id}`, email: `c${id}@mail.tn`, phone: null,
-    address: null, company: id === 1 ? 'Acme' : null, taxNumber: null, status,
+    address: null, company: id === 1 ? 'Acme' : null, taxNumber: null, status, creditLimit: null,
     createdAt: '2026-10-01T10:00:00Z', updatedAt: '2026-10-01T10:00:00Z'
   });
   const page = (customers: Customer[]): Page<Customer> => ({
@@ -46,7 +46,8 @@ describe('CustomerListComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<CustomerService>(
-      'CustomerService', ['list', 'get', 'create', 'update', 'deactivate']);
+      'CustomerService', ['list', 'get', 'create', 'update', 'deactivate', 'risks']);
+    service.risks.and.returnValue(of([]));
     dialog = { open: jasmine.createSpy('open') };
   });
 
@@ -59,6 +60,37 @@ describe('CustomerListComponent', () => {
     expect(rows(fixture).length).toBe(2);
     expect(fixture.nativeElement.textContent).toContain('Ben Ali 1');
     expect(fixture.nativeElement.textContent).toContain('Acme');
+  });
+
+  it('shows the payment risk of the customers of the page, read in one call', () => {
+    service.list.and.returnValue(of(page([customer(1), customer(2)])));
+    service.risks.and.returnValue(of([
+      { customerId: 1, level: 'RISKY', score: 30, openInvoices: 2, outstanding: null, overdueInvoices: 2,
+        overdueAmount: null, maxDaysLate: 45, paidInvoices: 3, onTimeRate: 33, averageDaysLate: 10, creditLimit: null,
+        availableCredit: null, creditExceeded: false },
+      { customerId: 2, level: 'NEW', score: null, openInvoices: 0, outstanding: null, overdueInvoices: 0,
+        overdueAmount: null, maxDaysLate: 0, paidInvoices: 0, onTimeRate: null, averageDaysLate: null, creditLimit: null,
+        availableCredit: null, creditExceeded: false }
+    ]));
+
+    const fixture = create();
+
+    expect(service.risks).toHaveBeenCalledOnceWith([1, 2]);
+    const cells = Array.from<Element>(fixture.nativeElement.querySelectorAll('td.mat-column-risk'))
+      .map(cell => (cell.textContent ?? '').replace(/\s+/g, ' ').trim());
+    expect(cells).toEqual(['À risque · 30', 'Nouveau client']);
+    expect(fixture.componentInstance.riskHint(fixture.componentInstance.risks[1]))
+      .toBe('Score 30/100 · 2 facture(s) en retard, jusqu\'à 45 j');
+  });
+
+  it('keeps the list when the risks cannot be read', () => {
+    service.list.and.returnValue(of(page([customer(1)])));
+    service.risks.and.returnValue(throwError(() => new Error('down')));
+
+    const fixture = create();
+
+    expect(rows(fixture).length).toBe(1);
+    expect(fixture.componentInstance.risks).toEqual({});
   });
 
   it('says so when there is no customer', () => {

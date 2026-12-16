@@ -27,7 +27,7 @@ et un journal d'audit.
 |---|---|
 | Authentification | Connexion par JWT, profil, changement de mot de passe, déconnexion côté serveur (le jeton est révoqué) |
 | Tableau de bord | Chiffres clés : clients, produits en alerte de stock, commandes par statut, factures impayées et en retard, chiffre d'affaires encaissé et restant dû |
-| Clients | Création, recherche, modification, activation et désactivation |
+| Clients | Création, recherche, modification, activation et désactivation ; **score de risque de paiement** (0 à 100 : retards en cours, ponctualité passée, plafond de crédit) dans la liste et la fiche, et **alerte** dans les formulaires de commande et de devis ; plafond de crédit par client |
 | Catégories | Arbre de catégories (catégorie parente) |
 | Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
 | Stock | Ajustements manuels et historique de chaque mouvement |
@@ -46,7 +46,8 @@ et un journal d'audit.
 |---|:---:|:---:|:---:|
 | Tableau de bord | tout | tout | ses propres commandes et factures |
 | Clients : consulter, créer, modifier | ✓ | ✓ | ✓ |
-| Clients : activer, désactiver, supprimer | ✓ | ✓ | |
+| Clients : activer, désactiver, supprimer, plafond de crédit | ✓ | ✓ | |
+| Clients : risque de paiement | ✓ (avec montants) | ✓ (avec montants) | ✓ (niveau et score) |
 | Produits et stock : consulter | ✓ | ✓ | ✓ (sans le prix d'achat) |
 | Produits, catégories et stock : modifier | ✓ | ✓ | |
 | Devis : créer, envoyer, transformer en commande | ✓ | ✓ | ✓ (les siens) |
@@ -167,8 +168,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 341 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 459 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 356 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 473 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -191,7 +192,7 @@ dans Swagger UI (`/swagger-ui.html`).
 |---|---|
 | Authentification | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout` |
 | Tableau de bord | `GET /dashboard/stats` |
-| Clients | `GET/POST /customers`, `GET/PUT/DELETE /customers/{id}` |
+| Clients | `GET/POST /customers`, `GET/PUT/DELETE /customers/{id}`, `GET /customers/{id}/risk`, `GET /customers/risks?ids=` |
 | Catégories | `GET/POST /categories`, `GET/PUT/DELETE /categories/{id}` |
 | Produits | `GET/POST /products`, `GET/PUT/DELETE /products/{id}` |
 | Stock | `POST /products/{id}/stock-adjustments`, `GET /products/{id}/stock-movements` |

@@ -37,6 +37,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     List<Invoice> findByStatus(InvoiceStatus status);
 
+    /** The invoices of the given statuses of several customers, with their total and due date. */
+    @Query("select i.order.customer.id as customerId, i.id as invoiceId, i.totalAmount as totalAmount, "
+            + "i.dueDate as dueDate from Invoice i "
+            + "where i.status in :statuses and i.order.customer.id in :customerIds")
+    List<OpenInvoiceRow> findByCustomers(@Param("statuses") Collection<InvoiceStatus> statuses,
+                                         @Param("customerIds") Collection<Long> customerIds);
+
     long countByStatusAndOrder_CreatedBy_EmailIgnoreCase(InvoiceStatus status, String email);
 
     /** Sum of the invoice totals for the given statuses, or null when there is none. */

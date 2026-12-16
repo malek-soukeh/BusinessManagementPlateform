@@ -234,6 +234,7 @@ Table déjà créée par Hibernate (`ddl-auto=update`), à reprendre dans Flyway
 | company | VARCHAR(150) | | | clients professionnels |
 | tax_number | VARCHAR(50) | | UQ si renseigné (index unique partiel) | clients particuliers sans numéro |
 | status | VARCHAR(20) | NN | défaut `ACTIVE`, CHECK (ACTIVE, INACTIVE) | suppression logique (D3) |
+| credit_limit | NUMERIC(14,3) | | CHECK >= 0 | plafond d'encours ; vide : pas de plafond (V16) |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | |
 | updated_at | TIMESTAMPTZ | NN | défaut `now()` | |
 
@@ -558,6 +559,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V13 | taux de TVA et timbre fiscal sur chaque facture |
 | V14 | `quotes` et `quote_items`, séquence des numéros de devis |
 | V15 | `payment_reminders` |
+| V16 | `customers.credit_limit` (plafond de crédit) |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V16, V17…).
+nouvelle migration (V17, V18…).

@@ -5,6 +5,7 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 import { RouterModule } from '@angular/router';
 
 import { ConfirmDialogComponent } from './components/confirm-dialog/confirm-dialog.component';
+import { CustomerRiskComponent } from './components/customer-risk/customer-risk.component';
 import { EmptyStateComponent } from './components/empty-state/empty-state.component';
 import { PageHeaderComponent } from './components/page-header/page-header.component';
 import { SearchFieldComponent } from './components/search-field/search-field.component';
@@ -16,6 +17,7 @@ import { MaterialModule } from './material.module';
 
 const SHARED_DECLARATIONS = [
   ConfirmDialogComponent,
+  CustomerRiskComponent,
   CountUpDirective,
   EmptyStateComponent,
   PageHeaderComponent,

@@ -8,7 +8,9 @@ import {
   filter, map, of, switchMap, tap
 } from 'rxjs';
 
-import { Customer, CustomerQuery, CustomerStatus, customerToPayload } from '../../../core/models/customer.models';
+import {
+  Customer, CustomerQuery, CustomerRisk, CustomerStatus, RISK_LEVEL_LABELS, RISK_LEVEL_TONES, customerToPayload
+} from '../../../core/models/customer.models';
 import { Page } from '../../../core/models/page.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { CustomerService } from '../../../core/services/customer.service';
@@ -34,7 +36,7 @@ export class CustomerListComponent implements OnInit, OnDestroy {
     q: '', status: 'ACTIVE', page: 0, size: 10
   });
 
-  readonly columns = ['name', 'email', 'phone', 'status', 'actions'];
+  readonly columns = ['name', 'email', 'phone', 'risk', 'status', 'actions'];
   readonly search = new FormControl('', { nonNullable: true });
   /** Only administrators and managers may deactivate or reactivate a customer. */
   readonly canManage = this.auth.hasAnyRole(['ADMIN', 'MANAGER']);
@@ -88,6 +90,7 @@ export class CustomerListComponent implements OnInit, OnDestroy {
           if ('page' in result) {
             this.customers = result.page.content;
             this.total = result.page.totalElements;
+            this.loadRisks(this.customers);
           } else {
             this.errorMessage = result.error;
           }
@@ -97,6 +100,38 @@ export class CustomerListComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
+  }
+
+  /** Payment risk of the customers of the page, by id; read after the page, in one call. */
+  risks: Record<number, CustomerRisk> = {};
+
+  riskLabel(risk: CustomerRisk): string {
+    return RISK_LEVEL_LABELS[risk.level];
+  }
+
+  riskTone(risk: CustomerRisk): string {
+    return `tone-${RISK_LEVEL_TONES[risk.level]}`;
+  }
+
+  riskHint(risk: CustomerRisk): string {
+    if (risk.score === null) {
+      return 'Aucune facture pour l\'instant';
+    }
+    const late = risk.overdueInvoices > 0
+      ? ` · ${risk.overdueInvoices} facture(s) en retard, jusqu'à ${risk.maxDaysLate} j` : '';
+    return `Score ${risk.score}/100${late}${risk.creditExceeded ? ' · plafond de crédit dépassé' : ''}`;
+  }
+
+  private loadRisks(customers: Customer[]): void {
+    this.risks = {};
+    if (!customers.length) {
+      return;
+    }
+    // A help only: when the risks cannot be read, the column simply stays empty.
+    this.customerService.risks(customers.map(customer => customer.id)).subscribe({
+      next: risks => (this.risks = Object.fromEntries(risks.map(risk => [risk.customerId, risk]))),
+      error: () => (this.risks = {})
+    });
   }
 
   /** A search or a status other than the default one (active customers) is in use. */

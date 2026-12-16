@@ -21,6 +21,14 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByInvoiceIdOrderByPaymentDateDescIdDesc(Long invoiceId);
 
+    /** The paid invoices of several customers, each with the date of its last payment (when it was settled). */
+    @Query("select i.order.customer.id as customerId, i.dueDate as dueDate, max(p.paymentDate) as paidAt "
+            + "from Payment p join p.invoice i "
+            + "where i.status = com.businessmanagementplateform.backend.enums.InvoiceStatus.PAID "
+            + "and i.order.customer.id in :customerIds "
+            + "group by i.order.customer.id, i.id, i.dueDate")
+    List<PaidInvoiceRow> findPaidInvoicesByCustomers(@Param("customerIds") Collection<Long> customerIds);
+
     /**
      * Sum of the payments of each of the given invoices, in one query (no query per invoice).
      * An invoice without payment is absent from the result.

@@ -1,0 +1,22 @@
+<section
+  class="risk"
+  *ngIf="visible && risk"
+  [ngClass]="tone"
+  [class.detailed]="detailed"
+  [attr.role]="detailed ? null : 'status'"
+  aria-label="Risque de paiement du client"
+>
+  <div class="risk-head">
+    <mat-icon aria-hidden="true">{{ risk.level === 'RISKY' ? 'gpp_bad' : risk.level === 'WATCH' ? 'warning' : risk.level === 'GOOD' ? 'verified_user' : 'person_add' }}</mat-icon>
+    <span class="risk-title">
+      <ng-container *ngIf="!detailed">Attention : client </ng-container>{{ detailed ? 'Risque de paiement : ' : '' }}<strong>{{ label | lowercase }}</strong>
+    </span>
+    <span class="risk-score" *ngIf="risk.score !== null">Score {{ risk.score }}/100</span>
+  </div>
+  <div class="score-bar" *ngIf="detailed && risk.score !== null" aria-hidden="true">
+    <span [style.width.%]="risk.score"></span>
+  </div>
+  <ul class="risk-reasons">
+    <li *ngFor="let reason of reasons">{{ reason }}</li>
+  </ul>
+</section>

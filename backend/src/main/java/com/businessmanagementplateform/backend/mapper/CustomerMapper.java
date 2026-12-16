@@ -18,6 +18,7 @@ public class CustomerMapper {
                 customer.getCompany(),
                 customer.getTaxNumber(),
                 customer.getStatus().name(),
+                customer.getCreditLimit(),
                 customer.getCreatedAt(),
                 customer.getUpdatedAt());
     }

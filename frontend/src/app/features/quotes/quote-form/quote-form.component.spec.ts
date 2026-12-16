@@ -6,7 +6,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 
-import { Customer } from '../../../core/models/customer.models';
+import { Customer, CustomerRisk } from '../../../core/models/customer.models';
 import { Page } from '../../../core/models/page.models';
 import { Product } from '../../../core/models/product.models';
 import { Quote } from '../../../core/models/quote.models';
@@ -24,7 +24,7 @@ describe('QuoteFormComponent', () => {
   });
   const customer: Customer = {
     id: 3, firstName: 'Sami', lastName: 'Trabelsi', email: 'sami@mail.tn', phone: null, address: null,
-    company: 'Acme', taxNumber: null, status: 'ACTIVE', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
+    company: 'Acme', taxNumber: null, status: 'ACTIVE', creditLimit: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
   };
   const sami: CustomerOption = { id: 3, name: 'Sami Trabelsi', detail: 'Acme' };
   const quote = (changes: Partial<Quote> = {}): Quote => ({
@@ -68,7 +68,8 @@ describe('QuoteFormComponent', () => {
   beforeEach(() => {
     quotes = jasmine.createSpyObj<QuoteService>('QuoteService',
       ['list', 'get', 'create', 'update', 'changeStatus', 'convert', 'downloadPdf']);
-    customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['list']);
+    customers = jasmine.createSpyObj<CustomerService>('CustomerService', ['list', 'risk']);
+    customers.risk.and.returnValue(of({ customerId: 3, level: 'NEW', score: null, openInvoices: 0, outstanding: null, overdueInvoices: 0, overdueAmount: null, maxDaysLate: 0, paidInvoices: 0, onTimeRate: null, averageDaysLate: null, creditLimit: null, availableCredit: null, creditExceeded: false } as CustomerRisk));
     customers.list.and.returnValue(of(page([customer])));
     products = jasmine.createSpyObj<ProductService>('ProductService', ['list', 'get']);
     products.list.and.returnValue(of(page([product(1), product(2)])));

@@ -112,6 +112,12 @@ export class QuoteFormComponent implements OnInit, OnDestroy {
     return this.quoteId !== null;
   }
 
+  /** The customer picked in the list (not while the user is still typing). */
+  get selectedCustomerId(): number | null {
+    const value = this.form.controls.customer.value;
+    return value !== null && typeof value === 'object' ? value.id : null;
+  }
+
   get lines(): LineForm[] {
     return this.form.controls.items.controls;
   }
