@@ -30,6 +30,16 @@ public interface ProductRepository
     @Query("select count(p) from Product p where p.status = :status and p.quantity <= p.minimumStock")
     long countLowStock(@Param("status") ProductStatus status);
 
+    /** The products of a status with their category (restock suggestions). */
+    @Query("select p from Product p left join fetch p.category where p.status = :status")
+    List<Product> findWithCategoryByStatus(@Param("status") ProductStatus status);
+
+    /** Units promised to the pending orders, per product: they leave the stock at confirmation. */
+    @Query("select i.product.id as productId, sum(i.quantity) as quantity from OrderItem i "
+            + "where i.order.status = com.businessmanagementplateform.backend.enums.OrderStatus.PENDING "
+            + "group by i.product.id")
+    List<ProductQuantityRow> pendingOrderQuantities();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Product p where p.id in :ids order by p.id")
     List<Product> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);

@@ -31,6 +31,7 @@ et un journal d'audit.
 | Catégories | Arbre de catégories (catégorie parente) |
 | Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
 | Stock | Ajustements manuels et historique de chaque mouvement |
+| Réapprovisionnement | **Suggestions de commande fournisseur** : vitesse de vente réelle (3 mois par défaut), date de rupture prévue, quantité à commander (délai fournisseur + 30 jours de ventes + stock minimum − disponible, commandes en attente déduites), urgence et coût estimé ; **export CSV** pour le fournisseur |
 | Devis | Offre en brouillon puis envoyée, acceptée ou refusée, **expirée automatiquement** après sa date de validité ; **PDF avec « bon pour accord »** ([exemple](docs/images/devis-exemple.pdf)) ; transformée en commande en un clic, aux prix du devis ; taux de transformation au tableau de bord |
 | Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
 | Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, échéance ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) ; passage automatique en `OVERDUE` chaque nuit |
@@ -56,7 +57,7 @@ et un journal d'audit.
 | Commandes : modifier, changer le statut | ✓ | ✓ | |
 | Factures et paiements : consulter | ✓ | ✓ | ✓ (ceux de ses commandes) |
 | Factures et paiements : créer, annuler | ✓ | ✓ | |
-| Rapports, trésorerie et journal d'audit | ✓ | ✓ | |
+| Rapports, trésorerie, réapprovisionnement et journal d'audit | ✓ | ✓ | |
 | Utilisateurs | ✓ | | |
 
 Les droits sont appliqués par le backend (`@PreAuthorize` et filtres dans les
@@ -129,6 +130,7 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | serveur d'e-mail (SMTP) des relances ; vide : aucun e-mail ne part. Docker les envoie par défaut à Mailpit | Mailpit |
 | `MAIL_FROM` | adresse d'expéditeur des relances | `COMPANY_EMAIL` |
 | `REMINDERS_AUTOMATIC`, `REMINDER_LEVEL_DAYS` | relances automatiques chaque matin, et jours de retard de chaque niveau | `true`, `1,15,30` |
+| `RESTOCK_LEAD_DAYS`, `RESTOCK_COVERAGE_DAYS` | délai de livraison du fournisseur et jours de ventes couverts par une commande suggérée | `7`, `30` |
 | `QUOTE_VALIDITY_DAYS` | validité d'un devis quand aucune date n'est choisie | `30` |
 | `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur imprimé en haut des factures PDF (une valeur vide est omise) | vides |
 
@@ -169,8 +171,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 359 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 479 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 367 tests ; `contextLoads` a besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 486 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -202,7 +204,7 @@ dans Swagger UI (`/swagger-ui.html`).
 | Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`, `POST /invoices/{id}/cancel` |
 | Paiements | `GET/POST /invoices/{id}/payments` |
 | Relances | `GET/POST /invoices/{id}/reminders` |
-| Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status`, `/reports/cash-forecast?weeks=` |
+| Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status`, `/reports/cash-forecast?weeks=`, `/reports/restock?days=` |
 | Journal d'audit | `GET /audit-logs` |
 | Utilisateurs | `GET/POST /users`, `GET/PUT/DELETE /users/{id}`, `PATCH /users/{id}/status` |
 

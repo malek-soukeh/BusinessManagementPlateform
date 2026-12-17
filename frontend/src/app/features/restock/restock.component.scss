@@ -1,0 +1,27 @@
+.periods { display: flex; gap: 6px; }
+.period.active { background: var(--app-primary); color: var(--app-surface); border-color: var(--app-primary); }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 3px solid var(--app-primary);
+
+  &.tile-warning { border-top-color: var(--app-warning); }
+  &.tile-danger { border-top-color: var(--app-danger); }
+}
+
+.tile-label { font-size: 13px; color: var(--app-muted); }
+.tile-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile-hint { font-size: 12px; color: var(--app-muted); }
+
+.muted { font-size: 12px; color: var(--app-muted); }
+.order { font-weight: 600; font-size: 15px; }
+.hint { margin: 0; padding: 12px 16px; font-size: 12px; color: var(--app-muted); }

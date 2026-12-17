@@ -59,6 +59,10 @@ app:
     automatic: ${REMINDERS_AUTOMATIC:true}
     # Sender address; the company e-mail when empty.
     from: ${MAIL_FROM:}
+  restock:
+    # Days the supplier needs to deliver, and days of sales an order should cover.
+    lead-days: ${RESTOCK_LEAD_DAYS:7}
+    coverage-days: ${RESTOCK_COVERAGE_DAYS:30}
   # Seller printed on the PDF documents (invoices). Empty values are left out.
   company:
     name: ${COMPANY_NAME:}

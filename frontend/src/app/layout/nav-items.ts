@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Produits', icon: 'inventory_2', route: '/products', roles: EVERYONE, group: 'Gestion' },
   { label: 'Catégories', icon: 'category', route: '/categories', roles: MANAGEMENT, group: 'Gestion' },
   { label: 'Stock', icon: 'warehouse', route: '/inventory', roles: EVERYONE, group: 'Gestion' },
+  { label: 'Réapprovisionnement', icon: 'local_shipping', route: '/restock', roles: MANAGEMENT, group: 'Gestion' },
   { label: 'Devis', icon: 'request_quote', route: '/quotes', roles: EVERYONE, group: 'Ventes' },
   { label: 'Commandes', icon: 'shopping_cart', route: '/orders', roles: EVERYONE, group: 'Ventes' },
   { label: 'Factures', icon: 'receipt_long', route: '/invoices', roles: EVERYONE, group: 'Ventes' },

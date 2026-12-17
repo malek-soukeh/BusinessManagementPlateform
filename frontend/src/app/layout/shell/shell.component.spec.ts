@@ -54,7 +54,7 @@ describe('ShellComponent', () => {
 
     expect(labels(fixture)).toContain('Utilisateurs');
     expect(labels(fixture)).toContain('Catégories');
-    expect(labels(fixture).length).toBe(12);
+    expect(labels(fixture).length).toBe(13);
   });
 
   it('hides the users from a manager', () => {
@@ -111,7 +111,7 @@ describe('ShellComponent', () => {
 
     const links = Array.from<Element>(fixture.nativeElement.querySelectorAll('.nav a[href]'));
 
-    expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/customers', '/products', '/categories', '/inventory', '/quotes', '/orders', '/invoices', '/cash-forecast', '/reports', '/users', '/audit-logs']);
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/customers', '/products', '/categories', '/inventory', '/restock', '/quotes', '/orders', '/invoices', '/cash-forecast', '/reports', '/users', '/audit-logs']);
   });
 
   it('keeps working when the profile cannot be loaded', () => {

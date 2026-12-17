@@ -40,6 +40,8 @@ services:
       INVOICE_STAMP_DUTY: ${INVOICE_STAMP_DUTY:-1.000}
       INVOICE_PAYMENT_TERMS_DAYS: ${INVOICE_PAYMENT_TERMS_DAYS:-30}
       QUOTE_VALIDITY_DAYS: ${QUOTE_VALIDITY_DAYS:-30}
+      RESTOCK_LEAD_DAYS: ${RESTOCK_LEAD_DAYS:-7}
+      RESTOCK_COVERAGE_DAYS: ${RESTOCK_COVERAGE_DAYS:-30}
       # E-mails (payment reminders): by default they go to Mailpit, a test mailbox
       # (http://localhost:${MAILPIT_PORT:-8025}); set a real SMTP server in .env to send them for real.
       MAIL_HOST: ${MAIL_HOST:-mailpit}
