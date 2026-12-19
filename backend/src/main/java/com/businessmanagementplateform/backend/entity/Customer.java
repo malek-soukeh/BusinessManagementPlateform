@@ -43,6 +43,11 @@ public class Customer extends BaseEntity {
     @Column(name = "credit_limit", precision = 14, scale = 3)
     private BigDecimal creditLimit;
 
+    /** The single customer of the counter sales without a name (V18). */
+    @Column(name = "walk_in", nullable = false)
+    @Builder.Default
+    private boolean walkIn = false;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default

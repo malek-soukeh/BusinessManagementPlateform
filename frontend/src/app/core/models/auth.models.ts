@@ -1,8 +1,10 @@
-export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'COURIER';
+export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'COURIER' | 'CASHIER';
 
-/** First page of a role, after the login and instead of a page it may not open. A courier has no dashboard. */
+const HOME_ROUTES: Partial<Record<Role, string>> = { COURIER: '/deliveries', CASHIER: '/pos' };
+
+/** First page of a role, after the login and instead of a page it may not open. Most have the dashboard. */
 export function homeRoute(role: Role | null): string {
-  return role === 'COURIER' ? '/deliveries' : '/dashboard';
+  return (role && HOME_ROUTES[role]) ?? '/dashboard';
 }
 
 export interface LoginRequest {

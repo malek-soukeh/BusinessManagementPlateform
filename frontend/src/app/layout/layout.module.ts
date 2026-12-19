@@ -6,7 +6,7 @@ import { SharedModule } from '../shared/shared.module';
 import { NotFoundComponent } from './not-found/not-found.component';
 import { ShellComponent } from './shell/shell.component';
 
-/** Everyone but the courier: the API refuses him all these pages. */
+/** Everyone but the courier and the cashier: the API refuses them these pages. */
 const staffGuard = roleGuard(['ADMIN', 'MANAGER', 'EMPLOYEE']);
 
 /** Every page of a logged-in user lives under the shell. New feature modules are added as children. */
@@ -50,6 +50,11 @@ export const layoutRoutes: Routes = [
         path: 'invoices',
         canActivate: [staffGuard],
         loadChildren: () => import('../features/invoices/invoices.module').then(m => m.InvoicesModule)
+      },
+      {
+        path: 'pos',
+        canActivate: [roleGuard(['ADMIN', 'MANAGER', 'CASHIER'])],
+        loadChildren: () => import('../features/pos/pos.module').then(m => m.PosModule)
       },
       {
         path: 'deliveries',

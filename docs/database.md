@@ -202,7 +202,7 @@ Légende : **NN** = NOT NULL, **UQ** = UNIQUE.
 | Colonne | Type | Null | Contraintes / défaut | Remarque |
 |---|---|---|---|---|
 | id | BIGINT | NN | PK | |
-| name | VARCHAR(30) | NN | UQ, CHECK dans (ADMIN, MANAGER, EMPLOYEE, COURIER) | `RoleType` |
+| name | VARCHAR(30) | NN | UQ, CHECK dans (ADMIN, MANAGER, EMPLOYEE, COURIER, CASHIER) | `RoleType` |
 | description | VARCHAR(255) | | | |
 
 Données initiales (seed) : ADMIN, MANAGER, EMPLOYEE.
@@ -237,6 +237,7 @@ Table déjà créée par Hibernate (`ddl-auto=update`), à reprendre dans Flyway
 | tax_number | VARCHAR(50) | | UQ si renseigné (index unique partiel) | clients particuliers sans numéro |
 | status | VARCHAR(20) | NN | défaut `ACTIVE`, CHECK (ACTIVE, INACTIVE) | suppression logique (D3) |
 | credit_limit | NUMERIC(14,3) | | CHECK >= 0 | plafond d'encours ; vide : pas de plafond (V16) |
+| walk_in | BOOLEAN | NN | défaut `false`, une seule ligne à `true` (index unique partiel) | client comptoir, créé à la première vente sans nom (V18) |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | |
 | updated_at | TIMESTAMPTZ | NN | défaut `now()` | |
 
@@ -299,6 +300,8 @@ valeur courante, cette table explique **pourquoi** elle a changé.
 | customer_id | BIGINT | NN | FK → customers.id | RG-01 |
 | order_date | TIMESTAMPTZ | NN | défaut `now()` | |
 | status | VARCHAR(20) | NN | défaut `PENDING`, CHECK (voir 4) | |
+| sale_type | VARCHAR(20) | NN | défaut `STANDARD`, CHECK (voir 4) | `COUNTER` : vente en caisse (V18) |
+| client_request_id | UUID | | UQ | choisi par l'écran de caisse : une vente envoyée deux fois n'est enregistrée qu'une fois (V18) |
 | total_amount | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | somme des sous-totaux (RG-06) |
 | created_by | BIGINT | NN | FK → users.id | |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | |
@@ -346,6 +349,7 @@ Contrainte unique `(order_id, product_id)` : une seule ligne par produit dans un
 | amount | NUMERIC(14,3) | NN | CHECK > 0 | |
 | method | VARCHAR(20) | NN | CHECK (voir 4) | |
 | payment_date | TIMESTAMPTZ | NN | défaut `now()` | |
+| cash_received | NUMERIC(14,3) | | CHECK : espèces seulement, >= amount | somme remise par le client en caisse, pour la monnaie (V18) |
 | created_by | BIGINT | NN | FK → users.id | qui a enregistré le paiement |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | |
 
@@ -436,7 +440,8 @@ un produit au plus une fois par devis.
 
 | Enum Java | Valeurs | Source |
 |---|---|---|
-| `RoleType` | ADMIN, MANAGER, EMPLOYEE, COURIER | cahier des charges, section 16 ; COURIER (livreur) ajouté en V17 |
+| `RoleType` | ADMIN, MANAGER, EMPLOYEE, COURIER, CASHIER | cahier des charges, section 16 ; COURIER (livreur) ajouté en V17, CASHIER (caissier) en V18 |
+| `SaleType` | STANDARD, COUNTER | commande à expédier, ou vente en caisse (V18) |
 | `UserStatus` | ACTIVE, INACTIVE | décision du projet |
 | `CustomerStatus` | ACTIVE, INACTIVE | D14 |
 | `ProductStatus` | ACTIVE, INACTIVE | décision du projet |
@@ -581,6 +586,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V15 | `payment_reminders` |
 | V16 | `customers.credit_limit` (plafond de crédit) |
 | V17 | rôle `COURIER` (livreur) et table `deliveries` |
+| V18 | rôle `CASHIER` (caissier), `orders.sale_type` et `client_request_id`, `customers.walk_in`, `payments.cash_received` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V17, V18…).
+nouvelle migration (V19, V20…).

@@ -32,6 +32,9 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: []
 };
 
+/** STANDARD: prepared then shipped. COUNTER: sold, paid and taken away at the cash register. */
+export type SaleType = 'STANDARD' | 'COUNTER';
+
 /** Item of GET /api/orders. */
 export interface OrderSummary {
   id: number;
@@ -40,6 +43,7 @@ export interface OrderSummary {
   customerName: string;
   orderDate: string;
   status: OrderStatus;
+  saleType: SaleType;
   /** Total excluding tax: the tax is added on the invoice. */
   totalAmount: number;
   createdBy: string;

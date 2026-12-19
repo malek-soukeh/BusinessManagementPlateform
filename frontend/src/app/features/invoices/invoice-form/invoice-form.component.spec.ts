@@ -17,7 +17,7 @@ import { InvoiceFormComponent } from './invoice-form.component';
 describe('InvoiceFormComponent', () => {
   const summary = (changes: Partial<OrderSummary> = {}): OrderSummary => ({
     id: 7, orderNumber: 'ORD-2026-00007', customerId: 3, customerName: 'Sami Trabelsi',
-    orderDate: '2026-10-18T09:30:00Z', status: 'CONFIRMED', totalAmount: 1000, createdBy: 'manager@techdistrib.tn',
+    orderDate: '2026-10-18T09:30:00Z', status: 'CONFIRMED', saleType: 'STANDARD', totalAmount: 1000, createdBy: 'manager@techdistrib.tn',
     ...changes
   });
   const order: Order = { ...summary(), items: [], createdAt: '2026-10-18T09:30:00Z', updatedAt: '2026-10-18T09:30:00Z' };

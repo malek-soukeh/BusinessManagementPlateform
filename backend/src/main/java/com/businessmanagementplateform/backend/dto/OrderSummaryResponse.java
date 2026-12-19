@@ -10,6 +10,7 @@ public record OrderSummaryResponse(
         String customerName,
         Instant orderDate,
         String status,
+        String saleType,
         BigDecimal totalAmount,
         String createdBy
 ) {

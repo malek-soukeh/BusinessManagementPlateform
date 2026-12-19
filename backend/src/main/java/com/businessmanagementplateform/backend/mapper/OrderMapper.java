@@ -19,6 +19,7 @@ public class OrderMapper {
                 customerName(order.getCustomer()),
                 order.getOrderDate(),
                 order.getStatus().name(),
+                order.getSaleType().name(),
                 order.getTotalAmount(),
                 order.getCreatedBy().getEmail(),
                 order.getItems().stream().map(this::toItemResponse).toList(),
@@ -34,11 +35,12 @@ public class OrderMapper {
                 customerName(order.getCustomer()),
                 order.getOrderDate(),
                 order.getStatus().name(),
+                order.getSaleType().name(),
                 order.getTotalAmount(),
                 order.getCreatedBy().getEmail());
     }
 
-    private OrderItemResponse toItemResponse(OrderItem item) {
+    OrderItemResponse toItemResponse(OrderItem item) {
         return new OrderItemResponse(
                 item.getId(),
                 item.getProduct().getId(),

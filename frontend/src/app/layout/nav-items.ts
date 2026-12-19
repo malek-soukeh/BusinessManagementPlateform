@@ -13,7 +13,7 @@ export interface NavItem {
   comingSoon?: boolean;
 }
 
-/** Everyone but the courier, who only has his deliveries. */
+/** Everyone but the courier and the cashier, who only have their own page. */
 const STAFF: Role[] = ['ADMIN', 'MANAGER', 'EMPLOYEE'];
 const MANAGEMENT: Role[] = ['ADMIN', 'MANAGER'];
 
@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Catégories', icon: 'category', route: '/categories', roles: MANAGEMENT, group: 'Gestion' },
   { label: 'Stock', icon: 'warehouse', route: '/inventory', roles: STAFF, group: 'Gestion' },
   { label: 'Réapprovisionnement', icon: 'local_shipping', route: '/restock', roles: MANAGEMENT, group: 'Gestion' },
+  { label: 'Caisse', icon: 'point_of_sale', route: '/pos', roles: ['ADMIN', 'MANAGER', 'CASHIER'], group: 'Ventes' },
   { label: 'Devis', icon: 'request_quote', route: '/quotes', roles: STAFF, group: 'Ventes' },
   { label: 'Commandes', icon: 'shopping_cart', route: '/orders', roles: STAFF, group: 'Ventes' },
   { label: 'Livraisons', icon: 'route', route: '/deliveries', roles: ['ADMIN', 'MANAGER', 'COURIER'], group: 'Ventes' },
@@ -64,5 +65,6 @@ export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: 'Administrateur',
   MANAGER: 'Manager',
   EMPLOYEE: 'Employé',
-  COURIER: 'Livreur'
+  COURIER: 'Livreur',
+  CASHIER: 'Caissier'
 };

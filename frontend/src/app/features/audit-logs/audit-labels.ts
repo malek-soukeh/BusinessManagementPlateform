@@ -48,6 +48,7 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'QUOTE', label: 'Devis' },
   { value: 'ORDER', label: 'Commande' },
   { value: 'DELIVERY', label: 'Livraison' },
+  { value: 'SALE', label: 'Vente en caisse' },
   { value: 'INVOICE', label: 'Facture' },
   { value: 'PAYMENT', label: 'Paiement' },
   { value: 'USER', label: 'Utilisateur' }
@@ -60,6 +61,7 @@ const ENTITY_PHRASES: Record<string, string> = {
   QUOTE: 'de devis',
   ORDER: 'de commande',
   DELIVERY: 'de livraison',
+  SALE: 'de vente en caisse',
   INVOICE: 'de facture',
   PAYMENT: 'de paiement',
   USER: 'd\'utilisateur'

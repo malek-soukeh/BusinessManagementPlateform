@@ -29,7 +29,7 @@ describe('OrderFormComponent', () => {
   const sami: CustomerOption = { id: 3, name: 'Sami Trabelsi', detail: 'Acme' };
   const order = (changes: Partial<Order> = {}): Order => ({
     id: 7, orderNumber: 'ORD-2026-00007', customerId: 3, customerName: 'Sami Trabelsi',
-    orderDate: '2026-10-18T09:30:00Z', status: 'PENDING', totalAmount: 300, createdBy: 'manager@techdistrib.tn',
+    orderDate: '2026-10-18T09:30:00Z', status: 'PENDING', saleType: 'STANDARD', totalAmount: 300, createdBy: 'manager@techdistrib.tn',
     createdAt: '2026-10-18T09:30:00Z', updatedAt: '2026-10-18T09:30:00Z',
     items: [{ id: 1, productId: 1, productReference: 'REF-1', productName: 'Produit 1', quantity: 3, unitPrice: 100, subtotal: 300 }],
     ...changes

@@ -51,6 +51,11 @@ public enum ErrorCode {
     INVALID_COURIER,
     DELIVERY_ADDRESS_REQUIRED,
 
+    // ----- Sales at the counter -----
+    /** The total shown to the customer is not the one of the API (a price changed meanwhile). */
+    SALE_TOTAL_CHANGED,
+    CASH_RECEIVED_TOO_LOW,
+
     // ----- Quotes -----
     DUPLICATE_QUOTE_PRODUCT,
     /** Only a draft quote can be modified. */

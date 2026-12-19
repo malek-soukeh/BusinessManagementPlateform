@@ -1,0 +1,52 @@
+<h2 mat-dialog-title>{{ data.justSold ? 'Vente enregistrée' : 'Ticket' }}</h2>
+
+<mat-dialog-content>
+  <p class="change" role="status" *ngIf="data.justSold && sale.changeDue">
+    Monnaie à rendre <strong>{{ sale.changeDue | number: '1.3-3' }} TND</strong>
+  </p>
+
+  <div class="paper">
+    <div #receipt class="receipt">
+      <div class="company">
+        <p><strong>{{ settings.companyName || 'Ticket de caisse' }}</strong></p>
+        <p *ngIf="settings.companyAddress">{{ settings.companyAddress }}</p>
+        <p *ngIf="settings.companyPhone">Tél. {{ settings.companyPhone }}</p>
+        <p *ngIf="settings.companyTaxNumber">MF {{ settings.companyTaxNumber }}</p>
+      </div>
+      <div class="meta">
+        <p class="row"><span>N° {{ sale.invoiceNumber }}</span><span>{{ sale.soldAt | date: 'dd/MM/yyyy HH:mm' }}</span></p>
+        <p>Caissier : {{ sale.cashierName }}</p>
+        <p *ngIf="!sale.walkIn">Client : {{ sale.customerName }}</p>
+      </div>
+      <ul class="items">
+        <li *ngFor="let item of sale.items">
+          <p>{{ item.productName }}</p>
+          <p class="row">
+            <span>{{ item.quantity | number }} × {{ unitPrice(item) | number: '1.3-3' }}</span>
+            <span>{{ lineTotal(item) | number: '1.3-3' }}</span>
+          </p>
+        </li>
+      </ul>
+      <div class="amounts">
+        <p class="row"><span>Total HT</span><span>{{ sale.subtotal | number: '1.3-3' }}</span></p>
+        <p class="row"><span>TVA {{ sale.taxRate | number: '1.0-2' }} %</span><span>{{ sale.taxAmount | number: '1.3-3' }}</span></p>
+        <p class="row" *ngIf="sale.stampDuty"><span>Timbre fiscal</span><span>{{ sale.stampDuty | number: '1.3-3' }}</span></p>
+        <p class="row total"><span>Total TTC</span><span>{{ sale.totalAmount | number: '1.3-3' }} TND</span></p>
+        <p class="row" *ngIf="sale.method"><span>{{ methodLabel }}</span><span>{{ (sale.cashReceived ?? sale.totalAmount) | number: '1.3-3' }}</span></p>
+        <p class="row" *ngIf="sale.changeDue"><span>Monnaie rendue</span><span>{{ sale.changeDue | number: '1.3-3' }}</span></p>
+      </div>
+      <p class="thanks">Merci de votre visite.</p>
+    </div>
+  </div>
+  <p class="form-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" id="invoice-pdf" *ngIf="!sale.walkIn" [disabled]="downloading" (click)="downloadInvoice()">
+    <mat-icon>download</mat-icon>Facture PDF
+  </button>
+  <button mat-stroked-button type="button" id="print-receipt" (click)="print()"><mat-icon>print</mat-icon>Imprimer</button>
+  <button mat-flat-button color="primary" type="button" mat-dialog-close cdkFocusInitial>
+    {{ data.justSold ? 'Vente suivante' : 'Fermer' }}
+  </button>
+</mat-dialog-actions>

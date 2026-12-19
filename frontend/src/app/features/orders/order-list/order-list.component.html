@@ -61,6 +61,7 @@
           <th mat-header-cell *matHeaderCellDef>N° commande</th>
           <td mat-cell *matCellDef="let order">
             <a class="cell-link order-link tabular" [routerLink]="[order.id]">{{ order.orderNumber }}</a>
+            <div class="cell-sub" *ngIf="order.saleType === 'COUNTER'">Vente en caisse</div>
           </td>
         </ng-container>
 

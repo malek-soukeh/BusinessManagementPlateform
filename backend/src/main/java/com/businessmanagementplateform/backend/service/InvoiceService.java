@@ -67,8 +67,30 @@ public class InvoiceService {
         this.paymentTermsDays = paymentTermsDays;
     }
 
+    /** The amounts of an invoice, all with 3 decimals. */
+    public record Totals(BigDecimal taxable, BigDecimal tax, BigDecimal stampDuty, BigDecimal total) {
+    }
+
+    /** VAT and total of an amount excluding tax, at the rate of the new invoices. */
+    public Totals totals(BigDecimal taxable, BigDecimal stamp) {
+        BigDecimal tax = taxable.multiply(taxRatePercent)
+                .divide(BigDecimal.valueOf(100), 3, RoundingMode.HALF_UP);
+        BigDecimal stampAmount = stamp.setScale(3, RoundingMode.HALF_UP);
+        return new Totals(taxable, tax, stampAmount, taxable.add(tax).add(stampAmount));
+    }
+
+    public BigDecimal taxRate() {
+        return taxRatePercent;
+    }
+
     @Transactional
     public InvoiceResponse generate(CreateInvoiceRequest request) {
+        return generate(request, stampDuty);
+    }
+
+    /** Same as {@link #generate(CreateInvoiceRequest)} with another stamp duty (sales at the counter). */
+    @Transactional
+    public InvoiceResponse generate(CreateInvoiceRequest request, BigDecimal stamp) {
         Order order = orderRepository.findByIdForUpdate(request.orderId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Order not found with id " + request.orderId()));
@@ -98,10 +120,8 @@ public class InvoiceService {
             throw new ConflictException(ErrorCode.DUE_DATE_BEFORE_ISSUE_DATE, "Due date cannot be before the issue date: " + issueDate);
         }
 
-        BigDecimal taxable = subtotal.subtract(discount);
-        BigDecimal tax = taxable.multiply(taxRatePercent)
-                .divide(BigDecimal.valueOf(100), 3, RoundingMode.HALF_UP);
-        BigDecimal total = taxable.add(tax).add(stampDuty);
+        Totals totals = totals(subtotal.subtract(discount), stamp);
+        BigDecimal total = totals.total();
         // A zero-amount invoice (100 % discount) can never receive a payment: it is settled at creation.
         boolean settled = total.signum() == 0;
         Invoice invoice = Invoice.builder()
@@ -111,10 +131,10 @@ public class InvoiceService {
                 .issueDate(issueDate)
                 .dueDate(dueDate)
                 .subtotal(subtotal)
-                .taxAmount(tax)
+                .taxAmount(totals.tax())
                 .discount(discount)
                 .taxRate(taxRatePercent)
-                .stampDuty(stampDuty)
+                .stampDuty(totals.stampDuty())
                 .totalAmount(total)
                 .status(settled ? InvoiceStatus.PAID : InvoiceStatus.ISSUED)
                 .paymentStatus(settled ? PaymentStatus.PAID : PaymentStatus.UNPAID)

@@ -74,13 +74,13 @@
         <span class="info-value">{{ order.orderDate | date: 'dd/MM/yyyy HH:mm' }}</span>
       </div>
       <div class="panel info-item">
-        <span class="info-label">Créée par</span>
+        <span class="info-label">{{ order.saleType === 'COUNTER' ? 'Vendue en caisse par' : 'Créée par' }}</span>
         <span class="info-value small">{{ order.createdBy }}</span>
       </div>
     </section>
 
     <app-order-delivery
-      *ngIf="order.status !== 'PENDING' && order.status !== 'CANCELLED'"
+      *ngIf="order.saleType === 'STANDARD' && order.status !== 'PENDING' && order.status !== 'CANCELLED'"
       [order]="order"
       [canManage]="canManage"
     ></app-order-delivery>

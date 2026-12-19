@@ -69,7 +69,7 @@ public class InvoiceController {
     }
 
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE','CASHIER')")
     @Operation(summary = "Télécharger la facture en PDF",
             description = "Facture prête à envoyer : vendeur, client, lignes, TVA, timbre fiscal, total en lettres. "
                     + "Mêmes droits que la consultation : un employé n'obtient que les factures de ses commandes.")

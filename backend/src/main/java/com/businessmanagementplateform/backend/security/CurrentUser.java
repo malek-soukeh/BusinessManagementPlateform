@@ -42,7 +42,8 @@ public class CurrentUser {
     /**
      * Owner restriction of the orders, invoices and payments: null for ADMIN and MANAGER (they see
      * everything), the e-mail of the user for an EMPLOYEE (he only sees what comes from his own orders)
-     * and for a COURIER (he only sees the deliveries assigned to him).
+     * a COURIER (he only sees the deliveries assigned to him)
+     * and a CASHIER (he only sees his own sales).
      */
     public String ownerFilter() {
         if (hasAnyAuthority(MANAGEMENT_ROLES)) {

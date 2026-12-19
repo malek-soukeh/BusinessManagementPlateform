@@ -21,7 +21,7 @@ registerLocaleData(localeFr);
 describe('OrderListComponent', () => {
   const order = (id: number, changes: Partial<OrderSummary> = {}): OrderSummary => ({
     id, orderNumber: `ORD-2026-0000${id}`, customerId: 3, customerName: 'Sami Trabelsi',
-    orderDate: '2026-10-18T09:30:00Z', status: 'PENDING', totalAmount: 1250.5, createdBy: 'employee@techdistrib.tn',
+    orderDate: '2026-10-18T09:30:00Z', status: 'PENDING', saleType: 'STANDARD', totalAmount: 1250.5, createdBy: 'employee@techdistrib.tn',
     ...changes
   });
   const page = (orders: OrderSummary[]): Page<OrderSummary> => ({

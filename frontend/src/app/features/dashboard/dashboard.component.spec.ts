@@ -47,7 +47,7 @@ describe('DashboardComponent', () => {
   };
   const order: OrderSummary = {
     id: 7, orderNumber: 'ORD-2026-00007', customerId: 1, customerName: 'Sami Trabelsi',
-    orderDate: '2026-10-18T09:30:00Z', status: 'CONFIRMED', totalAmount: 1250.5, createdBy: 'manager@techdistrib.tn'
+    orderDate: '2026-10-18T09:30:00Z', status: 'CONFIRMED', saleType: 'STANDARD', totalAmount: 1250.5, createdBy: 'manager@techdistrib.tn'
   };
   const invoice: InvoiceSummary = { paidAmount: 0, remainingAmount: 0,
     id: 3, invoiceNumber: 'INV-2026-00003', orderId: 7, orderNumber: 'ORD-2026-00007', customerId: 1,

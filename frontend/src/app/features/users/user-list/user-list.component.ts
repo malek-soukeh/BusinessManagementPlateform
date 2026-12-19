@@ -14,7 +14,7 @@ import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
-const ROLE_TONES: Record<Role, string> = { ADMIN: 'tone-danger', MANAGER: 'tone-info', EMPLOYEE: 'tone-muted', COURIER: 'tone-success' };
+const ROLE_TONES: Record<Role, string> = { ADMIN: 'tone-danger', MANAGER: 'tone-info', EMPLOYEE: 'tone-muted', COURIER: 'tone-success', CASHIER: 'tone-warning' };
 
 /** User accounts (ADMIN only). The API has neither search nor filter on this list. */
 @Component({

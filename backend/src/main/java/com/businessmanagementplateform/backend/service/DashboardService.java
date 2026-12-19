@@ -63,7 +63,7 @@ public class DashboardService {
         }
 
         return new DashboardStatsResponse(
-                customerRepository.countByStatus(CustomerStatus.ACTIVE),
+                customerRepository.countByStatusAndWalkInFalse(CustomerStatus.ACTIVE),
                 productRepository.countByStatus(ProductStatus.ACTIVE),
                 productRepository.countLowStock(ProductStatus.ACTIVE),
                 totalOrders,

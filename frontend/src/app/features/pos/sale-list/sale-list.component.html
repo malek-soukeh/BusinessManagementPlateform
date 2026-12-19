@@ -1,0 +1,73 @@
+<div class="page">
+  <app-page-header
+    [title]="isCashier ? 'Mes ventes' : 'Ventes en caisse'"
+    [subtitle]="isCashier ? 'Vos ventes au comptoir, les plus récentes d\'abord.' : 'Les ventes au comptoir de tous les caissiers.'"
+    [breadcrumbs]="[{ label: 'Caisse', link: '/pos' }, { label: 'Ventes' }]"
+  >
+    <a mat-flat-button color="primary" routerLink="/pos"><mat-icon>point_of_sale</mat-icon>Retour à la caisse</a>
+  </app-page-header>
+
+  <mat-card class="table-card">
+    <mat-progress-bar mode="indeterminate" *ngIf="loading && sales.length"></mat-progress-bar>
+
+    <div class="error-panel" role="alert" *ngIf="error">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-message">{{ error }}</span>
+      <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
+    </div>
+
+    <app-table-skeleton *ngIf="loading && !sales.length" [columns]="5" label="Chargement des ventes"></app-table-skeleton>
+
+    <div class="table-wrapper" *ngIf="!error && !(loading && !sales.length)">
+      <table mat-table [dataSource]="sales" class="data-table" *ngIf="sales.length; else empty">
+        <ng-container matColumnDef="number">
+          <th mat-header-cell *matHeaderCellDef>N° facture</th>
+          <td mat-cell *matCellDef="let sale">
+            <a *ngIf="!isCashier; else plain" class="cell-link tabular" [routerLink]="['/invoices', sale.invoiceId]">{{ sale.invoiceNumber }}</a>
+            <ng-template #plain><span class="cell-title nowrap tabular">{{ sale.invoiceNumber }}</span></ng-template>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="date">
+          <th mat-header-cell *matHeaderCellDef>Date</th>
+          <td mat-cell *matCellDef="let sale" class="nowrap muted tabular">{{ sale.soldAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="cashier">
+          <th mat-header-cell *matHeaderCellDef class="hide-md">Vendeur</th>
+          <td mat-cell *matCellDef="let sale" class="hide-md">{{ sale.cashierName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="customer">
+          <th mat-header-cell *matHeaderCellDef class="hide-sm">Client</th>
+          <td mat-cell *matCellDef="let sale" class="hide-sm" [class.muted]="sale.walkIn">{{ sale.customerName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="method">
+          <th mat-header-cell *matHeaderCellDef class="hide-sm">Paiement</th>
+          <td mat-cell *matCellDef="let sale" class="hide-sm">{{ methodLabel(sale) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef class="num">Total TTC</th>
+          <td mat-cell *matCellDef="let sale" class="num">{{ sale.totalAmount | number: '1.3-3' }} TND</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-col"><span class="sr-only">Actions</span></th>
+          <td mat-cell *matCellDef="let sale" class="actions-col">
+            <button
+              mat-icon-button type="button" class="receipt-button" matTooltip="Voir le ticket"
+              [attr.aria-label]="'Voir le ticket ' + sale.invoiceNumber" (click)="openReceipt(sale)"
+            ><mat-icon>receipt</mat-icon></button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    </div>
+
+    <ng-template #empty>
+      <app-empty-state icon="receipt_long" title="Aucune vente en caisse." description="Les ventes encaissées apparaîtront ici."></app-empty-state>
+    </ng-template>
+
+    <mat-paginator
+      *ngIf="total > pageSize" [length]="total" [pageIndex]="page" [pageSize]="pageSize" [hidePageSize]="true"
+      (page)="onPage($event)"
+    ></mat-paginator>
+  </mat-card>
+</div>

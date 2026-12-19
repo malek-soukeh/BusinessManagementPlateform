@@ -102,7 +102,7 @@ public class DeliveryService {
 
         List<Long> orderIds = page.map(delivery -> delivery.getOrder().getId()).getContent();
         Map<Long, List<OrderItem>> items = orderIds.isEmpty() ? Map.of()
-                : deliveryRepository.findItems(orderIds).stream()
+                : orderRepository.findItems(orderIds).stream()
                         .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
         return PageResponse.from(page.map(delivery ->
                 deliveryMapper.toResponse(delivery, items.getOrDefault(delivery.getOrder().getId(), List.of()))));

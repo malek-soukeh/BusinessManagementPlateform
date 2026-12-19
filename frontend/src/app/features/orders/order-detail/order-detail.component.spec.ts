@@ -30,7 +30,7 @@ class OrderDeliveryStubComponent {
 describe('OrderDetailComponent', () => {
   const order = (status: OrderStatus = 'PENDING'): Order => ({
     id: 7, orderNumber: 'ORD-2026-00007', customerId: 3, customerName: 'Sami Trabelsi',
-    orderDate: '2026-10-18T09:30:00Z', status, totalAmount: 4300, createdBy: 'employee@techdistrib.tn',
+    orderDate: '2026-10-18T09:30:00Z', status, saleType: 'STANDARD', totalAmount: 4300, createdBy: 'employee@techdistrib.tn',
     createdAt: '2026-10-18T09:30:00Z', updatedAt: '2026-10-18T09:30:00Z',
     items: [
       { id: 1, productId: 4, productReference: 'LAP-001', productName: 'Portable Pro', quantity: 2, unitPrice: 2100, subtotal: 4200 },
@@ -198,6 +198,14 @@ describe('OrderDetailComponent', () => {
     TestBed.resetTestingModule();
     service.get.and.returnValue(of(order('CONFIRMED')));
     expect(create().nativeElement.querySelector('app-order-delivery')).not.toBeNull();
+  });
+
+  it('has no delivery for a sale at the counter', () => {
+    service.get.and.returnValue(of({ ...order('DELIVERED'), saleType: 'COUNTER' as const }));
+    const fixture = create();
+
+    expect(fixture.nativeElement.querySelector('app-order-delivery')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Vendue en caisse par');
   });
 
   it('does not look for an invoice while the order is pending', () => {

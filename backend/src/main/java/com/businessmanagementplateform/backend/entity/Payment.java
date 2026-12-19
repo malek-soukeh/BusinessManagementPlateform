@@ -32,6 +32,10 @@ public class Payment {
     @Column(nullable = false, length = 20)
     private PaymentMethod method;
 
+    /** Cash handed over by the customer at the counter, for the change on the receipt (V18). */
+    @Column(name = "cash_received", precision = 14, scale = 3)
+    private BigDecimal cashReceived;
+
     @Column(name = "payment_date", nullable = false)
     private Instant paymentDate;
 

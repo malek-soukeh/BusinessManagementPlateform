@@ -125,6 +125,7 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `JWT_SECRET` | clé de signature des jetons (32 caractères minimum) | obligatoire |
 | `JWT_EXPIRATION_MINUTES` | durée de validité d'un jeton | `60` |
 | `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
+| `POS_STAMP_DUTY` | timbre fiscal ajouté à chaque vente en caisse (0 le désactive) | celui des factures |
 | `INVOICE_STAMP_DUTY` | timbre fiscal ajouté à chaque nouvelle facture (0 le désactive) | `1.000` |
 | `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | serveur d'e-mail (SMTP) des relances ; vide : aucun e-mail ne part. Docker les envoie par défaut à Mailpit | Mailpit |

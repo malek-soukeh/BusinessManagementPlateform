@@ -13,6 +13,7 @@ import com.businessmanagementplateform.backend.entity.User;
 import com.businessmanagementplateform.backend.enums.CustomerStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.ProductStatus;
+import com.businessmanagementplateform.backend.enums.SaleType;
 import com.businessmanagementplateform.backend.enums.StockMovementReason;
 import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
@@ -37,6 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
@@ -77,6 +79,21 @@ public class OrderService {
     @Transactional
     public Order createWithPrices(Long customerId, List<PricedLine> lines, String userEmail) {
         return createOrder(customerId, lines, userEmail);
+    }
+
+    /**
+     * Creates the order of a sale at the counter: the customer leaves with the goods, so the stock goes out
+     * and the order is DELIVERED at once. The products must already be locked by the caller.
+     */
+    @Transactional
+    public Order createCounterSale(Long customerId, List<OrderItemRequest> items, UUID clientRequestId,
+                                   String userEmail) {
+        Order order = createOrder(customerId, atCurrentPrices(items), userEmail);
+        order.setSaleType(SaleType.COUNTER);
+        order.setClientRequestId(clientRequestId);
+        moveStock(order, userEmail, -1, StockMovementReason.ORDER_CONFIRMED);
+        order.setStatus(OrderStatus.DELIVERED);
+        return orderRepository.saveAndFlush(order);
     }
 
     private Order createOrder(Long customerId, List<PricedLine> lines, String userEmail) {

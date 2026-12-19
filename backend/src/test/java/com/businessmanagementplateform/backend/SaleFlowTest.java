@@ -1,0 +1,160 @@
+package com.businessmanagementplateform.backend;
+
+import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
+import com.businessmanagementplateform.backend.dto.OrderItemRequest;
+import com.businessmanagementplateform.backend.dto.SaleResponse;
+import com.businessmanagementplateform.backend.entity.Category;
+import com.businessmanagementplateform.backend.entity.Product;
+import com.businessmanagementplateform.backend.entity.User;
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.enums.RoleType;
+import com.businessmanagementplateform.backend.exception.ConflictException;
+import com.businessmanagementplateform.backend.repository.CategoryRepository;
+import com.businessmanagementplateform.backend.repository.ProductRepository;
+import com.businessmanagementplateform.backend.repository.RoleRepository;
+import com.businessmanagementplateform.backend.repository.UserRepository;
+import com.businessmanagementplateform.backend.service.PaymentService;
+import com.businessmanagementplateform.backend.service.SaleService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+
+/**
+ * A counter sale against the real database. The complete sale is rolled back; the failed one is not inside a
+ * transaction of the test, to prove that the sale cancels itself: its three fixtures are deleted afterwards.
+ */
+@SpringBootTest
+class SaleFlowTest {
+
+    @Autowired
+    private SaleService sales;
+    @MockitoSpyBean
+    private PaymentService payments;
+    @Autowired
+    private RoleRepository roles;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private CategoryRepository categories;
+    @Autowired
+    private ProductRepository products;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private User cashier;
+    private Category category;
+    private Product product;
+
+    @BeforeEach
+    void createFixtures() {
+        String run = UUID.randomUUID().toString().substring(0, 8);
+        cashier = users.saveAndFlush(User.builder().firstName("Rim").lastName(run).email("rim-" + run + "@test.tn")
+                .password("x").role(roles.findByName(RoleType.CASHIER).orElseThrow()).build());
+        category = categories.saveAndFlush(Category.builder().name("Test " + run).build());
+        product = products.saveAndFlush(Product.builder().reference("T-" + run).name("Produit").category(category)
+                .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
+                .quantity(10).minimumStock(0).build());
+    }
+
+    @AfterEach
+    void deleteFixtures() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            return; // Rolled back with everything else.
+        }
+        jdbc.update("delete from products where id = ?", product.getId());
+        jdbc.update("delete from categories where id = ?", category.getId());
+        jdbc.update("delete from users where id = ?", cashier.getId());
+    }
+
+    private BigDecimal total(int quantity) {
+        var settings = sales.settings();
+        BigDecimal net = new BigDecimal("10.000").multiply(BigDecimal.valueOf(quantity));
+        return net.add(net.multiply(settings.taxRate()).movePointLeft(2)).add(settings.stampDuty());
+    }
+
+    private CreateSaleRequest request(UUID id, int quantity, BigDecimal total) {
+        return new CreateSaleRequest(id, null, List.of(new OrderItemRequest(product.getId(), quantity)),
+                PaymentMethod.CASH, total, total.add(BigDecimal.TEN));
+    }
+
+    private int count(String table) {
+        Integer count = jdbc.queryForObject("select count(*) from " + table + " where created_by = ?", Integer.class,
+                cashier.getId());
+        return count == null ? 0 : count;
+    }
+
+    private Integer stock() {
+        return jdbc.queryForObject("select quantity from products where id = ?", Integer.class, product.getId());
+    }
+
+    @Test
+    @Transactional
+    void aSaleIsPaidDeliveredAndRecordedOnce() {
+        UUID id = UUID.randomUUID();
+        BigDecimal total = total(3);
+
+        SaleResponse sale = sales.sell(request(id, 3, total), cashier.getEmail());
+        SaleResponse again = sales.sell(request(id, 3, total), cashier.getEmail());
+
+        assertThat(again.invoiceNumber()).isEqualTo(sale.invoiceNumber());
+        assertThat(sale.totalAmount()).isEqualByComparingTo(total);
+        assertThat(sale.changeDue()).isEqualByComparingTo("10");
+        assertThat(sale.walkIn()).isTrue();
+        products.flush();
+        assertThat(stock()).isEqualTo(7);
+        assertThat(jdbc.queryForMap("select o.status, o.sale_type, i.status as invoice, i.payment_status, p.cash_received "
+                + "from orders o join invoices i on i.order_id = o.id join payments p on p.invoice_id = i.id "
+                + "where o.created_by = ?", cashier.getId()))
+                .containsEntry("status", "DELIVERED").containsEntry("sale_type", "COUNTER")
+                .containsEntry("invoice", "PAID").containsEntry("payment_status", "PAID")
+                .containsEntry("cash_received", total.add(BigDecimal.TEN).setScale(3));
+
+        assertThat(sales.findAll(cashier.getEmail(), PageRequest.of(0, 20)).content())
+                .singleElement().satisfies(listed -> {
+                    assertThat(listed.items()).hasSize(1);
+                    assertThat(listed.method()).isEqualTo("CASH");
+                });
+        assertThat(sales.findAll("nobody@test.tn", PageRequest.of(0, 20)).content()).isEmpty();
+    }
+
+    @Test
+    void aFailedPaymentLeavesNothingBehind() {
+        doThrow(new IllegalStateException("payment down")).when(payments).record(any(), any(), any());
+
+        assertThatThrownBy(() -> sales.sell(request(UUID.randomUUID(), 3, total(3)), cashier.getEmail()))
+                .hasMessage("payment down");
+
+        assertNothingRecorded();
+    }
+
+    @Test
+    void aSaleWithoutEnoughStockLeavesNothingBehind() {
+        assertThatThrownBy(() -> sales.sell(request(UUID.randomUUID(), 11, total(11)), cashier.getEmail()))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Insufficient stock");
+
+        assertNothingRecorded();
+    }
+
+    private void assertNothingRecorded() {
+        assertThat(stock()).isEqualTo(10);
+        assertThat(count("orders")).isZero();
+        assertThat(count("payments")).isZero();
+        assertThat(count("stock_movements")).isZero();
+    }
+}

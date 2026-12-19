@@ -15,13 +15,27 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What a courier may call, read from the annotations of every controller: a new route without any rule, or
- * opened to him by mistake, makes this test fail.
+ * What a courier and a cashier may call, read from the annotations of every controller: a new route without
+ * any rule, or opened to them by mistake, makes this test fail.
  */
-class CourierAccessTest {
+class RestrictedRolesAccessTest {
 
     @Test
     void aCourierOnlyReachesHisDeliveriesAndHisOwnAccount() throws ClassNotFoundException {
+        assertThat(routesOf("COURIER")).containsExactly(
+                "AuthController.changePassword", "AuthController.login", "AuthController.logout", "AuthController.me",
+                "DeliveryController.complete", "DeliveryController.findAll", "DeliveryController.start");
+    }
+
+    @Test
+    void aCashierOnlyReachesTheCashRegisterAndHisOwnAccount() throws ClassNotFoundException {
+        assertThat(routesOf("CASHIER")).containsExactly(
+                "AuthController.changePassword", "AuthController.login", "AuthController.logout", "AuthController.me",
+                "InvoiceController.pdf", "ProductController.findAll", "ProductController.findById",
+                "SaleController.customers", "SaleController.findAll", "SaleController.sell", "SaleController.settings");
+    }
+
+    private Set<String> routesOf(String role) throws ClassNotFoundException {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
 
@@ -36,14 +50,12 @@ class CourierAccessTest {
                 if (rule == null) {
                     rule = controller.getAnnotation(PreAuthorize.class);
                 }
-                if (rule == null || rule.value().contains("COURIER")) {
+                if (rule == null || rule.value().contains(role)) {
                     open.add(controller.getSimpleName() + "." + method.getName());
                 }
             }
         }
 
-        assertThat(open).containsExactly(
-                "AuthController.changePassword", "AuthController.login", "AuthController.logout", "AuthController.me",
-                "DeliveryController.complete", "DeliveryController.findAll", "DeliveryController.start");
+        return open;
     }
 }

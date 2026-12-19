@@ -11,6 +11,7 @@ public record OrderResponse(
         String customerName,
         Instant orderDate,
         String status,
+        String saleType,
         BigDecimal totalAmount,
         String createdBy,
         List<OrderItemResponse> items,

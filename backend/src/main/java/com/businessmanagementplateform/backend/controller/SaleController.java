@@ -1,0 +1,63 @@
+package com.businessmanagementplateform.backend.controller;
+
+import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
+import com.businessmanagementplateform.backend.dto.PageResponse;
+import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
+import com.businessmanagementplateform.backend.dto.SaleResponse;
+import com.businessmanagementplateform.backend.dto.SaleSettingsResponse;
+import com.businessmanagementplateform.backend.security.CurrentUser;
+import com.businessmanagementplateform.backend.service.SaleService;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** The cash register: sales at the counter. */
+@RestController
+@RequestMapping("/api/sales")
+@PreAuthorize("hasAnyRole('ADMIN','MANAGER','CASHIER')")
+@RequiredArgsConstructor
+public class SaleController {
+
+    private final SaleService saleService;
+    private final CurrentUser currentUser;
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Vendre au comptoir",
+            description = "En une seule opération : commande livrée, sortie de stock, facture et paiement. "
+                    + "Si une étape est refusée, rien n'est enregistré.")
+    public SaleResponse sell(@Valid @RequestBody CreateSaleRequest request) {
+        return saleService.sell(request, currentUser.email());
+    }
+
+    @GetMapping
+    @Operation(summary = "Ventes au comptoir", description = "Un caissier ne voit que les siennes.")
+    public PageResponse<SaleResponse> findAll(@PageableDefault(size = 20) Pageable pageable) {
+        return saleService.findAll(currentUser.ownerFilter(), pageable);
+    }
+
+    @GetMapping("/customers")
+    @Operation(summary = "Chercher un client pour une vente", description = "À partir de 2 caractères, sans coordonnées.")
+    public List<SaleCustomerResponse> customers(@RequestParam String q) {
+        return saleService.customers(q);
+    }
+
+    @GetMapping("/settings")
+    @Operation(summary = "Réglages de la caisse", description = "TVA, timbre et en-tête du ticket.")
+    public SaleSettingsResponse settings() {
+        return saleService.settings();
+    }
+}

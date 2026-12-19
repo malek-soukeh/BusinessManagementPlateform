@@ -31,6 +31,10 @@ describe('visibleNavItems', () => {
     expect(labels('COURIER')).toEqual(['Livraisons']);
   });
 
+  it('gives a cashier the cash register only', () => {
+    expect(labels('CASHIER')).toEqual(['Caisse']);
+  });
+
   it('shows nothing when nobody is logged in', () => {
     expect(visibleNavItems(null)).toEqual([]);
   });
@@ -42,7 +46,7 @@ describe('visibleNavItems', () => {
     expect(groups('ADMIN')).toEqual([
       '-: Tableau de bord',
       'Gestion: Clients, Produits, Catégories, Stock, Réapprovisionnement',
-      'Ventes: Devis, Commandes, Livraisons, Factures, Trésorerie, Rapports',
+      'Ventes: Caisse, Devis, Commandes, Livraisons, Factures, Trésorerie, Rapports',
       'Administration: Utilisateurs, Journal d\'audit'
     ]);
     expect(groups('EMPLOYEE')).toEqual([

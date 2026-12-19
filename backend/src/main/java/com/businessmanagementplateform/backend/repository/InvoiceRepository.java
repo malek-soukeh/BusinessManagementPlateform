@@ -27,6 +27,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     /** True when the order has an invoice other than the given status (an order may have several cancelled ones). */
     boolean existsByOrderIdAndStatusNot(Long orderId, InvoiceStatus status);
 
+    /** The active invoice of an order (status CANCELLED given), if any. */
+    Optional<Invoice> findByOrderIdAndStatusNot(Long orderId, InvoiceStatus status);
+
     List<Invoice> findByStatusAndDueDateBefore(InvoiceStatus status, LocalDate date);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

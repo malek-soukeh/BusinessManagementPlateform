@@ -94,13 +94,14 @@ statut dans `details` (`status=CONFIRMED`). La table est en ajout seul.
 | D1 | Migrations de schéma avec Flyway, `ddl-auto=validate` | Schéma versionné et reproductible (Docker, CI) |
 | D2 | Montants en `BigDecimal` / `NUMERIC(14,3)` | Le dinar tunisien a 3 décimales, pas de `double` |
 | D3 | Soft delete (champ `status`) pour clients et produits | Préserve l'historique des commandes et factures |
-| D4 | Table `roles` (ADMIN, MANAGER, EMPLOYEE, puis COURIER) + `@PreAuthorize` | Conforme au modèle du cahier des charges |
+| D4 | Table `roles` (ADMIN, MANAGER, EMPLOYEE, puis COURIER et CASHIER) + `@PreAuthorize` | Conforme au modèle du cahier des charges |
 | D5 | DTO + mappers écrits à la main (package `mapper`) | Découplage API / persistance, sans dépendance de génération de code |
 | D6 | Verrou optimiste (`@Version`) sur `Product` | Évite la survente en cas de commandes concurrentes |
 | D7 | JWT stateless, révoqué côté serveur à la déconnexion (empreinte en base) | Un jeton volé ne sert plus après la déconnexion ; pas de refresh token dans le MVP |
 | D8 | Prix unitaire figé dans `order_items` | Les anciennes commandes ne changent pas si le prix évolue |
 | D29 | Modifier une commande en attente garde le prix des produits déjà présents ; seul un produit ajouté prend le prix du catalogue | Le client paie le prix convenu, notamment celui de son devis |
 | D30 | Un devis accepté à temps reste transformable après sa date de validité | La date limite la réponse du client, pas l'exécution de son accord |
+| D32 | Vente en caisse (`POST /api/sales`) : commande livrée, stock, facture et paiement en une transaction ; `client_request_id` unique ; total affiché comparé à celui du serveur | Aucune vente à moitié enregistrée, aucun doublon après un double clic ou une coupure, aucun prix différent de celui annoncé |
 | D31 | Rôle `COURIER` (livreur) et table `deliveries` (une par commande) ; l'avancement reste le statut de la commande | Une seule vérité pour le statut ; le livreur ne voit que ses livraisons, sans aucun montant |
 | D20 | Journal d'audit alimenté par un intercepteur HTTP | Aucune ligne d'audit à écrire dans chaque service, rien n'est oublié |
 | D21 | Codes d'erreur stables (`ErrorCode`) dans chaque réponse d'erreur | Le frontend traduit sans dépendre du texte anglais |

@@ -140,6 +140,12 @@ const RULES: Rule[] = [
   ['DELIVERY_ADDRESS_REQUIRED', /^The customer has no address/,
     () => 'Le client n\'a pas d\'adresse : indiquez l\'adresse de livraison.'],
 
+  // Sales at the counter
+  ['SALE_TOTAL_CHANGED', /^The total of the sale is/,
+    () => 'Un prix a changé : le panier est à jour. Vérifiez le nouveau total avec le client, puis encaissez.'],
+  ['CASH_RECEIVED_TOO_LOW', /^The cash received is less than the total/,
+    () => 'Le montant reçu est inférieur au total à payer.'],
+
   // Invoices and payments
   ['ORDER_NOT_INVOICEABLE', /^Cannot invoice an order with status (\w+)/,
     current => `Une commande ${status(current)} ne peut pas être facturée : elle doit être confirmée, expédiée ou livrée.`,

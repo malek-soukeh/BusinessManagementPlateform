@@ -56,7 +56,7 @@ import static org.mockito.Mockito.when;
     private DashboardService dashboardService;
 
     private void givenCatalogue() {
-        when(customerRepository.countByStatus(CustomerStatus.ACTIVE)).thenReturn(12L);
+        when(customerRepository.countByStatusAndWalkInFalse(CustomerStatus.ACTIVE)).thenReturn(12L);
         when(productRepository.countByStatus(ProductStatus.ACTIVE)).thenReturn(30L);
         when(productRepository.countLowStock(ProductStatus.ACTIVE)).thenReturn(4L);
     }

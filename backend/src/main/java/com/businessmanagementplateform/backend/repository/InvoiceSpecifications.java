@@ -3,6 +3,7 @@ package com.businessmanagementplateform.backend.repository;
 import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
+import com.businessmanagementplateform.backend.enums.SaleType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -12,6 +13,16 @@ import java.util.List;
 public final class InvoiceSpecifications {
 
     private InvoiceSpecifications() {
+    }
+
+    /** The invoices of the counter sales, all of them or only those of one seller. */
+    public static Specification<Invoice> counterSales(String sellerEmail) {
+        return (root, query, cb) -> {
+            Predicate counter = cb.equal(root.get("order").get("saleType"), SaleType.COUNTER);
+            return sellerEmail == null ? counter : cb.and(counter, cb.equal(
+                    cb.lower(root.get("order").get("createdBy").<String>get("email")),
+                    sellerEmail.trim().toLowerCase()));
+        };
     }
 
     public static Specification<Invoice> search(String q, InvoiceStatus status,

@@ -33,7 +33,7 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE','CASHIER')")
     @Operation(summary = "Lister les produits",
             description = "Recherche (référence, nom), filtres catégorie / statut / stock bas, pagination. "
                     + "Le prix d'achat n'est renvoyé qu'aux rôles ADMIN et MANAGER.")
@@ -47,7 +47,7 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE','CASHIER')")
     @Operation(summary = "Détail d'un produit",
             description = "Le prix d'achat n'est renvoyé qu'aux rôles ADMIN et MANAGER.")
     public ProductResponse findById(@PathVariable Long id) {

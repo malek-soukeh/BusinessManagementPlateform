@@ -23,6 +23,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("select sum(p.amount) from Payment p")
     BigDecimal sumAllAmounts();
 
+    List<Payment> findByInvoiceIdIn(Collection<Long> invoiceIds);
+
     List<Payment> findByInvoiceIdOrderByPaymentDateDescIdDesc(Long invoiceId);
 
     /** The paid invoices of several customers, each with the date of its last payment (when it was settled). */

@@ -64,6 +64,15 @@ describe('layout routes', () => {
     }
   });
 
+  it('keeps a cashier to the cash register', () => {
+    expect(open('pos', 'CASHIER')).toEqual([true]);
+    expect(open('pos', 'MANAGER')).toEqual([true]);
+    expect(String(open('pos', 'EMPLOYEE')[0])).toBe('/dashboard');
+    for (const path of [...STAFF_PAGES, 'deliveries', 'categories', 'restock', 'reports', 'users', 'audit-logs']) {
+      expect(String(open(path, 'CASHIER')[0])).withContext(path).toBe('/pos');
+    }
+  });
+
   it('shows the not found page for an unknown address, as the last route', () => {
     const children = layoutRoutes[0].children ?? [];
 

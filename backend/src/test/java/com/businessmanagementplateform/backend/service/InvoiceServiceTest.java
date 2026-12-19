@@ -94,6 +94,19 @@ class InvoiceServiceTest {
         return order;
     }
 
+    @Test
+    void generate_withItsOwnStampDuty_usesItInsteadOfTheOneOfTheInvoices() {
+        invoiceService = service("1.000");
+        givenOrder(OrderStatus.DELIVERED, "100.000");
+        givenSuccessfulSave();
+
+        InvoiceResponse response = invoiceService.generate(
+                new CreateInvoiceRequest(5L, null, null), new BigDecimal("0"));
+
+        assertThat(response.stampDuty()).isEqualByComparingTo("0");
+        assertThat(response.totalAmount()).isEqualByComparingTo("119.000");
+    }
+
     private void givenSuccessfulSave() {
         when(invoiceRepository.nextInvoiceSequence()).thenReturn(7L);
         when(invoiceRepository.saveAndFlush(any(Invoice.class)))
