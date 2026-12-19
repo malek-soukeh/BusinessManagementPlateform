@@ -218,7 +218,7 @@ export class InvoiceDetailComponent implements OnInit {
     const data: ConfirmDialogData = {
       title: 'Annuler la facture',
       message: `La facture ${invoice.invoiceNumber} sera annulée et ne pourra plus recevoir de paiement. `
-        + `La commande ${invoice.orderNumber} ne pourra pas être facturée à nouveau. Cette action est définitive.`,
+        + `La commande ${invoice.orderNumber} pourra être facturée à nouveau. Cette action est définitive.`,
       confirmLabel: 'Annuler la facture',
       destructive: true
     };

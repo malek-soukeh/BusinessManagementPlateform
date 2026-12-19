@@ -56,6 +56,13 @@ public class PaymentService {
                     + " left on invoice " + invoice.getInvoiceNumber());
         }
 
+        Instant paymentDate = request.paymentDate() != null ? request.paymentDate() : Instant.now(clock);
+        // Compared by day: the invoice has no time.
+        if (paymentDate.atZone(clock.getZone()).toLocalDate().isBefore(invoice.getIssueDate())) {
+            throw new ConflictException(ErrorCode.PAYMENT_BEFORE_INVOICE,
+                    "Payment date cannot be before the issue date of the invoice: " + invoice.getIssueDate());
+        }
+
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
@@ -63,7 +70,7 @@ public class PaymentService {
                 .invoice(invoice)
                 .amount(amount)
                 .method(request.method())
-                .paymentDate(request.paymentDate() != null ? request.paymentDate() : Instant.now(clock))
+                .paymentDate(paymentDate)
                 .createdBy(user)
                 .build());
 

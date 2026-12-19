@@ -34,9 +34,12 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Date du paiement</mat-label>
-        <input matInput type="date" [max]="today" formControlName="paymentDate" />
+        <input matInput type="date" [min]="data.invoice.issueDate" [max]="today" formControlName="paymentDate" />
         <mat-error *ngIf="form.controls.paymentDate.hasError('required')">La date est obligatoire.</mat-error>
         <mat-error *ngIf="form.controls.paymentDate.hasError('future')">La date ne peut pas être future.</mat-error>
+        <mat-error *ngIf="form.controls.paymentDate.hasError('beforeInvoice')">
+          La facture date du {{ data.invoice.issueDate | date: 'dd/MM/yyyy' }}.
+        </mat-error>
       </mat-form-field>
     </div>
 

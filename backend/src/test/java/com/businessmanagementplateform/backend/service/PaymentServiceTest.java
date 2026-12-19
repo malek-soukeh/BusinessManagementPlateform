@@ -10,6 +10,7 @@ import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.PaymentMethod;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
 import com.businessmanagementplateform.backend.exception.ConflictException;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.ResourceNotFoundException;
 import com.businessmanagementplateform.backend.mapper.PaymentMapper;
 import com.businessmanagementplateform.backend.repository.InvoiceRepository;
@@ -190,7 +191,9 @@ class PaymentServiceTest {
 
     @Test
     void record_usesTheGivenPaymentDate() {
-        givenInvoice(invoice(InvoiceStatus.ISSUED, PaymentStatus.UNPAID), null);
+        Invoice invoice = invoice(InvoiceStatus.ISSUED, PaymentStatus.UNPAID);
+        invoice.setIssueDate(LocalDate.of(2026, 9, 20));
+        givenInvoice(invoice, null);
         givenUserAndSave();
         Instant date = Instant.parse("2026-10-01T08:30:00Z");
 
@@ -199,6 +202,32 @@ class PaymentServiceTest {
 
         assertThat(response.paymentDate()).isEqualTo(date);
         assertThat(response.method()).isEqualTo("BANK_TRANSFER");
+    }
+
+    @Test
+    void record_throwsConflict_whenThePaymentIsBeforeTheInvoice() {
+        givenInvoice(invoice(InvoiceStatus.ISSUED, PaymentStatus.UNPAID), null);
+        // 14 October at 23:59 in Tunis: the day before the invoice.
+        CreatePaymentRequest request = new CreatePaymentRequest(
+                new BigDecimal("10"), PaymentMethod.CASH, Instant.parse("2026-10-14T22:59:00Z"));
+
+        assertThatThrownBy(() -> paymentService.record(9L, request, EMAIL))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.PAYMENT_BEFORE_INVOICE));
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
+    }
+
+    @Test
+    void record_acceptsAPaymentOnTheDayOfTheInvoice() {
+        givenInvoice(invoice(InvoiceStatus.ISSUED, PaymentStatus.UNPAID), null);
+        givenUserAndSave();
+        // 15 October at 00:00 in Tunis, still the 14th in UTC.
+        Instant midnight = Instant.parse("2026-10-14T23:00:00Z");
+
+        PaymentResponse response = paymentService.record(9L,
+                new CreatePaymentRequest(new BigDecimal("10"), PaymentMethod.CASH, midnight), EMAIL);
+
+        assertThat(response.paymentDate()).isEqualTo(midnight);
     }
 
     // ---------- findByInvoice ----------

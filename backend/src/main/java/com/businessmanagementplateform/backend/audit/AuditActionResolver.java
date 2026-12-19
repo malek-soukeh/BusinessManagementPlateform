@@ -13,7 +13,8 @@ import java.util.Set;
  * POST   /api/orders               CREATE_ORDER
  * PUT    /api/products/7           UPDATE_PRODUCT   (id 7)
  * DELETE /api/users/3              DELETE_USER      (id 3)
- * PATCH  /api/users/3/status       UPDATE_USER      (id 3, details "status")
+ * PATCH  /api/users/3/status       UPDATE_USER      (id 3, details "status", completed by the interceptor
+ *                                                   with the new status: "status=ACTIVE")
  * POST   /api/invoices/5/cancel    UPDATE_INVOICE   (id 5, details "cancel")
  * POST   /api/invoices/5/payments  CREATE_PAYMENT   (details "invoices=5")
  * </pre>

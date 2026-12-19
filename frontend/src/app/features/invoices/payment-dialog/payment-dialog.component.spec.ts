@@ -17,7 +17,7 @@ registerLocaleData(localeFr);
 
 describe('PaymentDialogComponent', () => {
   const data: PaymentDialogData = {
-    invoice: { id: 4, invoiceNumber: 'INV-2026-00004', totalAmount: 1071 },
+    invoice: { id: 4, invoiceNumber: 'INV-2026-00004', totalAmount: 1071, issueDate: '2026-01-10' },
     remaining: 571
   };
   const payment: Payment = {
@@ -74,6 +74,15 @@ describe('PaymentDialogComponent', () => {
     component.form.controls.paymentDate.setValue('2999-01-01');
 
     expect(component.form.controls.paymentDate.hasError('future')).toBeTrue();
+  });
+
+  it('refuses a date before the invoice, and accepts the day of the invoice', () => {
+    const date = create().componentInstance.form.controls.paymentDate;
+
+    date.setValue('2026-01-09');
+    expect(date.hasError('beforeInvoice')).toBeTrue();
+    date.setValue('2026-01-10');
+    expect(date.valid).toBeTrue();
   });
 
   it('shows what will be left after a partial payment', () => {

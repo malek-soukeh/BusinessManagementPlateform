@@ -1,7 +1,7 @@
 <div class="page narrow">
   <app-page-header
     [title]="isEdit ? 'Modifier la commande ' + (order?.orderNumber ?? '') : 'Nouvelle commande'"
-    subtitle="Les prix sont ceux du catalogue au moment de l'enregistrement."
+    [subtitle]="priceNote"
     [breadcrumbs]="[{ label: 'Ventes' }, { label: 'Commandes', link: '/orders' }, { label: isEdit ? 'Modification' : 'Nouvelle' }]"
   ></app-page-header>
 
@@ -76,13 +76,13 @@
               >
                 <span class="option-name">{{ option.name }}</span>
                 <span class="option-detail">
-                  · {{ option.reference }} · {{ option.sellingPrice | number: '1.3-3' }} TND ·
+                  · {{ option.reference }} · {{ unitPrice(option) | number: '1.3-3' }} TND ·
                   {{ option.quantity === 0 ? 'rupture' : (option.quantity | number) + ' en stock' }}
                 </span>
               </mat-option>
             </mat-autocomplete>
             <mat-hint *ngIf="product(line) as p">
-              {{ p.sellingPrice | number: '1.3-3' }} TND HT · {{ p.quantity | number }} en stock
+              {{ unitPrice(p) | number: '1.3-3' }} TND HT · {{ p.quantity | number }} en stock
             </mat-hint>
             <mat-error *ngIf="line.controls.product.hasError('required')">Choisissez un produit.</mat-error>
             <mat-error *ngIf="line.controls.product.hasError('notPicked')">Choisissez un produit dans la liste.</mat-error>
@@ -127,7 +127,7 @@
         <strong>{{ total | number: '1.3-3' }} TND</strong>
       </div>
       <p class="hint">
-        Les prix sont ceux du catalogue au moment de l'enregistrement. La TVA est calculée sur la facture.
+        {{ priceNote }} La TVA est calculée sur la facture.
         Le stock n'est réservé qu'à la confirmation de la commande.
       </p>
     </mat-card>

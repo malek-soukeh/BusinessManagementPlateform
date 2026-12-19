@@ -361,7 +361,7 @@ Paiement simulé pour le MVP (cahier des charges, section 31).
 | entity_label | VARCHAR(255) | | | libellé lisible, ex. numéro de commande |
 | http_method | VARCHAR(10) | | | méthode de la requête enregistrée |
 | path | VARCHAR(255) | | | route appelée |
-| details | VARCHAR(500) | | | précision libre (sous-action, ressource parente) |
+| details | VARCHAR(500) | | | précision libre (sous-action, nouveau statut `status=…`, ressource parente) |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | table en ajout seul (RG-14) |
 
 Pas de clé étrangère vers `users` : le journal doit survivre à la suppression d'un
@@ -506,6 +506,7 @@ Les contraintes `UNIQUE` créent déjà un index. Index supplémentaires :
 | Commande livrée non modifiable (RG-08) | | `OrderService` |
 | Facture seulement pour une commande confirmée | | `InvoiceService` |
 | Somme des paiements <= total facture | | `PaymentService` |
+| Paiement jamais antérieur à la facture | | `PaymentService` |
 | Mise à jour du stock à la confirmation | | transaction unique dans `OrderService` |
 | Traçabilité (RG-14) | table `audit_logs` | `AuditInterceptor` et `AuditService` |
 | Jeton refusé après déconnexion | table `revoked_tokens` | validateur JWT `NotRevokedTokenValidator` |

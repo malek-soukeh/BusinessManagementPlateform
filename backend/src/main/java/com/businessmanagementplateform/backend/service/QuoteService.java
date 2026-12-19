@@ -151,6 +151,7 @@ public class QuoteService {
     /**
      * Turns a sent or accepted quote into a PENDING order with the same customer, lines and prices.
      * The order belongs to the author of the quote, so that an employee keeps seeing it.
+     * A quote accepted in time stays binding: its validity date only limits a quote still waiting for an answer.
      */
     @Transactional
     public QuoteResponse convert(Long id, String ownerEmail) {
@@ -159,7 +160,9 @@ public class QuoteService {
             throw new ConflictException(ErrorCode.QUOTE_NOT_CONVERTIBLE,
                     "Only SENT or ACCEPTED quotes can be turned into an order, current status: " + quote.getStatus());
         }
-        checkStillValid(quote);
+        if (quote.getStatus() != QuoteStatus.ACCEPTED) {
+            checkStillValid(quote);
+        }
 
         List<PricedLine> lines = quote.getItems().stream()
                 .map(item -> new PricedLine(item.getProduct().getId(), item.getQuantity(), item.getUnitPrice()))

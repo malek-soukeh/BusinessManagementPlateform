@@ -39,7 +39,14 @@ public class AuditInterceptor implements HandlerInterceptor {
             String label = target == null ? null : target.label();
 
             auditService.record(new AuditEntry(currentUser.email(), resolved.action(), resolved.entityType(),
-                    id, label, request.getMethod(), path, resolved.details()));
+                    id, label, request.getMethod(), path, details(resolved.details(), target)));
         });
+    }
+
+    /** A change of status also says which status was given: "status=CONFIRMED". */
+    private static String details(String details, AuditResponseAdvice.Target target) {
+        return "status".equals(details) && target != null && target.status() != null
+                ? "status=" + target.status()
+                : details;
     }
 }

@@ -92,6 +92,8 @@ export class OrderFormComponent implements OnInit, OnDestroy {
   productOptions: Product[][] = [];
   /** Error returned by the API for a given line, by line index. */
   lineErrors: Record<number, string> = {};
+  /** Prices already agreed in the order being modified, by product id: the API keeps them. */
+  private agreedPrices = new Map<number, number>();
 
   readonly form = this.fb.group({
     customer: this.fb.control<CustomerValue>(null, [Validators.required, isPicked]),
@@ -100,6 +102,12 @@ export class OrderFormComponent implements OnInit, OnDestroy {
 
   get isEdit(): boolean {
     return this.orderId !== null;
+  }
+
+  get priceNote(): string {
+    return this.isEdit
+      ? 'Les produits déjà dans la commande gardent leur prix ; un produit ajouté prend celui du catalogue.'
+      : 'Les prix sont ceux du catalogue au moment de l\'enregistrement.';
   }
 
   /** The customer picked in the list (not while the user is still typing). */
@@ -112,7 +120,7 @@ export class OrderFormComponent implements OnInit, OnDestroy {
     return this.form.controls.items.controls;
   }
 
-  /** Estimated total excluding tax, at the current selling prices (the API computes the real one). */
+  /** Estimated total excluding tax, at the prices the API will apply (the API computes the real one). */
   get total(): number {
     return this.lines.reduce((sum, line) => sum + this.subtotal(line), 0);
   }
@@ -151,9 +159,14 @@ export class OrderFormComponent implements OnInit, OnDestroy {
     return asProduct(line.controls.product.value);
   }
 
+  /** The price agreed in the order when it already has this product, the one of the catalogue otherwise. */
+  unitPrice(product: Product): number {
+    return this.agreedPrices.get(product.id) ?? product.sellingPrice;
+  }
+
   subtotal(line: LineForm): number {
     const product = this.product(line);
-    return product ? product.sellingPrice * (Number(line.controls.quantity.value) || 0) : 0;
+    return product ? this.unitPrice(product) * (Number(line.controls.quantity.value) || 0) : 0;
   }
 
   isDuplicate(index: number): boolean {
@@ -220,7 +233,7 @@ export class OrderFormComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.orders.get(id).pipe(
       switchMap(order => {
-        // The lines are shown with the current price and stock of their products.
+        // The products give the current stock; the prices stay those of the order.
         const products$: Observable<Product[]> = order.items.length
           ? forkJoin(order.items.map(item => this.products.get(item.productId)))
           : of([]);
@@ -235,6 +248,7 @@ export class OrderFormComponent implements OnInit, OnDestroy {
           return;
         }
         this.form.controls.customer.setValue({ id: order.customerId, name: order.customerName, detail: null });
+        this.agreedPrices = new Map(order.items.map(item => [item.productId, item.unitPrice]));
         order.items.forEach((item, i) => this.addLine(products[i], item.quantity));
         this.loading = false;
       },

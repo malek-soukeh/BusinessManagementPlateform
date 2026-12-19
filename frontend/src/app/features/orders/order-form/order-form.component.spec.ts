@@ -217,6 +217,22 @@ describe('OrderFormComponent', () => {
     expect(orders.update).toHaveBeenCalledWith(7, { customerId: 3, items: [{ productId: 1, quantity: 4 }] });
   });
 
+  it('keeps the agreed price of the products already in the order, not the one of an added product', () => {
+    // Agreed at 90 (a quote), while the catalogue says 100.
+    const line = {
+      id: 1, productId: 1, productReference: 'REF-1', productName: 'Produit 1', quantity: 3, unitPrice: 90, subtotal: 270
+    };
+    orders.get.and.returnValue(of(order({ items: [line], totalAmount: 270 })));
+    const fixture = create('7');
+    const component = fixture.componentInstance;
+
+    expect(component.total).toBe(270);
+    expect(fixture.nativeElement.textContent).toContain('gardent leur prix');
+
+    component.addLine(product(2), 1);
+    expect(component.total).toBe(370);
+  });
+
   it('refuses to modify an order that is no longer pending', () => {
     orders.get.and.returnValue(of(order({ status: 'CONFIRMED' })));
     const fixture = create('7');

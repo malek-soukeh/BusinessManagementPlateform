@@ -114,7 +114,7 @@ describe('InvoiceDetailComponent', () => {
     fixture.detectChanges();
 
     expect(dialog.open.calls.mostRecent().args[1].data.destructive).toBeTrue();
-    expect(dialog.open.calls.mostRecent().args[1].data.message).toContain('ne pourra pas être facturée à nouveau');
+    expect(dialog.open.calls.mostRecent().args[1].data.message).toContain('pourra être facturée à nouveau');
     expect(service.cancel).toHaveBeenCalledWith(4);
     expect(snackBar.open).toHaveBeenCalledWith('Facture INV-2026-00004 annulée.', 'OK', jasmine.anything());
     expect(fixture.nativeElement.querySelector('#cancel-button')).toBeNull();

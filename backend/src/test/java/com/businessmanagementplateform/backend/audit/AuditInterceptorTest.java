@@ -44,7 +44,7 @@ class AuditInterceptorTest {
     void recordsACreationWithTheIdAndTheLabelOfTheAnswer() {
         when(currentUser.email()).thenReturn("manager@techdistrib.tn");
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/customers");
-        request.setAttribute(AuditResponseAdvice.ATTRIBUTE, new AuditResponseAdvice.Target(12L, "a@b.tn"));
+        request.setAttribute(AuditResponseAdvice.ATTRIBUTE, new AuditResponseAdvice.Target(12L, "a@b.tn", "ACTIVE"));
 
         complete(request, 201);
 
@@ -62,7 +62,7 @@ class AuditInterceptorTest {
     void theIdOfTheRouteWinsOverTheOneOfTheAnswer() {
         when(currentUser.email()).thenReturn("manager@techdistrib.tn");
         MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/api/products/7");
-        request.setAttribute(AuditResponseAdvice.ATTRIBUTE, new AuditResponseAdvice.Target(99L, "PC001"));
+        request.setAttribute(AuditResponseAdvice.ATTRIBUTE, new AuditResponseAdvice.Target(99L, "PC001", "ACTIVE"));
 
         complete(request, 200);
 
@@ -71,6 +71,21 @@ class AuditInterceptorTest {
         assertThat(entry.getValue().action()).isEqualTo("UPDATE_PRODUCT");
         assertThat(entry.getValue().entityId()).isEqualTo(7L);
         assertThat(entry.getValue().entityLabel()).isEqualTo("PC001");
+    }
+
+    @Test
+    void aChangeOfStatusSaysWhichStatusWasGiven() {
+        when(currentUser.email()).thenReturn("manager@techdistrib.tn");
+        MockHttpServletRequest request = new MockHttpServletRequest("PATCH", "/api/orders/7/status");
+        request.setAttribute(AuditResponseAdvice.ATTRIBUTE,
+                new AuditResponseAdvice.Target(7L, "ORD-2026-00007", "CONFIRMED"));
+
+        complete(request, 200);
+
+        ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(auditService).record(entry.capture());
+        assertThat(entry.getValue().action()).isEqualTo("UPDATE_ORDER");
+        assertThat(entry.getValue().details()).isEqualTo("status=CONFIRMED");
     }
 
     @Test

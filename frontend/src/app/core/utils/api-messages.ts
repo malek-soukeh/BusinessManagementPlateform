@@ -153,6 +153,9 @@ const RULES: Rule[] = [
   ['PAYMENT_EXCEEDS_REMAINING', /^Payment exceeds the remaining balance: (.+) left on invoice (.+)$/,
     (left, invoice) => `Le paiement dépasse le reste à payer de la facture ${invoice} (${money(left)} TND).`,
     'Le paiement dépasse le reste à payer de la facture.'],
+  ['PAYMENT_BEFORE_INVOICE', /^Payment date cannot be before the issue date of the invoice: (\d{4}-\d{2}-\d{2})$/,
+    date => `Le paiement ne peut pas être antérieur à la facture, émise le ${isoDate(date)}.`,
+    'Le paiement ne peut pas être antérieur à la date de la facture.'],
 
   // Payment reminders
   ['INVOICE_NOT_REMINDABLE', /^Invoice (\S+) cannot be reminded/,

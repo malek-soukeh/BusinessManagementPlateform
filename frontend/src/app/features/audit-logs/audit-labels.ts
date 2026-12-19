@@ -1,3 +1,6 @@
+import { ORDER_STATUS_LABELS } from '../../core/models/order.models';
+import { QUOTE_STATUS_LABELS } from '../../core/models/quote.models';
+
 /** French wording of the audit trail. Actions are built by the API from the route: CREATE_ORDER, UPDATE_PRODUCT... */
 
 export interface Option {
@@ -10,6 +13,22 @@ export interface OptionGroup {
   options: Option[];
 }
 
+const STATUS_LABELS: Record<string, Record<string, string>> = {
+  ORDER: ORDER_STATUS_LABELS,
+  QUOTE: QUOTE_STATUS_LABELS
+};
+
+const ACTIVITY_LABELS: Record<string, string> = { ACTIVE: 'Actif', INACTIVE: 'Inactif' };
+
+/** "Nouveau statut : Confirmée" for a change of status ("status=CONFIRMED"), null for any other entry. */
+export function newStatusLabel(entityType: string | null, details: string | null): string | null {
+  const status = /^status=(\w+)$/.exec(details ?? '')?.[1];
+  if (!status) {
+    return null;
+  }
+  return `Nouveau statut : ${STATUS_LABELS[entityType ?? '']?.[status] ?? ACTIVITY_LABELS[status] ?? status}`;
+}
+
 export type AuditTone = 'success' | 'warning' | 'danger' | 'muted';
 
 /** Types of record that appear in the trail, with their French name. */
@@ -17,6 +36,7 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'CUSTOMER', label: 'Client' },
   { value: 'PRODUCT', label: 'Produit' },
   { value: 'CATEGORY', label: 'Catégorie' },
+  { value: 'QUOTE', label: 'Devis' },
   { value: 'ORDER', label: 'Commande' },
   { value: 'INVOICE', label: 'Facture' },
   { value: 'PAYMENT', label: 'Paiement' },
@@ -27,6 +47,7 @@ const ENTITY_PHRASES: Record<string, string> = {
   CUSTOMER: 'de client',
   PRODUCT: 'de produit',
   CATEGORY: 'de catégorie',
+  QUOTE: 'de devis',
   ORDER: 'de commande',
   INVOICE: 'de facture',
   PAYMENT: 'de paiement',

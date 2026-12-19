@@ -68,7 +68,8 @@ rapport trop longue répondent 400, et non 500.
 PATCH, DELETE) réussie. `AuditActionResolver` déduit l'action de la route, par
 exemple `CREATE_ORDER`, `UPDATE_PRODUCT` ou `DELETE_CUSTOMER`. Les connexions
 (`LOGIN`, `LOGIN_FAILED`), les déconnexions (`LOGOUT`) et les changements de mot de
-passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
+passe (`CHANGE_PASSWORD`) y figurent aussi. Un changement de statut garde le nouveau
+statut dans `details` (`status=CONFIRMED`). La table est en ajout seul.
 
 ## Tâches planifiées
 
@@ -98,6 +99,8 @@ passe (`CHANGE_PASSWORD`) y figurent aussi. La table est en ajout seul.
 | D6 | Verrou optimiste (`@Version`) sur `Product` | Évite la survente en cas de commandes concurrentes |
 | D7 | JWT stateless, révoqué côté serveur à la déconnexion (empreinte en base) | Un jeton volé ne sert plus après la déconnexion ; pas de refresh token dans le MVP |
 | D8 | Prix unitaire figé dans `order_items` | Les anciennes commandes ne changent pas si le prix évolue |
+| D29 | Modifier une commande en attente garde le prix des produits déjà présents ; seul un produit ajouté prend le prix du catalogue | Le client paie le prix convenu, notamment celui de son devis |
+| D30 | Un devis accepté à temps reste transformable après sa date de validité | La date limite la réponse du client, pas l'exécution de son accord |
 | D20 | Journal d'audit alimenté par un intercepteur HTTP | Aucune ligne d'audit à écrire dans chaque service, rien n'est oublié |
 | D21 | Codes d'erreur stables (`ErrorCode`) dans chaque réponse d'erreur | Le frontend traduit sans dépendre du texte anglais |
 | D22 | Période des rapports plafonnée côté serveur (366 jours par jour, 60 mois par mois) | Protège la base contre des requêtes trop lourdes ; mêmes bornes que l'écran |

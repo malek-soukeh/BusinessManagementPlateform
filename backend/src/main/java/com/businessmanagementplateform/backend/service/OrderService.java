@@ -98,6 +98,11 @@ public class OrderService {
         return items.stream().map(item -> new PricedLine(item.productId(), item.quantity(), null)).toList();
     }
 
+    /**
+     * Replaces the customer and the lines of a PENDING order. A product that was already in the order keeps
+     * the price agreed at that time (the one of the quote, when the order comes from a quote); only a product
+     * added now takes its current selling price.
+     */
     @Transactional
     public OrderResponse update(Long id, CreateOrderRequest request) {
         Order order = getOrderForUpdate(id);
@@ -107,13 +112,18 @@ public class OrderService {
         }
 
         Customer customer = getActiveCustomer(request.customerId());
+        Map<Long, BigDecimal> agreedPrices = order.getItems().stream()
+                .collect(Collectors.toMap(item -> item.getProduct().getId(), OrderItem::getUnitPrice));
+        List<PricedLine> lines = request.items().stream()
+                .map(item -> new PricedLine(item.productId(), item.quantity(), agreedPrices.get(item.productId())))
+                .toList();
 
         // Deletes must reach the database before the new rows are inserted (unique order/product).
         order.getItems().clear();
         orderRepository.flush();
 
         order.setCustomer(customer);
-        order.setTotalAmount(fillItems(order, atCurrentPrices(request.items())));
+        order.setTotalAmount(fillItems(order, lines));
 
         return orderMapper.toResponse(orderRepository.saveAndFlush(order));
     }

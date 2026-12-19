@@ -437,6 +437,29 @@ class OrderServiceTest {
     }
 
     @Test
+    void update_keepsTheAgreedPriceOfTheProductsAlreadyInTheOrder() {
+        // Sold at 2300.000 (a quote), while the catalogue now says 2500.000.
+        Product product = product(7L, "PC001", 15, "2500.000", ProductStatus.ACTIVE);
+        Order order = existingOrder();
+        order.addItem(OrderItem.builder().product(product).quantity(1)
+                .unitPrice(new BigDecimal("2300.000")).subtotal(new BigDecimal("2300.000")).build());
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(customerRepository.findById(3L)).thenReturn(Optional.of(customer(CustomerStatus.ACTIVE)));
+        when(productRepository.findById(7L)).thenReturn(Optional.of(product));
+        when(productRepository.findById(8L))
+                .thenReturn(Optional.of(product(8L, "MON001", 20, "700.500", ProductStatus.ACTIVE)));
+        when(orderRepository.saveAndFlush(any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        OrderResponse response = orderService.update(
+                5L, request(new OrderItemRequest(7L, 2), new OrderItemRequest(8L, 1)));
+
+        assertThat(response.items().get(0).unitPrice()).isEqualByComparingTo("2300.000");
+        assertThat(response.items().get(1).unitPrice()).isEqualByComparingTo("700.500");
+        assertThat(response.totalAmount()).isEqualByComparingTo("5300.500");
+    }
+
+    @Test
     void update_throwsConflict_whenTheOrderIsNotPending() {
         when(orderRepository.findByIdForUpdate(5L))
                 .thenReturn(Optional.of(orderWithStatus(OrderStatus.SHIPPED)));

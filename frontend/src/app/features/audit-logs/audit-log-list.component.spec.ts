@@ -65,6 +65,21 @@ describe('AuditLogListComponent', () => {
     expect(text(fixture)).toContain('2 entrée(s)');
   });
 
+  it('says in French which status was given', () => {
+    const confirmed: AuditLog = {
+      ...order, action: 'UPDATE_ORDER', httpMethod: 'PATCH', path: '/api/orders/5/status', details: 'status=CONFIRMED'
+    };
+    const accepted: AuditLog = {
+      ...confirmed, id: 3, action: 'UPDATE_QUOTE', entityType: 'QUOTE', entityLabel: 'DEV-2026-00003', details: 'status=ACCEPTED'
+    };
+    const content = text(create(of(page([confirmed, accepted]))));
+
+    expect(content).toContain('Nouveau statut : Confirmée');
+    expect(content).toContain('Modification de devis');
+    expect(content).toContain('Nouveau statut : Accepté');
+    expect(content).not.toContain('status=');
+  });
+
   it('searches once the typing has paused, from the first page', fakeAsync(() => {
     const fixture = create();
     fixture.componentInstance.onPage({ pageIndex: 3, pageSize: 20, length: 100, previousPageIndex: 0 });

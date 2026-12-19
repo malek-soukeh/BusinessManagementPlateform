@@ -106,6 +106,14 @@ describe('QuoteDetailComponent', () => {
     expect(text(fixture)).toContain('est dépassée');
   });
 
+  it('still lets a quote accepted in time be turned into an order after its validity date', () => {
+    service.get.and.returnValue(of(quote({ status: 'ACCEPTED', validUntil: '2020-01-31' })));
+    const fixture = create();
+
+    expect(buttons(fixture)).toEqual(['shopping_cart_checkout Transformer en commande']);
+    expect(text(fixture)).not.toContain('est dépassée');
+  });
+
   it('marks the quote sent after confirmation', () => {
     service.get.and.returnValue(of(quote({ status: 'DRAFT' })));
     service.changeStatus.and.returnValue(of(quote({ status: 'SENT' })));

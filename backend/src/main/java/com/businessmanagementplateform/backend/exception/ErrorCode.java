@@ -64,6 +64,7 @@ public enum ErrorCode {
     INVOICE_HAS_PAYMENTS,
     INVOICE_NOT_PAYABLE,
     PAYMENT_EXCEEDS_REMAINING,
+    PAYMENT_BEFORE_INVOICE,
 
     // ----- Payment reminders -----
     /** Only an issued or overdue invoice with something left to pay can be reminded. */

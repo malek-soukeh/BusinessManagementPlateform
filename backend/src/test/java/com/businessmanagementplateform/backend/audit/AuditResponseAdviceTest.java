@@ -12,7 +12,13 @@ class AuditResponseAdviceTest {
     record CustomerLike(Long id, String email, String phone) {
     }
 
-    record NoIdentity(String status, int count) {
+    record NoIdentity(String state, int count) {
+    }
+
+    record InvoiceLike(Long id, String invoiceNumber, String orderNumber) {
+    }
+
+    record QuoteLike(Long id, String quoteNumber, String orderNumber) {
     }
 
     @Test
@@ -22,6 +28,15 @@ class AuditResponseAdviceTest {
 
         assertThat(target.id()).isEqualTo(9L);
         assertThat(target.label()).isEqualTo("ORD-2026-00009");
+        assertThat(target.status()).isEqualTo("PENDING");
+    }
+
+    @Test
+    void anInvoiceAndAQuoteAreNamedByTheirOwnNumberNotByTheOneOfTheirOrder() {
+        assertThat(AuditResponseAdvice.targetOf(new InvoiceLike(4L, "INV-2026-00004", "ORD-2026-00009")).label())
+                .isEqualTo("INV-2026-00004");
+        assertThat(AuditResponseAdvice.targetOf(new QuoteLike(2L, "DEV-2026-00002", "ORD-2026-00009")).label())
+                .isEqualTo("DEV-2026-00002");
     }
 
     @Test
@@ -39,5 +54,6 @@ class AuditResponseAdviceTest {
 
         assertThat(target.id()).isNull();
         assertThat(target.label()).isNull();
+        assertThat(target.status()).isNull();
     }
 }

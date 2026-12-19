@@ -321,8 +321,18 @@ class QuoteServiceTest {
     }
 
     @Test
-    void convert_refusesAnOutdatedQuote() {
+    void convert_acceptsAQuoteAcceptedInTime_evenAfterItsValidityDate() {
         givenLocked(quote(QuoteStatus.ACCEPTED, TODAY.minusDays(1)));
+        when(orderService.createWithPrices(anyLong(), anyList(), anyString()))
+                .thenReturn(Order.builder().id(12L).orderNumber("ORD-2026-00012").build());
+        givenSaveReturnsTheQuote();
+
+        assertThat(service.convert(9L, null).status()).isEqualTo("CONVERTED");
+    }
+
+    @Test
+    void convert_refusesAnOutdatedQuoteThatWasNotAccepted() {
+        givenLocked(quote(QuoteStatus.SENT, TODAY.minusDays(1)));
 
         assertThatThrownBy(() -> service.convert(9L, null))
                 .isInstanceOfSatisfying(ConflictException.class,
