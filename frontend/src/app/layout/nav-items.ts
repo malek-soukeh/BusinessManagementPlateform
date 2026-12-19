@@ -13,20 +13,22 @@ export interface NavItem {
   comingSoon?: boolean;
 }
 
-const EVERYONE: Role[] = ['ADMIN', 'MANAGER', 'EMPLOYEE'];
+/** Everyone but the courier, who only has his deliveries. */
+const STAFF: Role[] = ['ADMIN', 'MANAGER', 'EMPLOYEE'];
 const MANAGEMENT: Role[] = ['ADMIN', 'MANAGER'];
 
 /** The menu, following the role matrix of the specification. */
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Tableau de bord', icon: 'space_dashboard', route: '/dashboard', roles: EVERYONE },
-  { label: 'Clients', icon: 'people', route: '/customers', roles: EVERYONE, group: 'Gestion' },
-  { label: 'Produits', icon: 'inventory_2', route: '/products', roles: EVERYONE, group: 'Gestion' },
+  { label: 'Tableau de bord', icon: 'space_dashboard', route: '/dashboard', roles: STAFF },
+  { label: 'Clients', icon: 'people', route: '/customers', roles: STAFF, group: 'Gestion' },
+  { label: 'Produits', icon: 'inventory_2', route: '/products', roles: STAFF, group: 'Gestion' },
   { label: 'Catégories', icon: 'category', route: '/categories', roles: MANAGEMENT, group: 'Gestion' },
-  { label: 'Stock', icon: 'warehouse', route: '/inventory', roles: EVERYONE, group: 'Gestion' },
+  { label: 'Stock', icon: 'warehouse', route: '/inventory', roles: STAFF, group: 'Gestion' },
   { label: 'Réapprovisionnement', icon: 'local_shipping', route: '/restock', roles: MANAGEMENT, group: 'Gestion' },
-  { label: 'Devis', icon: 'request_quote', route: '/quotes', roles: EVERYONE, group: 'Ventes' },
-  { label: 'Commandes', icon: 'shopping_cart', route: '/orders', roles: EVERYONE, group: 'Ventes' },
-  { label: 'Factures', icon: 'receipt_long', route: '/invoices', roles: EVERYONE, group: 'Ventes' },
+  { label: 'Devis', icon: 'request_quote', route: '/quotes', roles: STAFF, group: 'Ventes' },
+  { label: 'Commandes', icon: 'shopping_cart', route: '/orders', roles: STAFF, group: 'Ventes' },
+  { label: 'Livraisons', icon: 'route', route: '/deliveries', roles: ['ADMIN', 'MANAGER', 'COURIER'], group: 'Ventes' },
+  { label: 'Factures', icon: 'receipt_long', route: '/invoices', roles: STAFF, group: 'Ventes' },
   { label: 'Trésorerie', icon: 'account_balance', route: '/cash-forecast', roles: MANAGEMENT, group: 'Ventes' },
   { label: 'Rapports', icon: 'bar_chart', route: '/reports', roles: MANAGEMENT, group: 'Ventes' },
   { label: 'Utilisateurs', icon: 'manage_accounts', route: '/users', roles: ['ADMIN'], group: 'Administration' },
@@ -61,5 +63,6 @@ export function visibleNavGroups(role: Role | null): NavGroup[] {
 export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: 'Administrateur',
   MANAGER: 'Manager',
-  EMPLOYEE: 'Employé'
+  EMPLOYEE: 'Employé',
+  COURIER: 'Livreur'
 };

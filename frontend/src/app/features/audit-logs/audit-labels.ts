@@ -20,11 +20,20 @@ const STATUS_LABELS: Record<string, Record<string, string>> = {
 
 const ACTIVITY_LABELS: Record<string, string> = { ACTIVE: 'Actif', INACTIVE: 'Inactif' };
 
-/** "Nouveau statut : Confirmée" for a change of status ("status=CONFIRMED"), null for any other entry. */
-export function newStatusLabel(entityType: string | null, details: string | null): string | null {
+const ACTION_DETAILS: Record<string, string> = {
+  delivery: 'Livreur affecté',
+  start: 'Départ en livraison',
+  complete: 'Livrée'
+};
+
+/**
+ * What an update changed: "Nouveau statut : Confirmée" for a change of status ("status=CONFIRMED"), the move
+ * of a delivery; null for any other entry.
+ */
+export function changeLabel(entityType: string | null, details: string | null): string | null {
   const status = /^status=(\w+)$/.exec(details ?? '')?.[1];
   if (!status) {
-    return null;
+    return ACTION_DETAILS[details ?? ''] ?? null;
   }
   return `Nouveau statut : ${STATUS_LABELS[entityType ?? '']?.[status] ?? ACTIVITY_LABELS[status] ?? status}`;
 }
@@ -38,6 +47,7 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'CATEGORY', label: 'Catégorie' },
   { value: 'QUOTE', label: 'Devis' },
   { value: 'ORDER', label: 'Commande' },
+  { value: 'DELIVERY', label: 'Livraison' },
   { value: 'INVOICE', label: 'Facture' },
   { value: 'PAYMENT', label: 'Paiement' },
   { value: 'USER', label: 'Utilisateur' }
@@ -49,6 +59,7 @@ const ENTITY_PHRASES: Record<string, string> = {
   CATEGORY: 'de catégorie',
   QUOTE: 'de devis',
   ORDER: 'de commande',
+  DELIVERY: 'de livraison',
   INVOICE: 'de facture',
   PAYMENT: 'de paiement',
   USER: 'd\'utilisateur'

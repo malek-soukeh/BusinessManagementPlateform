@@ -132,6 +132,14 @@ const RULES: Rule[] = [
     order => `Impossible d'annuler la commande ${order} : annulez d'abord sa facture.`,
     'Impossible d\'annuler cette commande : annulez d\'abord sa facture.'],
 
+  // Deliveries
+  ['ORDER_NOT_DELIVERABLE', /^Only CONFIRMED or SHIPPED orders can be given to a courier, current status: (\w+)$/,
+    current => `Seule une commande confirmée ou expédiée peut être confiée à un livreur (statut actuel : ${status(current)}).`,
+    'Seule une commande confirmée ou expédiée peut être confiée à un livreur.'],
+  ['INVALID_COURIER', /^Not an active courier/, () => 'Cette personne n\'est pas un livreur actif : choisissez-en un autre.'],
+  ['DELIVERY_ADDRESS_REQUIRED', /^The customer has no address/,
+    () => 'Le client n\'a pas d\'adresse : indiquez l\'adresse de livraison.'],
+
   // Invoices and payments
   ['ORDER_NOT_INVOICEABLE', /^Cannot invoice an order with status (\w+)/,
     current => `Une commande ${status(current)} ne peut pas être facturée : elle doit être confirmée, expédiée ou livrée.`,

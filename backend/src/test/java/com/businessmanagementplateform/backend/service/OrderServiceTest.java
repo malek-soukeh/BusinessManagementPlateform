@@ -6,6 +6,7 @@ import com.businessmanagementplateform.backend.dto.OrderResponse;
 import com.businessmanagementplateform.backend.dto.OrderSummaryResponse;
 import com.businessmanagementplateform.backend.dto.PageResponse;
 import com.businessmanagementplateform.backend.entity.Customer;
+import com.businessmanagementplateform.backend.entity.Delivery;
 import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.entity.User;
@@ -16,6 +17,7 @@ import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ResourceNotFoundException;
 import com.businessmanagementplateform.backend.mapper.OrderMapper;
 import com.businessmanagementplateform.backend.repository.CustomerRepository;
+import com.businessmanagementplateform.backend.repository.DeliveryRepository;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
 import com.businessmanagementplateform.backend.repository.UserRepository;
@@ -79,6 +81,8 @@ class OrderServiceTest {
     private StockService stockService;
     @Mock
     private InvoiceRepository invoiceRepository;
+    @Mock
+    private DeliveryRepository deliveryRepository;
     private User user() {
         return User.builder().id(1L).email(EMAIL).build();
     }
@@ -470,6 +474,21 @@ class OrderServiceTest {
                 .hasMessageContaining("Only PENDING orders can be modified");
         verify(orderRepository, never()).saveAndFlush(any(Order.class));
     }
+    @Test
+    void changeStatus_datesTheDeliveryOfTheOrder() {
+        Delivery delivery = new Delivery();
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(orderWithStatus(OrderStatus.CONFIRMED)));
+        when(deliveryRepository.findByOrderId(5L)).thenReturn(Optional.of(delivery));
+        when(orderRepository.saveAndFlush(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        orderService.changeStatus(5L, OrderStatus.SHIPPED, EMAIL);
+        assertThat(delivery.getStartedAt()).isNotNull();
+        assertThat(delivery.getDeliveredAt()).isNull();
+
+        orderService.changeStatus(5L, OrderStatus.DELIVERED, EMAIL);
+        assertThat(delivery.getDeliveredAt()).isNotNull();
+    }
+
     @Test
     void changeStatus_cancelConfirmed_isRefused_whenTheOrderHasAnActiveInvoice() {
         Order order = orderWithStatus(OrderStatus.CONFIRMED);

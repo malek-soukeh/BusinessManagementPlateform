@@ -1,0 +1,88 @@
+<div class="page">
+  <app-page-header
+    [title]="isCourier ? 'Mes livraisons' : 'Livraisons'"
+    [subtitle]="isCourier ? 'Les commandes qui vous sont confiées.' : 'Les commandes confiées aux livreurs.'"
+    [breadcrumbs]="isCourier ? [] : [{ label: 'Ventes' }, { label: 'Livraisons' }]"
+  >
+    <div class="periods" role="group" aria-label="Livraisons affichées">
+      <button
+        mat-stroked-button type="button" class="period" id="show-open"
+        [class.active]="!delivered" [attr.aria-pressed]="!delivered" (click)="show(false)"
+      >À livrer</button>
+      <button
+        mat-stroked-button type="button" class="period" id="show-done"
+        [class.active]="delivered" [attr.aria-pressed]="delivered" (click)="show(true)"
+      >Livrées</button>
+    </div>
+  </app-page-header>
+
+  <div class="panel error-panel" role="alert" *ngIf="error">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-message">{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
+  </div>
+  <p class="action-error" role="alert" *ngIf="actionError">{{ actionError }}</p>
+
+  <div class="cards" *ngIf="loading && !deliveries.length" aria-busy="true" aria-label="Chargement des livraisons">
+    <app-skeleton *ngFor="let i of [0, 1]" height="200px"></app-skeleton>
+  </div>
+
+  <div class="cards" *ngIf="deliveries.length && !error">
+    <article class="panel card" *ngFor="let delivery of deliveries; trackBy: trackById">
+      <header class="card-head">
+        <a *ngIf="!isCourier; else plainNumber" class="cell-link number" [routerLink]="['/orders', delivery.orderId]">{{ delivery.orderNumber }}</a>
+        <ng-template #plainNumber><strong class="number">{{ delivery.orderNumber }}</strong></ng-template>
+        <span class="status-chip" [ngClass]="statusTone(delivery.status)">{{ statusLabel(delivery.status) }}</span>
+        <span class="status-chip tone-danger late" *ngIf="isLate(delivery)">En retard</span>
+      </header>
+
+      <p class="customer">
+        {{ delivery.customerName }}<span class="muted" *ngIf="delivery.customerCompany"> · {{ delivery.customerCompany }}</span>
+      </p>
+      <p class="line"><mat-icon aria-hidden="true">place</mat-icon>{{ delivery.address }}</p>
+      <p class="line" *ngIf="delivery.phone as phone">
+        <mat-icon aria-hidden="true">phone</mat-icon><a class="phone" [href]="'tel:' + phone">{{ phone }}</a>
+      </p>
+      <p class="line" *ngIf="delivery.plannedDate && !delivered">
+        <mat-icon aria-hidden="true">event</mat-icon>Prévue le {{ delivery.plannedDate | date: 'dd/MM/yyyy' }}
+      </p>
+      <p class="line" *ngIf="!isCourier">
+        <mat-icon aria-hidden="true">person</mat-icon>{{ delivery.courierName }}
+      </p>
+      <p class="note" *ngIf="delivery.note && !delivered">{{ delivery.note }}</p>
+
+      <ul class="items">
+        <li *ngFor="let item of delivery.items"><strong>{{ item.quantity | number }} ×</strong> {{ item.productName }}</li>
+      </ul>
+
+      <p class="line done" *ngIf="delivery.deliveredAt">
+        <mat-icon aria-hidden="true">task_alt</mat-icon>
+        Livrée le {{ delivery.deliveredAt | date: 'dd/MM/yyyy HH:mm' }}<ng-container *ngIf="delivery.recipientName">, reçue par {{ delivery.recipientName }}</ng-container>
+      </p>
+
+      <ng-container *ngIf="isCourier">
+        <button
+          *ngIf="delivery.status === 'CONFIRMED'" mat-flat-button color="primary" type="button" class="action start"
+          [disabled]="busyId !== null" (click)="start(delivery)"
+        ><mat-icon>local_shipping</mat-icon>Partir en livraison</button>
+        <button
+          *ngIf="delivery.status === 'SHIPPED'" mat-flat-button color="primary" type="button" class="action complete"
+          [disabled]="busyId !== null" (click)="complete(delivery)"
+        ><mat-icon>task_alt</mat-icon>Marquer livrée</button>
+      </ng-container>
+    </article>
+  </div>
+
+  <mat-card *ngIf="!loading && !error && !deliveries.length">
+    <app-empty-state
+      icon="local_shipping"
+      [title]="delivered ? 'Aucune livraison terminée.' : 'Aucune livraison à faire.'"
+      [description]="delivered || isCourier ? null : 'Ouvrez une commande confirmée pour la confier à un livreur.'"
+    ></app-empty-state>
+  </mat-card>
+
+  <mat-paginator
+    *ngIf="total > pageSize" [length]="total" [pageIndex]="page" [pageSize]="pageSize" [hidePageSize]="true"
+    (page)="onPage($event)"
+  ></mat-paginator>
+</div>

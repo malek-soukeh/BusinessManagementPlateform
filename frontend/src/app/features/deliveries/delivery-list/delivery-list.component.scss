@@ -1,0 +1,28 @@
+.periods { display: flex; gap: 6px; }
+.period.active { background: var(--app-primary); color: var(--app-surface); border-color: var(--app-primary); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.number { margin-right: auto; font-variant-numeric: tabular-nums; }
+.customer { margin: 0; font-size: 16px; font-weight: 600; }
+.muted { font-size: 13px; font-weight: 400; color: var(--app-muted); }
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+
+  mat-icon { flex: none; width: 20px; height: 20px; font-size: 20px; color: var(--app-muted); }
+  &.done mat-icon { color: var(--app-success); }
+}
+
+.phone { color: var(--app-primary); font-weight: 500; }
+.note { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--app-hover); font-size: 14px; white-space: pre-line; }
+.items { margin: 0; padding: 8px 0 0; border-top: 1px solid var(--app-border); list-style: none; font-size: 14px; line-height: 1.7; }
+
+// Large enough for a thumb, always at the bottom of the card.
+.action.action { margin-top: auto; height: 48px; }
+.action-error { margin: 0 0 12px; color: var(--app-danger); font-size: 14px; }

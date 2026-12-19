@@ -1,0 +1,54 @@
+<h2 mat-dialog-title>{{ data.delivery ? 'Modifier la livraison' : 'Choisir un livreur' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    <p class="summary">Commande <strong>{{ data.order.orderNumber }}</strong> · {{ data.order.customerName }}</p>
+    <mat-progress-bar mode="indeterminate" *ngIf="loading"></mat-progress-bar>
+
+    <p class="no-courier" *ngIf="!loading && !loadFailed && !couriers.length">
+      Aucun livreur actif. Un administrateur doit d'abord créer un utilisateur avec le rôle « Livreur ».
+    </p>
+
+    <ng-container *ngIf="couriers.length">
+      <mat-form-field appearance="outline">
+        <mat-label>Livreur</mat-label>
+        <mat-select formControlName="courierId">
+          <mat-option *ngFor="let courier of couriers" [value]="courier.id">{{ courier.name }}</mat-option>
+        </mat-select>
+        <mat-error>Choisissez un livreur.</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Adresse de livraison</mat-label>
+        <input matInput formControlName="address" maxlength="255" autocomplete="off" />
+        <mat-error>L'adresse est obligatoire.</mat-error>
+      </mat-form-field>
+
+      <div class="row">
+        <mat-form-field appearance="outline">
+          <mat-label>Téléphone</mat-label>
+          <input matInput type="tel" formControlName="phone" maxlength="20" autocomplete="off" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Date prévue</mat-label>
+          <input matInput type="date" formControlName="plannedDate" />
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Consignes</mat-label>
+        <textarea matInput rows="2" formControlName="note" maxlength="500" placeholder="Appeler avant de passer…"></textarea>
+      </mat-form-field>
+    </ng-container>
+
+    <p class="form-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Annuler</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="saving || !couriers.length">
+      <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
+      Enregistrer
+    </button>
+  </mat-dialog-actions>
+</form>

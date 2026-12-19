@@ -79,6 +79,12 @@
       </div>
     </section>
 
+    <app-order-delivery
+      *ngIf="order.status !== 'PENDING' && order.status !== 'CANCELLED'"
+      [order]="order"
+      [canManage]="canManage"
+    ></app-order-delivery>
+
     <section class="panel billing" aria-label="Facturation" *ngIf="order.status !== 'PENDING'">
       <h2 class="panel-title">Facturation</h2>
       <app-skeleton *ngIf="invoice === undefined" width="50%" height="18px"></app-skeleton>

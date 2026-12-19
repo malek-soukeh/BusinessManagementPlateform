@@ -44,6 +44,13 @@ public enum ErrorCode {
     INVALID_ORDER_TRANSITION,
     ORDER_HAS_ACTIVE_INVOICE,
 
+    // ----- Deliveries -----
+    /** Only a confirmed or shipped order can be given to a courier. */
+    ORDER_NOT_DELIVERABLE,
+    /** The user is not an active courier. */
+    INVALID_COURIER,
+    DELIVERY_ADDRESS_REQUIRED,
+
     // ----- Quotes -----
     DUPLICATE_QUOTE_PRODUCT,
     /** Only a draft quote can be modified. */

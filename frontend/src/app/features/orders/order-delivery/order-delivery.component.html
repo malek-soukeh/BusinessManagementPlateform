@@ -1,0 +1,28 @@
+<section class="panel delivery" aria-label="Livraison">
+  <div class="panel-head">
+    <h2 class="panel-title">Livraison</h2>
+    <button mat-stroked-button type="button" id="assign-button" *ngIf="canAssign" (click)="assign()">
+      <mat-icon>{{ delivery ? 'edit' : 'person_add' }}</mat-icon>
+      {{ delivery ? 'Modifier' : 'Choisir un livreur' }}
+    </button>
+  </div>
+
+  <app-skeleton *ngIf="loading" width="50%" height="18px"></app-skeleton>
+  <p class="delivery-error" role="alert" *ngIf="error">
+    {{ error }} <button mat-button type="button" (click)="load()">Réessayer</button>
+  </p>
+
+  <ng-container *ngIf="!loading && !error">
+    <p class="muted" *ngIf="!delivery">Aucun livreur n'est affecté à cette commande.</p>
+    <dl *ngIf="delivery as d">
+      <div><dt>Livreur</dt><dd class="courier">{{ d.courierName }}</dd></div>
+      <div><dt>Adresse</dt><dd>{{ d.address }}</dd></div>
+      <div *ngIf="d.phone"><dt>Téléphone</dt><dd>{{ d.phone }}</dd></div>
+      <div *ngIf="d.plannedDate"><dt>Date prévue</dt><dd>{{ d.plannedDate | date: 'dd/MM/yyyy' }}</dd></div>
+      <div *ngIf="d.startedAt"><dt>Départ</dt><dd>{{ d.startedAt | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+      <div *ngIf="d.deliveredAt"><dt>Livrée le</dt><dd>{{ d.deliveredAt | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+      <div *ngIf="d.recipientName"><dt>Reçue par</dt><dd>{{ d.recipientName }}</dd></div>
+      <div *ngIf="d.note"><dt>Consignes</dt><dd class="note">{{ d.note }}</dd></div>
+    </dl>
+  </ng-container>
+</section>

@@ -22,7 +22,7 @@ describe('layout routes', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [RouterTestingModule],
-      providers: [{ provide: AuthService, useValue: { hasAnyRole: (roles: Role[]) => roles.includes(role) } }]
+      providers: [{ provide: AuthService, useValue: { role, hasAnyRole: (roles: Role[]) => roles.includes(role) } }]
     });
     const guards = (child(path).canActivate ?? []) as CanActivateFn[];
     return guards.map(guard => TestBed.runInInjectionContext(() =>
@@ -46,10 +46,22 @@ describe('layout routes', () => {
     expect(String(open('users', 'EMPLOYEE')[0])).toBe('/dashboard');
   });
 
-  it('opens the dashboard, the customers and the profile to every role', () => {
-    expect(child('dashboard').canActivate).toBeUndefined();
-    expect(child('customers').canActivate).toBeUndefined();
+  const STAFF_PAGES = ['dashboard', 'customers', 'products', 'inventory', 'quotes', 'orders', 'invoices'];
+
+  it('opens the daily pages to an employee, and the profile to every role', () => {
+    for (const path of STAFF_PAGES) {
+      expect(open(path, 'EMPLOYEE')).withContext(path).toEqual([true]);
+    }
     expect(child('profile').canActivate).toBeUndefined();
+  });
+
+  it('keeps a courier to his deliveries', () => {
+    expect(open('deliveries', 'COURIER')).toEqual([true]);
+    expect(open('deliveries', 'MANAGER')).toEqual([true]);
+    expect(String(open('deliveries', 'EMPLOYEE')[0])).toBe('/dashboard');
+    for (const path of [...STAFF_PAGES, 'categories', 'restock', 'cash-forecast', 'reports', 'users', 'audit-logs']) {
+      expect(String(open(path, 'COURIER')[0])).withContext(path).toBe('/deliveries');
+    }
   });
 
   it('shows the not found page for an unknown address, as the last route', () => {

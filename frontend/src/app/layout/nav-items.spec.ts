@@ -27,6 +27,10 @@ describe('visibleNavItems', () => {
     expect(labels('EMPLOYEE')).not.toContain('Journal d\'audit');
   });
 
+  it('gives a courier his deliveries only', () => {
+    expect(labels('COURIER')).toEqual(['Livraisons']);
+  });
+
   it('shows nothing when nobody is logged in', () => {
     expect(visibleNavItems(null)).toEqual([]);
   });
@@ -38,7 +42,7 @@ describe('visibleNavItems', () => {
     expect(groups('ADMIN')).toEqual([
       '-: Tableau de bord',
       'Gestion: Clients, Produits, Catégories, Stock, Réapprovisionnement',
-      'Ventes: Devis, Commandes, Factures, Trésorerie, Rapports',
+      'Ventes: Devis, Commandes, Livraisons, Factures, Trésorerie, Rapports',
       'Administration: Utilisateurs, Journal d\'audit'
     ]);
     expect(groups('EMPLOYEE')).toEqual([

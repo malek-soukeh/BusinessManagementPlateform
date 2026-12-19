@@ -9,7 +9,7 @@ import { AuditLog, AuditLogQuery } from '../../core/models/audit-log.models';
 import { Page } from '../../core/models/page.models';
 import { AuditLogService } from '../../core/services/audit-log.service';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { ACTION_GROUPS, ENTITY_TYPES, actionLabel, actionTone, entityTypeLabel, newStatusLabel } from './audit-labels';
+import { ACTION_GROUPS, ENTITY_TYPES, actionLabel, actionTone, entityTypeLabel, changeLabel } from './audit-labels';
 
 type LoadResult = { page: Page<AuditLog> } | { error: string };
 
@@ -34,7 +34,7 @@ export class AuditLogListComponent implements OnInit, OnDestroy {
   readonly entityTypes = ENTITY_TYPES;
   readonly actionLabel = actionLabel;
   readonly entityTypeLabel = entityTypeLabel;
-  readonly newStatusLabel = newStatusLabel;
+  readonly changeLabel = changeLabel;
 
   logs: AuditLog[] = [];
   total = 0;

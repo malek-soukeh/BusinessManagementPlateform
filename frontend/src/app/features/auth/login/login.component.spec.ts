@@ -64,6 +64,15 @@ describe('LoginComponent', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/dashboard');
   });
 
+  it('sends a courier to his deliveries', () => {
+    auth.login.and.returnValue(of({ ...loginResponse, role: 'COURIER' as const }));
+    component.form.setValue({ email: 'livreur@techdistrib.tn', password: 'secret' });
+
+    component.submit();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/deliveries');
+  });
+
   it('shows a clear message when the credentials are wrong', () => {
     auth.login.and.returnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
     component.form.setValue({ email: 'admin@techdistrib.tn', password: 'wrong' });

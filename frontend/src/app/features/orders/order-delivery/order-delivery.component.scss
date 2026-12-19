@@ -1,0 +1,10 @@
+.delivery { margin-bottom: 16px; }
+.panel-head { margin-bottom: 12px; }
+.muted { margin: 0; font-size: 14px; color: var(--app-muted); }
+.delivery-error { margin: 0; font-size: 14px; color: var(--app-danger); }
+
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 16px; margin: 0; }
+dt { font-size: 12px; color: var(--app-muted); }
+dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.courier { font-weight: 600; }
+.note { white-space: pre-line; }

@@ -1,7 +1,7 @@
 import { registerLocaleData } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import localeFr from '@angular/common/locales/fr';
-import { LOCALE_ID } from '@angular/core';
+import { Component, Input, LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -21,6 +21,12 @@ import { OrderDetailComponent } from './order-detail.component';
 
 registerLocaleData(localeFr);
 
+@Component({ selector: 'app-order-delivery', template: '' })
+class OrderDeliveryStubComponent {
+  @Input() order!: Order;
+  @Input() canManage = false;
+}
+
 describe('OrderDetailComponent', () => {
   const order = (status: OrderStatus = 'PENDING'): Order => ({
     id: 7, orderNumber: 'ORD-2026-00007', customerId: 3, customerName: 'Sami Trabelsi',
@@ -39,7 +45,7 @@ describe('OrderDetailComponent', () => {
 
   function create(role: Role = 'MANAGER', id = '7'): ComponentFixture<OrderDetailComponent> {
     TestBed.configureTestingModule({
-      declarations: [OrderDetailComponent],
+      declarations: [OrderDetailComponent, OrderDeliveryStubComponent],
       imports: [SharedModule, NoopAnimationsModule, RouterTestingModule],
       providers: [
         { provide: OrderService, useValue: service },
@@ -184,6 +190,14 @@ describe('OrderDetailComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.error-panel').textContent).toContain('Commande introuvable.');
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
+
+  it('shows the delivery from the confirmation, not before', () => {
+    expect(create().nativeElement.querySelector('app-order-delivery')).toBeNull();
+
+    TestBed.resetTestingModule();
+    service.get.and.returnValue(of(order('CONFIRMED')));
+    expect(create().nativeElement.querySelector('app-order-delivery')).not.toBeNull();
   });
 
   it('does not look for an invoice while the order is pending', () => {

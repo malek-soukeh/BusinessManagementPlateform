@@ -1,4 +1,9 @@
-export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
+export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE' | 'COURIER';
+
+/** First page of a role, after the login and instead of a page it may not open. A courier has no dashboard. */
+export function homeRoute(role: Role | null): string {
+  return role === 'COURIER' ? '/deliveries' : '/dashboard';
+}
 
 export interface LoginRequest {
   email: string;

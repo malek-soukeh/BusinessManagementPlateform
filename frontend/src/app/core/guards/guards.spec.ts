@@ -63,6 +63,15 @@ describe('route guards', () => {
     expect(auth.hasAnyRole).toHaveBeenCalledWith(['ADMIN', 'MANAGER']);
   });
 
+  it('sends a courier to his deliveries, he has no dashboard', () => {
+    (auth as unknown as { role: string }).role = 'COURIER';
+    auth.hasAnyRole.and.returnValue(false);
+    auth.isAuthenticated.and.returnValue(true);
+
+    expect(router.serializeUrl(run(roleGuard(['ADMIN'])) as UrlTree)).toBe('/deliveries');
+    expect(router.serializeUrl(run(guestGuard) as UrlTree)).toBe('/deliveries');
+  });
+
   it('roleGuard sends a forbidden role to the dashboard', () => {
     auth.hasAnyRole.and.returnValue(false);
 

@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 
-import { Role } from '../models/auth.models';
+import { Role, homeRoute } from '../models/auth.models';
 import { AuthService } from '../services/auth.service';
 
 /**
@@ -12,5 +12,5 @@ export const roleGuard = (allowedRoles: Role[]): CanActivateFn => () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  return auth.hasAnyRole(allowedRoles) ? true : router.createUrlTree(['/dashboard']);
+  return auth.hasAnyRole(allowedRoles) ? true : router.createUrlTree([homeRoute(auth.role)]);
 };

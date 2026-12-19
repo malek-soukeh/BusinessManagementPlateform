@@ -6,6 +6,9 @@ import { SharedModule } from '../shared/shared.module';
 import { NotFoundComponent } from './not-found/not-found.component';
 import { ShellComponent } from './shell/shell.component';
 
+/** Everyone but the courier: the API refuses him all these pages. */
+const staffGuard = roleGuard(['ADMIN', 'MANAGER', 'EMPLOYEE']);
+
 /** Every page of a logged-in user lives under the shell. New feature modules are added as children. */
 export const layoutRoutes: Routes = [
   {
@@ -15,31 +18,43 @@ export const layoutRoutes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
         path: 'dashboard',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/dashboard/dashboard.module').then(m => m.DashboardModule)
       },
       {
         path: 'customers',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/customers/customers.module').then(m => m.CustomersModule)
       },
       {
         path: 'products',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/products/products.module').then(m => m.ProductsModule)
       },
       {
         path: 'inventory',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/inventory/inventory.module').then(m => m.InventoryModule)
       },
       {
         path: 'quotes',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/quotes/quotes.module').then(m => m.QuotesModule)
       },
       {
         path: 'orders',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/orders/orders.module').then(m => m.OrdersModule)
       },
       {
         path: 'invoices',
+        canActivate: [staffGuard],
         loadChildren: () => import('../features/invoices/invoices.module').then(m => m.InvoicesModule)
+      },
+      {
+        path: 'deliveries',
+        canActivate: [roleGuard(['ADMIN', 'MANAGER', 'COURIER'])],
+        loadChildren: () => import('../features/deliveries/deliveries.module').then(m => m.DeliveriesModule)
       },
       {
         path: 'categories',

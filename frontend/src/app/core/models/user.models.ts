@@ -2,12 +2,13 @@ import { Role } from './auth.models';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE';
 
-export const ROLES: Role[] = ['ADMIN', 'MANAGER', 'EMPLOYEE'];
+export const ROLES: Role[] = ['ADMIN', 'MANAGER', 'EMPLOYEE', 'COURIER'];
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   ADMIN: 'Accès complet, dont la gestion des utilisateurs',
   MANAGER: 'Catalogue, stock, commandes, factures et paiements',
-  EMPLOYEE: 'Clients, consultation du catalogue et ses propres commandes'
+  EMPLOYEE: 'Clients, consultation du catalogue et ses propres commandes',
+  COURIER: 'Uniquement les livraisons qui lui sont affectées, sans les prix'
 };
 
 /** Response of GET /api/users and GET /api/users/{id} (ADMIN only). */

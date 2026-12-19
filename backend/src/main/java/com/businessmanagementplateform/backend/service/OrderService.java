@@ -19,6 +19,7 @@ import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.ResourceNotFoundException;
 import com.businessmanagementplateform.backend.mapper.OrderMapper;
 import com.businessmanagementplateform.backend.repository.CustomerRepository;
+import com.businessmanagementplateform.backend.repository.DeliveryRepository;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.OrderSpecifications;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
@@ -56,6 +57,7 @@ public class OrderService {
     private final UserRepository userRepository;
     private final StockService stockService;
     private final InvoiceRepository invoiceRepository;
+    private final DeliveryRepository deliveryRepository;
     private final OrderMapper orderMapper;
 
     /** A line whose price is already decided (null: the current selling price of the product). */
@@ -149,6 +151,7 @@ public class OrderService {
         }
 
         order.setStatus(newStatus);
+        stampDelivery(order);
         return orderMapper.toResponse(orderRepository.saveAndFlush(order));
     }
 
@@ -209,6 +212,17 @@ public class OrderService {
             total = total.add(subtotal);
         }
         return total;
+    }
+
+    /** Dates the delivery of the order, when it has one, whoever moves it (the courier or a manager). */
+    private void stampDelivery(Order order) {
+        if (order.getStatus() == OrderStatus.SHIPPED) {
+            deliveryRepository.findByOrderId(order.getId())
+                    .ifPresent(delivery -> delivery.setStartedAt(Instant.now()));
+        } else if (order.getStatus() == OrderStatus.DELIVERED) {
+            deliveryRepository.findByOrderId(order.getId())
+                    .ifPresent(delivery -> delivery.setDeliveredAt(Instant.now()));
+        }
     }
 
     /** Locks the products in ascending id order, then applies one stock movement per order line. */

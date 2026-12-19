@@ -43,6 +43,8 @@ erDiagram
     categories ||--o{ products : "classifies"
     categories |o--o{ categories : "parent of"
     orders ||--o| invoices : "billed by"
+    orders ||--o| deliveries : "delivered by"
+    users ||--o{ deliveries : "courier"
     invoices ||--o{ payments : "settled by"
     users ||--o{ payments : "records"
     products ||--o{ stock_movements : "tracked by"
@@ -200,7 +202,7 @@ Légende : **NN** = NOT NULL, **UQ** = UNIQUE.
 | Colonne | Type | Null | Contraintes / défaut | Remarque |
 |---|---|---|---|---|
 | id | BIGINT | NN | PK | |
-| name | VARCHAR(30) | NN | UQ, CHECK dans (ADMIN, MANAGER, EMPLOYEE) | `RoleType` |
+| name | VARCHAR(30) | NN | UQ, CHECK dans (ADMIN, MANAGER, EMPLOYEE, COURIER) | `RoleType` |
 | description | VARCHAR(255) | | | |
 
 Données initiales (seed) : ADMIN, MANAGER, EMPLOYEE.
@@ -413,13 +415,28 @@ un produit au plus une fois par devis.
 | sent_by | VARCHAR(255) | | CHECK présent si envoi manuel | e-mail de l'utilisateur |
 | sent_at | TIMESTAMPTZ | NN | défaut `now()` | |
 
+### 3.16 `deliveries` (livraisons, V17)
+
+| Colonne | Type | Null | Contraintes / défaut | Remarque |
+|---|---|---|---|---|
+| id | BIGINT | NN | PK | |
+| order_id | BIGINT | NN | FK → orders.id, RESTRICT, UQ | une livraison au plus par commande |
+| courier_id | BIGINT | NN | FK → users.id, RESTRICT | utilisateur actif au rôle `COURIER` |
+| address | VARCHAR(255) | NN | | copiée du client, modifiable |
+| phone | VARCHAR(20) | | | copié du client, modifiable |
+| planned_date | DATE | | | date prévue |
+| note | VARCHAR(500) | | | consignes pour le livreur |
+| started_at, delivered_at | TIMESTAMPTZ | | | remplis quand la commande passe à `SHIPPED`, `DELIVERED` |
+| recipient_name | VARCHAR(150) | | CHECK : seulement si livrée | personne qui a reçu la marchandise |
+| created_at, updated_at | TIMESTAMPTZ | NN | défaut `now()` | |
+
 ---
 
 ## 4. Énumérations
 
 | Enum Java | Valeurs | Source |
 |---|---|---|
-| `RoleType` | ADMIN, MANAGER, EMPLOYEE | cahier des charges, section 16 |
+| `RoleType` | ADMIN, MANAGER, EMPLOYEE, COURIER | cahier des charges, section 16 ; COURIER (livreur) ajouté en V17 |
 | `UserStatus` | ACTIVE, INACTIVE | décision du projet |
 | `CustomerStatus` | ACTIVE, INACTIVE | D14 |
 | `ProductStatus` | ACTIVE, INACTIVE | décision du projet |
@@ -451,6 +468,8 @@ liste de la section 34 du cahier des charges.
 | order_items → products | RESTRICT |
 | invoices → orders | RESTRICT |
 | payments → invoices | RESTRICT |
+| deliveries → orders | RESTRICT |
+| deliveries → users (courier_id) | RESTRICT |
 | payments → users (created_by) | RESTRICT |
 | stock_movements → products | RESTRICT |
 | stock_movements → orders | RESTRICT |
@@ -561,6 +580,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V14 | `quotes` et `quote_items`, séquence des numéros de devis |
 | V15 | `payment_reminders` |
 | V16 | `customers.credit_limit` (plafond de crédit) |
+| V17 | rôle `COURIER` (livreur) et table `deliveries` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
 nouvelle migration (V17, V18…).
