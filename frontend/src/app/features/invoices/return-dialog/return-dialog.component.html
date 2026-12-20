@@ -1,0 +1,49 @@
+<h2 mat-dialog-title>Retour client</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <mat-dialog-content>
+    <div class="intro">
+      <p>Facture <strong>{{ invoice.invoiceNumber }}</strong> · {{ invoice.customerName }}</p>
+      <button mat-button color="primary" type="button" id="return-all" (click)="returnAll()">Tout retourner</button>
+    </div>
+
+    <div class="line" *ngFor="let line of lines">
+      <div class="line-name">
+        <span>{{ line.item.productName }}</span>
+        <span class="muted">{{ line.item.productReference }} · {{ line.left | number }} au plus</span>
+      </div>
+      <mat-form-field appearance="outline" class="line-quantity" subscriptSizing="dynamic">
+        <mat-label>Rendus</mat-label>
+        <input matInput type="number" min="0" [max]="line.left" step="1" inputmode="numeric" [formControl]="line.quantity" />
+        <mat-error>De 0 à {{ line.left | number }}.</mat-error>
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline" class="full reason">
+      <mat-label>Motif</mat-label>
+      <input matInput formControlName="reason" maxlength="255" autocomplete="off" />
+      <mat-error>Le motif est obligatoire.</mat-error>
+    </mat-form-field>
+
+    <mat-slide-toggle color="primary" formControlName="restock">Remettre la marchandise en stock</mat-slide-toggle>
+    <p class="muted restock-hint">Désactivez si elle est abîmée ou perdue.</p>
+
+    <dl class="summary" *ngIf="hasQuantity" aria-live="polite">
+      <div><dt>Avoir TTC</dt><dd class="credit">{{ amounts.credit | number: '1.3-3' }} TND</dd></div>
+      <div *ngIf="amounts.refund > 0"><dt>À rembourser au client</dt><dd class="refund">{{ amounts.refund | number: '1.3-3' }} TND</dd></div>
+      <p class="muted" *ngIf="amounts.refund === 0">Rien à rembourser : l'avoir diminue ce que le client doit encore.</p>
+    </dl>
+    <mat-form-field appearance="outline" class="full" *ngIf="hasQuantity && amounts.refund > 0">
+      <mat-label>Remboursé par</mat-label>
+      <mat-select formControlName="refundMethod">
+        <mat-option *ngFor="let method of methods" [value]="method">{{ methodLabels[method] }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <p class="form-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>Fermer</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="saving">
+      <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>Créer l'avoir
+    </button>
+  </mat-dialog-actions>
+</form>

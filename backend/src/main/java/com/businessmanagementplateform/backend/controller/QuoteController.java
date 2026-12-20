@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.controller;
 
+import com.businessmanagementplateform.backend.dto.ExtendQuoteRequest;
 import com.businessmanagementplateform.backend.document.QuotePdfService;
 import com.businessmanagementplateform.backend.document.QuotePdfService.QuotePdf;
 import com.businessmanagementplateform.backend.dto.CreateQuoteRequest;
@@ -76,6 +77,13 @@ public class QuoteController {
             description = "Brouillon → envoyé ; envoyé → accepté ou refusé. Un devis expiré ne peut plus être envoyé ni accepté.")
     public QuoteResponse changeStatus(@PathVariable Long id, @Valid @RequestBody UpdateQuoteStatusRequest request) {
         return quoteService.changeStatus(id, request.status(), currentUser.ownerFilter());
+    }
+
+    @PostMapping("/{id}/extend")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER','EMPLOYEE')")
+    @Operation(summary = "Prolonger un devis", description = "Un devis expiré redevient envoyé, aux mêmes prix.")
+    public QuoteResponse extend(@PathVariable Long id, @Valid @RequestBody ExtendQuoteRequest request) {
+        return quoteService.extend(id, request.validUntil(), currentUser.ownerFilter());
     }
 
     @PostMapping("/{id}/convert")

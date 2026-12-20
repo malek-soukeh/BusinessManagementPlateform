@@ -1,9 +1,12 @@
 package com.businessmanagementplateform.backend.controller;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.CompleteDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.CourierResponse;
 import com.businessmanagementplateform.backend.dto.DeliveryResponse;
+import com.businessmanagementplateform.backend.dto.FailDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.PageResponse;
 import com.businessmanagementplateform.backend.security.CurrentUser;
 import com.businessmanagementplateform.backend.service.DeliveryService;
@@ -70,6 +73,23 @@ public class DeliveryController {
     @Operation(summary = "Partir en livraison", description = "La commande passe à SHIPPED.")
     public DeliveryResponse start(@PathVariable Long id) {
         return deliveryService.start(id, currentUser.email());
+    }
+
+    @PostMapping("/orders/{orderId}/delivery-failure")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @Operation(summary = "Signaler un échec de livraison à la place du livreur",
+            description = "Pour une commande expédiée, avec ou sans livreur : elle revient à CONFIRMED.")
+    public void failByManager(@PathVariable Long orderId, @Valid @RequestBody FailDeliveryRequest request) {
+        deliveryService.failByManager(orderId, request);
+    }
+
+    @PostMapping("/deliveries/{id}/fail")
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Signaler un échec de livraison",
+            description = "La commande revient à CONFIRMED : elle peut être replanifiée, ou annulée.")
+    public DeliveryResponse fail(@PathVariable Long id, @Valid @RequestBody FailDeliveryRequest request) {
+        return deliveryService.fail(id, request, currentUser.email());
     }
 
     @PostMapping("/deliveries/{id}/complete")

@@ -83,6 +83,7 @@
       *ngIf="order.saleType === 'STANDARD' && order.status !== 'PENDING' && order.status !== 'CANCELLED'"
       [order]="order"
       [canManage]="canManage"
+      (changed)="load()"
     ></app-order-delivery>
 
     <section class="panel billing" aria-label="Facturation" *ngIf="order.status !== 'PENDING'">
@@ -93,6 +94,10 @@
         <a class="invoice-link" [routerLink]="['/invoices', invoice.id]">{{ invoice.invoiceNumber }}</a>
         <span class="status-chip" [ngClass]="invoiceTone(invoice)">{{ invoiceLabel(invoice) }}</span>
         <span class="muted">{{ invoice.totalAmount | number: '1.3-3' }} TND TTC</span>
+        <a
+          *ngIf="canManage && order.status === 'DELIVERED'" id="return-link" mat-button color="primary"
+          [routerLink]="['/invoices', invoice.id]" [queryParams]="{ retour: 1 }"
+        >Retour client</a>
       </p>
       <ng-container *ngIf="invoice === null">
         <a

@@ -11,6 +11,9 @@ public record PaymentResponse(
         String method,
         Instant paymentDate,
         String createdBy,
-        Instant createdAt
+        Instant createdAt,
+        /* Set once the money was given back: the payment no longer counts. */
+        Instant refundedAt,
+        String refundReason
 ) {
 }

@@ -24,6 +24,12 @@ public record DeliveryResponse(
         Instant startedAt,
         Instant deliveredAt,
         String recipientName,
+        Integer failedAttempts,
+        @Schema(description = "Dernier échec, effacé dès que la livraison est replanifiée ou repartie.", nullable = true)
+        Instant failedAt,
+        @Schema(description = "CUSTOMER_ABSENT, REFUSED, WRONG_ADDRESS ou OTHER.", nullable = true)
+        String failureReason,
+        String failureNote,
         List<DeliveryItemResponse> items
 ) {
 }

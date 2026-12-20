@@ -18,7 +18,8 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
      */
     @Query("select m.product.id as productId, sum(m.quantityChange) as quantity from StockMovement m "
             + "where m.reason in (com.businessmanagementplateform.backend.enums.StockMovementReason.ORDER_CONFIRMED, "
-            + "com.businessmanagementplateform.backend.enums.StockMovementReason.ORDER_CANCELLED) "
+            + "com.businessmanagementplateform.backend.enums.StockMovementReason.ORDER_CANCELLED, "
+            + "com.businessmanagementplateform.backend.enums.StockMovementReason.CUSTOMER_RETURN) "
             + "and m.createdAt >= :since group by m.product.id")
     List<ProductQuantityRow> orderMovementsSince(@Param("since") java.time.Instant since);
 }

@@ -24,6 +24,12 @@ describe('PaymentService', () => {
     expect(http.expectOne(url).request.method).toBe('GET');
   });
 
+  it('cancels a payment with its reason', () => {
+    service.cancel(4, 9, 'Erreur').subscribe();
+
+    expect(http.expectOne(`${url}/9/cancel`).request.body).toEqual({ reason: 'Erreur' });
+  });
+
   it('records a payment on an invoice', () => {
     service.record(4, { amount: 100.5, method: 'CASH', paymentDate: null }).subscribe();
 

@@ -118,6 +118,8 @@ const RULES: Rule[] = [
     'Ce devis a expiré : préparez un nouveau devis.'],
   ['QUOTE_VALIDITY_BEFORE_ISSUE_DATE', /^The validity date cannot be before the issue date/,
     () => 'La date de validité ne peut pas être antérieure à la date du devis.'],
+  ['QUOTE_NOT_EXTENDABLE', /^Cannot extend a quote with status/,
+    () => 'Ce devis a déjà reçu une réponse : dupliquez-le pour faire une nouvelle offre.'],
 
   // Orders
   ['DUPLICATE_ORDER_PRODUCT', /^Product appears more than once in the order/,
@@ -145,6 +147,7 @@ const RULES: Rule[] = [
     () => 'Un prix a changé : le panier est à jour. Vérifiez le nouveau total avec le client, puis encaissez.'],
   ['CASH_RECEIVED_TOO_LOW', /^The cash received is less than the total/,
     () => 'Le montant reçu est inférieur au total à payer.'],
+  ['SALE_ALREADY_CANCELLED', /^The sale is already cancelled/, () => 'Cette vente est déjà annulée.'],
 
   // Invoices and payments
   ['ORDER_NOT_INVOICEABLE', /^Cannot invoice an order with status (\w+)/,
@@ -160,7 +163,21 @@ const RULES: Rule[] = [
   ['INVOICE_NOT_CANCELLABLE', /^Cannot cancel an invoice with status (\w+)$/,
     current => `Une facture ${status(current)} ne peut pas être annulée.`, 'Cette facture ne peut pas être annulée.'],
   ['INVOICE_HAS_PAYMENTS', /^Cannot cancel an invoice that already has payments/,
-    () => 'Une facture qui a déjà reçu des paiements ne peut pas être annulée.'],
+    () => 'Cette facture a reçu des paiements : annulez-les d\'abord, ou enregistrez un retour si la commande est livrée.'],
+  ['INVOICE_HAS_CREDIT_NOTES', /^Cannot cancel an invoice that has credit notes/,
+    () => 'Cette facture a déjà un avoir : enregistrez le retour des articles restants.'],
+  ['INVOICE_NOT_CREDITABLE', /^Only an active invoice of a delivered order can be credited/,
+    () => 'Un retour n\'est possible que sur la facture d\'une commande livrée.'],
+  ['RETURN_QUANTITY_TOO_HIGH', /^Cannot return (\d+) of (.+): (\d+) left$/,
+    (_quantity, reference, left) => `${reference} : il ne reste que ${left} unité(s) à retourner.`,
+    'La quantité retournée dépasse ce qui reste à retourner.'],
+  ['REFUND_METHOD_REQUIRED', /^The customer must be given back/,
+    () => 'De l\'argent doit être rendu au client : choisissez le mode de remboursement.'],
+  ['INVOICE_HAS_REFUNDS', /^A credit note already gave money back/,
+    () => 'Un avoir a déjà remboursé le client sur cette facture : le paiement ne peut plus être annulé.'],
+  ['PAYMENT_ALREADY_CANCELLED', /^The payment is already cancelled/, () => 'Ce paiement est déjà annulé.'],
+  ['PAYMENT_OF_COUNTER_SALE', /^The payment of a counter sale/,
+    () => 'C\'est une vente en caisse : annulez la vente depuis la page « Ventes » de la caisse.'],
   ['INVOICE_NOT_PAYABLE', /^Cannot register a payment on an invoice with status (\w+)$/,
     current => `Impossible d'enregistrer un paiement sur une facture ${status(current)}.`,
     'Impossible d\'enregistrer un paiement sur cette facture.'],
@@ -175,6 +192,8 @@ const RULES: Rule[] = [
   ['INVOICE_NOT_REMINDABLE', /^Invoice (\S+) cannot be reminded/,
     invoice => `La facture ${invoice} ne peut pas être relancée : elle est payée, annulée ou n'a plus de reste à payer.`,
     'Cette facture ne peut pas être relancée.'],
+  ['CUSTOMER_WITHOUT_EMAIL', /^The customer has no e-mail/,
+    () => 'Ce client n\'a pas d\'e-mail : ajoutez-le sur sa fiche pour pouvoir le relancer.'],
   ['MAIL_NOT_CONFIGURED', /^No mail server is configured/,
     () => 'L\'envoi d\'e-mails n\'est pas configuré sur le serveur : la relance ne peut pas partir.'],
 

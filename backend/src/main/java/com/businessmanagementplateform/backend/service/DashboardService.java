@@ -58,7 +58,7 @@ public class DashboardService {
         BigDecimal outstanding = null;
         if (ownerEmail == null) {
             revenue = money(invoiceRepository.sumTotalByStatusIn(REVENUE_STATUSES));
-            collected = money(paymentRepository.sumAllAmounts());
+            collected = money(paymentRepository.sumAllAmounts()).subtract(money(paymentRepository.sumRefunds()));
             outstanding = revenue.subtract(collected);
         }
 

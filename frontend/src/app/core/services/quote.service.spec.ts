@@ -34,6 +34,12 @@ describe('QuoteService', () => {
     expect(params.get('sort')).toBe('id,desc');
   });
 
+  it('extends a quote', () => {
+    service.extend(7, '2099-01-31').subscribe();
+
+    expect(http.expectOne(`${url}/7/extend`).request.body).toEqual({ validUntil: '2099-01-31' });
+  });
+
   it('leaves out the empty filters', () => {
     service.list({ q: ' ', status: '', customerId: null, page: 0, size: 10 }).subscribe();
 

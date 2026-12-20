@@ -35,7 +35,8 @@ export class CustomerFormComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     firstName: ['', [Validators.required, Validators.maxLength(100)]],
     lastName: ['', [Validators.required, Validators.maxLength(100)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
+    /** Optional: many small customers only have a phone. */
+    email: ['', [Validators.email, Validators.maxLength(255)]],
     phone: ['', [Validators.maxLength(20)]],
     company: ['', [Validators.maxLength(150)]],
     address: ['', [Validators.maxLength(255)]],
@@ -80,7 +81,7 @@ export class CustomerFormComponent implements OnInit {
     const payload: CustomerPayload = {
       firstName: value.firstName.trim(),
       lastName: value.lastName.trim(),
-      email: value.email.trim(),
+      email: this.blankToNull(value.email),
       phone: this.blankToNull(value.phone),
       address: this.blankToNull(value.address),
       company: this.blankToNull(value.company),
@@ -113,7 +114,7 @@ export class CustomerFormComponent implements OnInit {
         this.form.patchValue({
           firstName: customer.firstName,
           lastName: customer.lastName,
-          email: customer.email,
+          email: customer.email ?? '',
           phone: customer.phone ?? '',
           address: customer.address ?? '',
           company: customer.company ?? '',

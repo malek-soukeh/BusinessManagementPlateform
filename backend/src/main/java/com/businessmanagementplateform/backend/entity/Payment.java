@@ -43,6 +43,17 @@ public class Payment {
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
+    /** Given back to the customer: the payment is kept but no longer counts as received (V20). */
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "refunded_by")
+    private User refundedBy;
+
+    @Column(name = "refund_reason", length = 255)
+    private String refundReason;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

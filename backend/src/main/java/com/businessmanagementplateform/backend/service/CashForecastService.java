@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.service;
 
+import java.time.Instant;
 import com.businessmanagementplateform.backend.dto.CashForecastResponse;
 import com.businessmanagementplateform.backend.dto.CashForecastResponse.ExpectedPayment;
 import com.businessmanagementplateform.backend.dto.CashForecastResponse.Week;
@@ -105,8 +106,9 @@ public class CashForecastService {
             weekly.add(new Week(start, start.plusDays(6), weekAmounts[i], weekCounts[i]));
         }
 
-        BigDecimal collected = paymentRepository.sumAmountSince(
-                today.withDayOfMonth(1).atStartOfDay(clock.getZone()).toInstant());
+        Instant monthStart = today.withDayOfMonth(1).atStartOfDay(clock.getZone()).toInstant();
+        BigDecimal collected = money(paymentRepository.sumAmountSince(monthStart))
+                .subtract(money(paymentRepository.sumRefundsSince(monthStart)));
 
         return new CashForecastResponse(today, horizonEnd, weeks, overdue, overdueCount, thisWeek, next30, horizon,
                 later, money(collected), weekly, payments);
@@ -131,7 +133,7 @@ public class CashForecastService {
 
         List<ExpectedPayment> payments = new ArrayList<>();
         for (Invoice invoice : invoices) {
-            BigDecimal remaining = invoice.getTotalAmount()
+            BigDecimal remaining = invoice.getNetTotal()
                     .subtract(paid.getOrDefault(invoice.getId(), BigDecimal.ZERO)).max(BigDecimal.ZERO);
             if (remaining.signum() <= 0) {
                 continue;

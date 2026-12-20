@@ -49,6 +49,8 @@ app:
     # Stamp duty (timbre fiscal) added to each new invoice; 0 turns it off.
     stamp-duty: ${INVOICE_STAMP_DUTY:1.000}
     payment-terms-days: ${INVOICE_PAYMENT_TERMS_DAYS:30}
+    # When the invoice of an order creates itself: DELIVERED, CONFIRMED or OFF.
+    automatic: ${INVOICE_AUTOMATIC:DELIVERED}
   pos:
     # Stamp duty of a sale at the counter: the one of the invoices unless set; 0 turns it off.
     stamp-duty: ${POS_STAMP_DUTY:${INVOICE_STAMP_DUTY:1.000}}

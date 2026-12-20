@@ -24,7 +24,8 @@ public class Customer extends BaseEntity {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    @Column(nullable = false, unique = true, length = 255)
+    /** Optional (V22): without it, no reminder can be sent. */
+    @Column(unique = true, length = 255)
     private String email;
 
     @Column(length = 20)

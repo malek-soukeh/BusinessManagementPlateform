@@ -43,7 +43,7 @@ describe('QuoteFormComponent', () => {
   let router: Router;
   let snackBar: { open: jasmine.Spy };
 
-  function create(id?: string): ComponentFixture<QuoteFormComponent> {
+  function create(id?: string, query: Record<string, string> = {}): ComponentFixture<QuoteFormComponent> {
     TestBed.configureTestingModule({
       declarations: [QuoteFormComponent],
       imports: [SharedModule, NoopAnimationsModule, RouterTestingModule],
@@ -52,7 +52,7 @@ describe('QuoteFormComponent', () => {
         { provide: CustomerService, useValue: customers },
         { provide: ProductService, useValue: products },
         { provide: MatSnackBar, useValue: snackBar },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}) } } }
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(id ? { id } : {}), queryParamMap: convertToParamMap(query) } } }
       ]
     });
     router = TestBed.inject(Router);
@@ -104,6 +104,20 @@ describe('QuoteFormComponent', () => {
     });
     expect(snackBar.open).toHaveBeenCalledWith('Devis DEV-2026-00008 créé en brouillon.', 'OK', jasmine.any(Object));
     expect(router.navigate).toHaveBeenCalledWith(['/quotes', 8]);
+  });
+
+  it('prepares a copy of any quote, saved as a new one', () => {
+    quotes.get.and.returnValue(of(quote({ status: 'REJECTED' })));
+    quotes.create.and.returnValue(of(quote({ id: 8 })));
+    const fixture = create(undefined, { copy: '7' });
+    expect(fixture.nativeElement.querySelector('.copied').textContent).toContain('DEV-2026-00007');
+
+    fixture.componentInstance.submit();
+
+    expect(quotes.update).not.toHaveBeenCalled();
+    expect(quotes.create).toHaveBeenCalledWith({
+      customerId: 3, validUntil: null, notes: 'Livraison sous 10 jours.', items: [{ productId: 1, quantity: 3 }]
+    });
   });
 
   it('leaves the validity date and the conditions to the API when they are empty', () => {

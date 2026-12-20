@@ -12,6 +12,8 @@ public record InvoiceResponse(
         String invoiceNumber,
         Long orderId,
         String orderNumber,
+        @Schema(description = "Statut de la commande : un retour n'est possible qu'après la livraison.", example = "DELIVERED")
+        String orderStatus,
         Long customerId,
         String customerName,
         LocalDate issueDate,
@@ -24,6 +26,10 @@ public record InvoiceResponse(
         @Schema(description = "Timbre fiscal compris dans le total TTC (0 pour les factures antérieures).", example = "1.000")
         BigDecimal stampDuty,
         BigDecimal totalAmount,
+        @Schema(description = "Somme des avoirs TTC, à déduire du total.")
+        BigDecimal creditedAmount,
+        @Schema(description = "Part des avoirs rendue au client.")
+        BigDecimal refundedAmount,
         @Schema(description = "Somme des paiements reçus, calculée par le serveur (3 décimales).", example = "500.000")
         BigDecimal paidAmount,
         @Schema(description = "Reste à payer : total TTC moins les paiements, jamais négatif ; 0 pour une facture annulée.",

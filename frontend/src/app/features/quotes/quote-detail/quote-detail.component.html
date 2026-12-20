@@ -17,6 +17,10 @@
       <mat-icon>picture_as_pdf</mat-icon>
       {{ downloading ? 'Préparation…' : 'Télécharger le PDF' }}
     </button>
+    <a mat-stroked-button *ngIf="quote" routerLink="/quotes/new" [queryParams]="{ copy: quote.id }" id="copy-button">
+      <mat-icon>content_copy</mat-icon>
+      Dupliquer
+    </a>
     <a mat-stroked-button *ngIf="canEdit && quote" [routerLink]="['/quotes', quote.id, 'edit']" id="edit-button">
       <mat-icon>edit</mat-icon>
       Modifier
@@ -65,7 +69,7 @@
       <p class="outdated-note" role="status" *ngIf="outdated">
         <mat-icon aria-hidden="true">event_busy</mat-icon>
         La date de validité ({{ quote.validUntil | date: 'dd/MM/yyyy' }}) est dépassée : le devis ne peut plus être
-        envoyé, accepté ni transformé. Il sera marqué expiré cette nuit.
+        envoyé, accepté ni transformé. Prolongez-le pour continuer.
       </p>
 
       <p class="billing-line" *ngIf="quote.orderId !== null">
@@ -74,7 +78,11 @@
         <a class="order-link" [routerLink]="['/orders', quote.orderId]">{{ quote.orderNumber }}</a>
       </p>
 
-      <div class="actions" *ngIf="actions.length || canConvert">
+      <div class="actions" *ngIf="actions.length || canConvert || canExtend">
+        <button *ngIf="canExtend" id="extend-button" mat-flat-button color="primary" type="button" [disabled]="busy" (click)="extend()">
+          <mat-icon>event_repeat</mat-icon>
+          Prolonger
+        </button>
         <button
           *ngFor="let target of actions"
           [attr.data-target]="target"

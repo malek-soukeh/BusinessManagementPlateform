@@ -26,6 +26,11 @@ export class SaleService {
     return this.http.post<Sale>(this.url, payload);
   }
 
+  /** ADMIN and MANAGER only: the stock is given back, the invoice cancelled, the payment marked as refunded. */
+  cancel(id: number, reason: string): Observable<Sale> {
+    return this.http.post<Sale>(`${this.url}/${id}/cancel`, { reason });
+  }
+
   /** The latest first. */
   list(page: number, size: number): Observable<Page<Sale>> {
     return this.http.get<Page<Sale>>(this.url, { params: new HttpParams().set('page', page).set('size', size) });

@@ -58,6 +58,8 @@ export interface OrderItem {
   /** Selling price of the product when the order was saved. */
   unitPrice: number;
   subtotal: number;
+  /** Units brought back by the customer after the delivery. */
+  returnedQuantity?: number;
 }
 
 /** Response of GET /api/orders/{id}, POST, PUT and PATCH status. */

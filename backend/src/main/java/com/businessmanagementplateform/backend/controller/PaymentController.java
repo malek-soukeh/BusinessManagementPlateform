@@ -1,5 +1,7 @@
 package com.businessmanagementplateform.backend.controller;
 
+import com.businessmanagementplateform.backend.dto.CancelPaymentRequest;
+import io.swagger.v3.oas.annotations.Operation;
 import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.PaymentResponse;
 import com.businessmanagementplateform.backend.service.PaymentService;
@@ -34,6 +36,15 @@ public class PaymentController {
                                   @Valid @RequestBody CreatePaymentRequest request,
                                   Authentication authentication) {
         return paymentService.record(invoiceId, request, authentication.getName());
+    }
+
+    @PostMapping("/{paymentId}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @Operation(summary = "Annuler un paiement saisi par erreur",
+            description = "Le paiement est conservé avec son motif mais ne compte plus ; la facture redevient à payer.")
+    public PaymentResponse cancel(@PathVariable Long invoiceId, @PathVariable Long paymentId,
+                                  @Valid @RequestBody CancelPaymentRequest request) {
+        return paymentService.cancel(invoiceId, paymentId, request.reason(), currentUser.email());
     }
 
     @GetMapping

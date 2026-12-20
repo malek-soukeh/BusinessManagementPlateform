@@ -1,10 +1,12 @@
-export type StockMovementReason = 'INITIAL_STOCK' | 'ORDER_CONFIRMED' | 'ORDER_CANCELLED' | 'MANUAL_ADJUSTMENT';
+export type StockMovementReason = 'INITIAL_STOCK' | 'ORDER_CONFIRMED' | 'ORDER_CANCELLED' | 'MANUAL_ADJUSTMENT'
+  | 'CUSTOMER_RETURN';
 
 export const STOCK_REASON_LABELS: Record<StockMovementReason, string> = {
   INITIAL_STOCK: 'Stock initial',
   ORDER_CONFIRMED: 'Commande confirmée',
   ORDER_CANCELLED: 'Commande annulée',
-  MANUAL_ADJUSTMENT: 'Ajustement manuel'
+  MANUAL_ADJUSTMENT: 'Ajustement manuel',
+  CUSTOMER_RETURN: 'Retour client'
 };
 
 /** Color family of each reason (see .status-chip in styles.scss). */
@@ -12,7 +14,8 @@ export const STOCK_REASON_TONES: Record<StockMovementReason, string> = {
   INITIAL_STOCK: 'info',
   ORDER_CONFIRMED: 'primary',
   ORDER_CANCELLED: 'warning',
-  MANUAL_ADJUSTMENT: 'muted'
+  MANUAL_ADJUSTMENT: 'muted',
+  CUSTOMER_RETURN: 'success'
 };
 
 /** Item of GET /api/products/{id}/stock-movements, the newest first. */

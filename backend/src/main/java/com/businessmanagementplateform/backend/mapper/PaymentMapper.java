@@ -16,6 +16,8 @@ public class PaymentMapper {
                 payment.getMethod().name(),
                 payment.getPaymentDate(),
                 payment.getCreatedBy().getEmail(),
-                payment.getCreatedAt());
+                payment.getCreatedAt(),
+                payment.getRefundedAt(),
+                payment.getRefundReason());
     }
 }

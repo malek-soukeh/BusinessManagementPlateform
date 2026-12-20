@@ -29,7 +29,7 @@ export interface ReminderHistory {
   remindable: boolean;
   nextLevel: ReminderLevel;
   /** The e-mail of the customer. */
-  recipient: string;
+  recipient: string | null;
   /** Latest first. */
   reminders: Reminder[];
 }

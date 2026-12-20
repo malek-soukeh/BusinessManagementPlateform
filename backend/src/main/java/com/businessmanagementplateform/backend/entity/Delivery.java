@@ -1,7 +1,10 @@
 package com.businessmanagementplateform.backend.entity;
 
+import com.businessmanagementplateform.backend.enums.DeliveryFailureReason;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -63,4 +66,25 @@ public class Delivery extends BaseEntity {
 
     @Column(name = "recipient_name", length = 150)
     private String recipientName;
+
+    @Column(name = "failed_attempts", nullable = false)
+    @Builder.Default
+    private Integer failedAttempts = 0;
+
+    /** Last failed attempt, until the delivery is planned or started again (V19). */
+    @Column(name = "failed_at")
+    private Instant failedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_reason", length = 30)
+    private DeliveryFailureReason failureReason;
+
+    @Column(name = "failure_note", length = 500)
+    private String failureNote;
+
+    public void clearFailure() {
+        failedAt = null;
+        failureReason = null;
+        failureNote = null;
+    }
 }

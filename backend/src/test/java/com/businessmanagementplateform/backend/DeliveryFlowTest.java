@@ -4,11 +4,13 @@ import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.CourierResponse;
 import com.businessmanagementplateform.backend.dto.CreateOrderRequest;
 import com.businessmanagementplateform.backend.dto.DeliveryResponse;
+import com.businessmanagementplateform.backend.dto.FailDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.OrderItemRequest;
 import com.businessmanagementplateform.backend.entity.Category;
 import com.businessmanagementplateform.backend.entity.Customer;
 import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.entity.User;
+import com.businessmanagementplateform.backend.enums.DeliveryFailureReason;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.RoleType;
 import com.businessmanagementplateform.backend.exception.ConflictException;
@@ -96,10 +98,31 @@ class DeliveryFlowTest {
         Long id = open.get(0).id();
         assertThatThrownBy(() -> deliveries.complete(id, "Sami", courier.getEmail()))
                 .isInstanceOf(ConflictException.class);
-        assertThat(deliveries.start(id, courier.getEmail()).startedAt()).isNotNull();
+        deliveries.start(id, courier.getEmail());
+        DeliveryResponse failed = deliveries.fail(id,
+                new FailDeliveryRequest(DeliveryFailureReason.REFUSED, null), courier.getEmail());
+        assertThat(failed.status()).isEqualTo("CONFIRMED");
+        assertThat(failed.failureReason()).isEqualTo("REFUSED");
+
+        // A manager can do it for him, and for an order shipped without any courier.
+        deliveries.start(id, courier.getEmail());
+        deliveries.failByManager(dated, new FailDeliveryRequest(DeliveryFailureReason.OTHER, "Panne"));
+        assertThat(deliveries.findByOrder(dated, null).orElseThrow().failureNote()).isEqualTo("Panne");
+        Long alone = confirmedOrder(manager, customer, product);
+        orders.changeStatus(alone, OrderStatus.SHIPPED, manager.getEmail());
+        deliveries.failByManager(alone, new FailDeliveryRequest(DeliveryFailureReason.REFUSED, null));
+        assertThat(orders.findById(alone, null).status()).isEqualTo("CONFIRMED");
+
+        DeliveryResponse again = deliveries.start(id, courier.getEmail());
+        assertThat(again.startedAt()).isNotNull();
+        assertThat(again.failedAt()).isNull();
+        assertThat(again.failedAttempts()).isEqualTo(2);
         DeliveryResponse done = deliveries.complete(id, "Sami", courier.getEmail());
         assertThat(done.status()).isEqualTo("DELIVERED");
         assertThat(done.deliveredAt()).isNotNull();
+        // Invoiced by itself at the delivery, with the default setting.
+        assertThat(em.createQuery("select count(i) from Invoice i where i.order.id = :id", Long.class)
+                .setParameter("id", dated).getSingleResult()).isEqualTo(1);
         em.clear();
 
         assertThat(deliveries.findAll(true, courier.getEmail(), PageRequest.of(0, 20)).content())

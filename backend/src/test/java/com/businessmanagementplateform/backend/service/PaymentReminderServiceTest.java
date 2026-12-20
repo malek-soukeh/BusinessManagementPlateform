@@ -89,6 +89,20 @@ class PaymentReminderServiceTest {
         when(reminderRepository.save(any(PaymentReminder.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
+    @Test
+    void aCustomerWithoutEmailIsSkipped_andRefusedByHand() {
+        Invoice invoice = invoice(1L, InvoiceStatus.OVERDUE, TODAY.minusDays(20));
+        invoice.getOrder().getCustomer().setEmail(null);
+        givenPaid(1L, "0");
+        when(mailer.isConfigured()).thenReturn(true);
+        when(invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)).thenReturn(List.of(invoice));
+        when(invoiceService.findVisible(1L, null)).thenReturn(invoice);
+
+        assertThat(service(true).sendDueReminders()).isZero();
+        assertThatThrownBy(() -> service(true).sendNow(1L, "a@b.tn")).hasMessageContaining("has no e-mail");
+        verify(mailer, never()).send(any());
+    }
+
     // ---------- levels ----------
 
     @ParameterizedTest(name = "{0} days late -> level {1}")

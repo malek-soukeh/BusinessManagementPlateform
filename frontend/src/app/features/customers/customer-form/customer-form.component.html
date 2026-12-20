@@ -62,9 +62,9 @@
         </div>
         <div class="form-grid">
           <mat-form-field appearance="outline">
-            <mat-label>Email</mat-label>
+            <mat-label>Email (facultatif)</mat-label>
             <input matInput type="email" formControlName="email" autocomplete="off" />
-            <mat-error *ngIf="form.controls.email.hasError('required')">L'email est obligatoire.</mat-error>
+            <mat-hint>Sert aux relances.</mat-hint>
             <mat-error *ngIf="form.controls.email.hasError('email')">Format d'email invalide.</mat-error>
             <mat-error *ngIf="form.controls.email.hasError('maxlength')">255 caractères maximum.</mat-error>
             <mat-error *ngIf="form.controls.email.hasError('taken')">Cet email est déjà utilisé.</mat-error>

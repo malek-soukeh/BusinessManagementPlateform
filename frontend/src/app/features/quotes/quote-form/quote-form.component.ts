@@ -90,6 +90,8 @@ export class QuoteFormComponent implements OnInit, OnDestroy {
 
   quoteId: number | null = null;
   quote: Quote | null = null;
+  /** Number of the quote this new one was copied from. */
+  copiedFrom: string | null = null;
   loading = false;
   saving = false;
   loadError: string | null = null;
@@ -133,7 +135,12 @@ export class QuoteFormComponent implements OnInit, OnDestroy {
 
     const id = this.route.snapshot.paramMap.get('id');
     if (id === null) {
-      this.addLine();
+      const copied = Number(this.route.snapshot.queryParamMap.get('copy'));
+      if (Number.isInteger(copied) && copied > 0) {
+        this.load(copied, true);
+      } else {
+        this.addLine();
+      }
       return;
     }
     const parsed = Number(id);
@@ -235,7 +242,8 @@ export class QuoteFormComponent implements OnInit, OnDestroy {
     });
   }
 
-  private load(id: number): void {
+  /** @param copy prepares a new quote with the customer, lines and conditions of this one, at today's prices */
+  private load(id: number, copy = false): void {
     this.loading = true;
     this.quotes.get(id).pipe(
       switchMap(quote => {
@@ -247,6 +255,14 @@ export class QuoteFormComponent implements OnInit, OnDestroy {
       })
     ).subscribe({
       next: ({ quote, products }) => {
+        if (copy) {
+          this.copiedFrom = quote.quoteNumber;
+          this.form.controls.customer.setValue({ id: quote.customerId, name: quote.customerName, detail: null });
+          this.form.controls.notes.setValue(quote.notes ?? '');
+          quote.items.forEach((item, i) => this.addLine(products[i], item.quantity));
+          this.loading = false;
+          return;
+        }
         this.quote = quote;
         if (quote.status !== 'DRAFT') {
           this.loadError = `Le devis ${quote.quoteNumber} n'est plus un brouillon : il ne peut plus être modifié.`;

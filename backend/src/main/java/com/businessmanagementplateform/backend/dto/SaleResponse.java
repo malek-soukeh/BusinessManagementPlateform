@@ -29,6 +29,12 @@ public record SaleResponse(
         @Schema(nullable = true)
         BigDecimal cashReceived,
         @Schema(description = "Monnaie rendue.", nullable = true)
-        BigDecimal changeDue
+        BigDecimal changeDue,
+        @Schema(description = "Vente annulée : stock rendu et client remboursé.")
+        boolean cancelled,
+        @Schema(nullable = true)
+        Instant cancelledAt,
+        @Schema(nullable = true)
+        String cancelReason
 ) {
 }

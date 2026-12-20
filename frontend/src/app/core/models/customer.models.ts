@@ -4,7 +4,8 @@ export interface Customer {
   id: number;
   firstName: string;
   lastName: string;
-  email: string;
+  /** Optional: without it, no reminder can be sent. */
+  email: string | null;
   phone: string | null;
   address: string | null;
   company: string | null;
@@ -20,7 +21,7 @@ export interface Customer {
 export interface CustomerPayload {
   firstName: string;
   lastName: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   address: string | null;
   company: string | null;

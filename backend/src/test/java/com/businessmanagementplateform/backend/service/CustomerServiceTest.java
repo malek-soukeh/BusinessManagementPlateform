@@ -321,4 +321,14 @@ class CustomerServiceTest {
         assertThat(result.content()).hasSize(1);
         assertThat(result.content().get(0).email()).isEqualTo("ahmed@email.com");
     }
+
+    @Test
+    void create_acceptsACustomerWithoutEmail() {
+        when(customerRepository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        assertThat(customerService.create(new CreateCustomerRequest("Sami", "Trabelsi", " ", "20123456",
+                null, null, null, null)).email()).isNull();
+
+        org.mockito.Mockito.verify(customerRepository, org.mockito.Mockito.never()).existsByEmail(any());
+    }
 }

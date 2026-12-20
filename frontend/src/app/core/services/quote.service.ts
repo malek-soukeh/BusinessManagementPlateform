@@ -51,6 +51,11 @@ export class QuoteService {
     return this.http.patch<Quote>(`${this.url}/${id}/status`, { status });
   }
 
+  /** New validity date; an expired quote is open again, at the same prices. */
+  extend(id: number, validUntil: string): Observable<Quote> {
+    return this.http.post<Quote>(`${this.url}/${id}/extend`, { validUntil });
+  }
+
   /** Creates a pending order with the same lines and prices; the quote then points to it. */
   convert(id: number): Observable<Quote> {
     return this.http.post<Quote>(`${this.url}/${id}/convert`, {});

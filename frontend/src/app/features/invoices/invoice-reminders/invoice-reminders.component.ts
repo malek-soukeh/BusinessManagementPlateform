@@ -33,7 +33,8 @@ export class InvoiceRemindersComponent implements OnChanges {
   sendError: string | null = null;
 
   get canSend(): boolean {
-    return this.canManage && this.history !== null && this.history.emailEnabled && this.history.remindable;
+    return this.canManage && this.history !== null && this.history.emailEnabled && this.history.remindable
+      && this.history.recipient !== null;
   }
 
   /** Read again when the invoice changes (a payment may have settled it). */

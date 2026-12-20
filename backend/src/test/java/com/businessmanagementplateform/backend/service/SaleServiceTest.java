@@ -14,10 +14,13 @@ import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.Payment;
 import com.businessmanagementplateform.backend.entity.User;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
+import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.enums.SaleType;
 import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.InvalidRequestException;
+import com.businessmanagementplateform.backend.exception.ResourceNotFoundException;
 import com.businessmanagementplateform.backend.mapper.OrderMapper;
 import com.businessmanagementplateform.backend.mapper.SaleMapper;
 import com.businessmanagementplateform.backend.repository.CustomerRepository;
@@ -25,6 +28,7 @@ import com.businessmanagementplateform.backend.repository.InvoiceRepository;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.PaymentRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
+import com.businessmanagementplateform.backend.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -72,6 +76,8 @@ class SaleServiceTest {
     @Mock
     private PaymentRepository paymentRepository;
     @Mock
+    private UserRepository userRepository;
+    @Mock
     private OrderService orderService;
     @Mock
     private InvoiceService invoiceService;
@@ -93,7 +99,7 @@ class SaleServiceTest {
     @BeforeEach
     void setUp() {
         service = new SaleService(productRepository, orderRepository, customerRepository, invoiceRepository,
-                paymentRepository, orderService, invoiceService, paymentService, new SaleMapper(new OrderMapper()),
+                paymentRepository, userRepository, orderService, invoiceService, paymentService, new SaleMapper(new OrderMapper()),
                 new CompanyProperties("TechDistrib", null, null, null, null, null), CLOCK, STAMP);
     }
 
@@ -116,7 +122,7 @@ class SaleServiceTest {
         when(invoiceService.generate(any(CreateInvoiceRequest.class), eq(STAMP))).thenReturn(invoiceResponse);
         when(paymentService.record(eq(9L), any(CreatePaymentRequest.class), eq(CASHIER))).thenReturn(paymentResponse);
         when(paymentRepository.findById(4L)).thenReturn(Optional.of(payment));
-        when(invoiceRepository.findByOrderIdAndStatusNot(5L, InvoiceStatus.CANCELLED)).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.findFirstByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
         when(paymentRepository.findByInvoiceIdIn(List.of(9L))).thenReturn(List.of(payment));
         return payment;
     }
@@ -177,12 +183,51 @@ class SaleServiceTest {
     @Test
     void sell_sentTwice_answersTheFirstSale() {
         when(orderRepository.findByClientRequestId(REQUEST)).thenReturn(Optional.of(order));
-        when(invoiceRepository.findByOrderIdAndStatusNot(5L, InvoiceStatus.CANCELLED)).thenReturn(Optional.of(invoice));
+        when(invoiceRepository.findFirstByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
         when(paymentRepository.findByInvoiceIdIn(List.of(9L))).thenReturn(List.of());
 
         assertThat(service.sell(request(PaymentMethod.CASH, "120.000", null), CASHIER).invoiceNumber())
                 .isEqualTo("INV-2026-00009");
         verifyNoInteractions(orderService, invoiceService, paymentService);
+    }
+
+    // ---------- cancel ----------
+
+    private Payment givenSoldSale() {
+        when(invoiceRepository.findTopByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
+        order.setSaleType(SaleType.COUNTER);
+        order.setStatus(OrderStatus.DELIVERED);
+        Payment payment = Payment.builder().id(4L).invoice(invoice).amount(TOTAL).method(PaymentMethod.CASH).build();
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(userRepository.findByEmail("manager@techdistrib.tn")).thenReturn(Optional.of(new User()));
+        when(invoiceRepository.findFirstByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
+        when(paymentRepository.findByInvoiceIdIn(List.of(9L))).thenReturn(List.of(payment));
+        return payment;
+    }
+
+    @Test
+    void cancel_refundsThePaymentAndCancelsTheInvoice() {
+        Payment payment = givenSoldSale();
+
+        SaleResponse sale = service.cancel(5L, " Erreur de produit ", "manager@techdistrib.tn");
+
+        verify(orderService).cancelCounterSale(order, "manager@techdistrib.tn");
+        assertThat(payment.getRefundedAt()).isNotNull();
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.CANCELLED);
+        assertThat(sale.cancelled()).isTrue();
+        assertThat(sale.cancelReason()).isEqualTo("Erreur de produit");
+        assertThat(sale.cancelledAt()).isNotNull();
+    }
+
+    @Test
+    void cancel_isRefusedTwiceOrForANormalOrder() {
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        assertThatThrownBy(() -> service.cancel(5L, "X", CASHIER)).isInstanceOf(ResourceNotFoundException.class);
+
+        order.setSaleType(SaleType.COUNTER);
+        order.setStatus(OrderStatus.CANCELLED);
+        assertThatThrownBy(() -> service.cancel(5L, "X", CASHIER)).isInstanceOfSatisfying(ConflictException.class,
+                ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.SALE_ALREADY_CANCELLED));
     }
 
     @Test

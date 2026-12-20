@@ -25,6 +25,7 @@ public class InvoiceMapper {
                 invoice.getInvoiceNumber(),
                 order.getId(),
                 order.getOrderNumber(),
+                order.getStatus().name(),
                 order.getCustomer().getId(),
                 customerName(order.getCustomer()),
                 invoice.getIssueDate(),
@@ -35,6 +36,8 @@ public class InvoiceMapper {
                 invoice.getTaxRate(),
                 invoice.getStampDuty(),
                 invoice.getTotalAmount(),
+                invoice.getCreditedAmount(),
+                invoice.getRefundedAmount(),
                 paid,
                 remaining(invoice, paid),
                 invoice.getStatus().name(),
@@ -72,15 +75,15 @@ public class InvoiceMapper {
                 item.getProduct().getName(),
                 item.getQuantity(),
                 item.getUnitPrice(),
-                item.getSubtotal());
+                item.getSubtotal(), item.getReturnedQuantity());
     }
 
-    /** Total minus the payments, never negative; nothing is left to pay on a cancelled invoice. */
+    /** Total minus the credit notes and the payments, never negative; nothing is left to pay on a cancelled invoice. */
     private BigDecimal remaining(Invoice invoice, BigDecimal paid) {
         if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
             return money(BigDecimal.ZERO);
         }
-        return money(invoice.getTotalAmount().subtract(paid).max(BigDecimal.ZERO));
+        return money(invoice.getNetTotal().subtract(paid).max(BigDecimal.ZERO));
     }
 
     private BigDecimal money(BigDecimal value) {

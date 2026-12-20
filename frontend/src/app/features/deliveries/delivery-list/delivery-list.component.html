@@ -36,6 +36,11 @@
         <span class="status-chip tone-danger late" *ngIf="isLate(delivery)">En retard</span>
       </header>
 
+      <p class="failure" *ngIf="hasFailed(delivery)">
+        <strong>À replanifier : {{ failureLabel(delivery) }}</strong>
+        {{ delivery.failedAt | date: 'dd/MM/yyyy HH:mm' }} · {{ delivery.failedAttempts }} échec(s)<ng-container *ngIf="delivery.failureNote"> · {{ delivery.failureNote }}</ng-container>
+      </p>
+
       <p class="customer">
         {{ delivery.customerName }}<span class="muted" *ngIf="delivery.customerCompany"> · {{ delivery.customerCompany }}</span>
       </p>
@@ -69,6 +74,10 @@
           *ngIf="delivery.status === 'SHIPPED'" mat-flat-button color="primary" type="button" class="action complete"
           [disabled]="busyId !== null" (click)="complete(delivery)"
         ><mat-icon>task_alt</mat-icon>Marquer livrée</button>
+        <button
+          *ngIf="delivery.status === 'SHIPPED'" mat-button type="button" class="fail"
+          [disabled]="busyId !== null" (click)="fail(delivery)"
+        >Livraison impossible</button>
       </ng-container>
     </article>
   </div>

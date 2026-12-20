@@ -16,6 +16,7 @@ import { extractErrorMessage } from '../../../core/utils/http-error.util';
 import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ExtendQuoteDialogComponent } from '../extend-quote-dialog/extend-quote-dialog.component';
 
 /** The normal path of a quote; a refused or expired quote leaves it. */
 const WORKFLOW: QuoteStatus[] = ['DRAFT', 'SENT', 'ACCEPTED', 'CONVERTED'];
@@ -77,6 +78,11 @@ export class QuoteDetailComponent implements OnInit {
 
   get canConvert(): boolean {
     return this.quote !== null && CONVERTIBLE_QUOTE_STATUSES.includes(this.quote.status) && !this.outdated;
+  }
+
+  /** Expired, or about to be: a new date opens it again. */
+  get canExtend(): boolean {
+    return this.outdated || this.quote?.status === 'EXPIRED';
   }
 
   get canEdit(): boolean {
@@ -157,6 +163,23 @@ export class QuoteDetailComponent implements OnInit {
             'OK', { duration: 4000 });
         },
         error: (error: unknown) => this.fail(error, 'Changement de statut impossible.')
+      });
+  }
+
+  extend(): void {
+    if (!this.quote) {
+      return;
+    }
+    this.dialog
+      .open<ExtendQuoteDialogComponent, Quote, Quote>(ExtendQuoteDialogComponent, {
+        data: this.quote, width: '440px', maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter((extended): extended is Quote => !!extended))
+      .subscribe(extended => {
+        this.quote = extended;
+        this.actionError = null;
+        this.snackBar.open(`Devis ${extended.quoteNumber} prolongé.`, 'OK', { duration: 4000 });
       });
   }
 

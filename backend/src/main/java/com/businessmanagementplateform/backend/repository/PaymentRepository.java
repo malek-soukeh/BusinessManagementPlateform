@@ -12,16 +12,23 @@ import java.util.List;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     /** Sum of the payments of an invoice, or null when there is none. */
-    @Query("select sum(p.amount) from Payment p where p.invoice.id = :invoiceId")
+    @Query("select sum(p.amount) from Payment p where p.invoice.id = :invoiceId and p.refundedAt is null")
     BigDecimal sumAmountByInvoiceId(@Param("invoiceId") Long invoiceId);
 
     /** Sum of the payments received since the given instant, or null when there is none. */
-    @Query("select sum(p.amount) from Payment p where p.paymentDate >= :from")
+    @Query("select sum(p.amount) from Payment p where p.paymentDate >= :from and p.refundedAt is null")
     BigDecimal sumAmountSince(@Param("from") java.time.Instant from);
 
     /** Sum of every payment, or null when there is none. */
-    @Query("select sum(p.amount) from Payment p")
+    @Query("select sum(p.amount) from Payment p where p.refundedAt is null")
     BigDecimal sumAllAmounts();
+
+    /** Money given back with credit notes, or null when there is none. */
+    @Query("select sum(c.refundAmount) from CreditNote c")
+    BigDecimal sumRefunds();
+
+    @Query("select sum(c.refundAmount) from CreditNote c where c.createdAt >= :from")
+    BigDecimal sumRefundsSince(@Param("from") java.time.Instant from);
 
     List<Payment> findByInvoiceIdIn(Collection<Long> invoiceIds);
 
@@ -31,7 +38,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("select i.order.customer.id as customerId, i.dueDate as dueDate, max(p.paymentDate) as paidAt "
             + "from Payment p join p.invoice i "
             + "where i.status = com.businessmanagementplateform.backend.enums.InvoiceStatus.PAID "
-            + "and i.order.customer.id in :customerIds "
+            + "and p.refundedAt is null and i.order.customer.id in :customerIds "
             + "group by i.order.customer.id, i.id, i.dueDate")
     List<PaidInvoiceRow> findPaidInvoicesByCustomers(@Param("customerIds") Collection<Long> customerIds);
 
@@ -40,6 +47,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
      * An invoice without payment is absent from the result.
      */
     @Query("select p.invoice.id as invoiceId, sum(p.amount) as paidAmount from Payment p "
-            + "where p.invoice.id in :invoiceIds group by p.invoice.id")
+            + "where p.invoice.id in :invoiceIds and p.refundedAt is null group by p.invoice.id")
     List<InvoicePaidAmount> sumAmountByInvoiceIds(@Param("invoiceIds") Collection<Long> invoiceIds);
 }

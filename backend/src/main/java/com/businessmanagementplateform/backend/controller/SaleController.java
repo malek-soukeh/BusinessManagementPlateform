@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.controller;
 
+import com.businessmanagementplateform.backend.dto.CancelSaleRequest;
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
 import com.businessmanagementplateform.backend.dto.PageResponse;
 import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
@@ -15,6 +16,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,6 +43,14 @@ public class SaleController {
                     + "Si une étape est refusée, rien n'est enregistré.")
     public SaleResponse sell(@Valid @RequestBody CreateSaleRequest request) {
         return saleService.sell(request, currentUser.email());
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @Operation(summary = "Annuler une vente",
+            description = "Le stock est rendu, la facture annulée et le paiement marqué remboursé.")
+    public SaleResponse cancel(@PathVariable Long id, @Valid @RequestBody CancelSaleRequest request) {
+        return saleService.cancel(id, request.reason(), currentUser.email());
     }
 
     @GetMapping

@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { Courier, Delivery, DeliveryPayload } from '../models/delivery.models';
+import { Courier, Delivery, DeliveryFailureReason, DeliveryPayload } from '../models/delivery.models';
 import { Page } from '../models/page.models';
 
 /**
@@ -30,6 +30,16 @@ export class DeliveryService {
   /** The goods were received: the order becomes delivered. */
   complete(id: number, recipientName: string): Observable<Delivery> {
     return this.http.post<Delivery>(`${this.url}/${id}/complete`, { recipientName });
+  }
+
+  /** The goods come back: the order is confirmed again, to be planned again or cancelled. */
+  fail(id: number, reason: DeliveryFailureReason, note: string | null): Observable<Delivery> {
+    return this.http.post<Delivery>(`${this.url}/${id}/fail`, { reason, note });
+  }
+
+  /** Same, reported by a manager for a shipped order, with or without a courier. */
+  failByManager(orderId: number, reason: DeliveryFailureReason, note: string | null): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/orders/${orderId}/delivery-failure`, { reason, note });
   }
 
   couriers(): Observable<Courier[]> {

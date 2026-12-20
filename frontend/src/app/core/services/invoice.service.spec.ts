@@ -2,7 +2,7 @@ import { HttpClientTestingModule, HttpTestingController } from '@angular/common/
 import { TestBed } from '@angular/core/testing';
 
 import { environment } from '../../../environments/environment';
-import { InvoiceSummary, canCancelInvoice, daysOverdue, todayIso } from '../models/invoice.models';
+import { Invoice, InvoiceSummary, canCancelInvoice, daysOverdue, returnAmounts, todayIso } from '../models/invoice.models';
 import { InvoiceService } from './invoice.service';
 
 describe('InvoiceService', () => {
@@ -114,6 +114,31 @@ describe('InvoiceService', () => {
 });
 
 describe('invoice rules', () => {
+  /** 3 units at 10, 1 of discount: 29 + 5.51 of VAT + 1 of stamp duty. */
+  const invoice = {
+    subtotal: 30, discount: 1, taxAmount: 5.51, stampDuty: 1, totalAmount: 35.51, paidAmount: 0,
+    creditedAmount: 0, refundedAmount: 0, items: [{ id: 1, unitPrice: 10, quantity: 3, returnedQuantity: 0 }]
+  } as Invoice;
+
+  it('computes what a return credits and gives back, like the API', () => {
+    expect(returnAmounts(invoice, {})).toEqual({ credit: 0, refund: 0 });
+    // 10 - 0.333 of discount + 1.836 of VAT.
+    expect(returnAmounts(invoice, { 1: 1 })).toEqual({ credit: 11.503, refund: 0 });
+    expect(returnAmounts({ ...invoice, paidAmount: 35.51 }, { 1: 1 })).toEqual({ credit: 11.503, refund: 11.503 });
+    // Partly paid: only what exceeds the new total.
+    expect(returnAmounts({ ...invoice, paidAmount: 30 }, { 1: 1 })).toEqual({ credit: 11.503, refund: 5.993 });
+  });
+
+  it('credits all that is left, stamp duty included, with the last units', () => {
+    const started = { ...invoice, creditedAmount: 11.503, items: [{ ...invoice.items[0], returnedQuantity: 1 }] };
+
+    expect(returnAmounts(started, { 1: 2 })).toEqual({ credit: 24.007, refund: 0 });
+  });
+
+  it('does not cancel an invoice that has a credit note', () => {
+    expect(canCancelInvoice({ status: 'ISSUED', paymentStatus: 'UNPAID', creditedAmount: 5 })).toBeFalse();
+  });
+
   it('allows cancelling an issued or overdue invoice without payment only', () => {
     expect(canCancelInvoice({ status: 'ISSUED', paymentStatus: 'UNPAID' })).toBeTrue();
     expect(canCancelInvoice({ status: 'OVERDUE', paymentStatus: 'UNPAID' })).toBeTrue();

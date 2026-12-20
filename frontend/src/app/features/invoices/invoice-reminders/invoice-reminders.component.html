@@ -30,6 +30,11 @@
       L'envoi d'e-mails n'est pas configuré sur le serveur : aucune relance ne peut partir pour l'instant.
     </p>
 
+    <p class="notice" role="status" *ngIf="history.recipient === null && history.remindable">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      Ce client n'a pas d'e-mail : ajoutez-le sur sa fiche pour pouvoir le relancer.
+    </p>
+
     <p class="action-error" role="alert" *ngIf="sendError">{{ sendError }}</p>
 
     <ul class="compact-list" *ngIf="history.reminders.length">

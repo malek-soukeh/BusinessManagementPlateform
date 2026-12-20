@@ -60,6 +60,7 @@ public class OrderService {
     private final StockService stockService;
     private final InvoiceRepository invoiceRepository;
     private final DeliveryRepository deliveryRepository;
+    private final InvoiceService invoiceService;
     private final OrderMapper orderMapper;
 
     /** A line whose price is already decided (null: the current selling price of the product). */
@@ -169,7 +170,40 @@ public class OrderService {
 
         order.setStatus(newStatus);
         stampDelivery(order);
-        return orderMapper.toResponse(orderRepository.saveAndFlush(order));
+        Order saved = orderRepository.saveAndFlush(order);
+        invoiceService.generateAutomatically(saved);
+        return orderMapper.toResponse(saved);
+    }
+
+    /**
+     * The goods of a shipped order come back undelivered: the order is CONFIRMED again, its stock still taken,
+     * until the delivery is planned again or the order cancelled (which gives the stock back).
+     */
+    @Transactional
+    public void returnToConfirmed(Long id) {
+        Order order = getOrderForUpdate(id);
+        if (order.getStatus() != OrderStatus.SHIPPED) {
+            throw new ConflictException(ErrorCode.INVALID_ORDER_TRANSITION,
+                    "Cannot change order status from " + order.getStatus() + " to " + OrderStatus.CONFIRMED);
+        }
+        order.setStatus(OrderStatus.CONFIRMED);
+        orderRepository.saveAndFlush(order);
+    }
+
+    /** Cancels a sale at the counter: the customer brought the goods back, they return to the stock. */
+    @Transactional
+    public void cancelCounterSale(Order order, String userEmail) {
+        moveStock(order, userEmail, 1, StockMovementReason.ORDER_CANCELLED);
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.saveAndFlush(order);
+    }
+
+    /** Puts goods brought back by the customer in the stock again: quantity per product id. */
+    @Transactional
+    public void restock(Order order, Map<Long, Integer> quantities, String note, User user) {
+        productRepository.findAllByIdForUpdate(quantities.keySet().stream().sorted().toList())
+                .forEach(product -> stockService.applyOrderMovement(product, quantities.get(product.getId()),
+                        StockMovementReason.CUSTOMER_RETURN, order.getId(), note, user));
     }
 
     @Transactional(readOnly = true)

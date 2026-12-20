@@ -101,6 +101,13 @@ statut dans `details` (`status=CONFIRMED`). La table est en ajout seul.
 | D8 | Prix unitaire figé dans `order_items` | Les anciennes commandes ne changent pas si le prix évolue |
 | D29 | Modifier une commande en attente garde le prix des produits déjà présents ; seul un produit ajouté prend le prix du catalogue | Le client paie le prix convenu, notamment celui de son devis |
 | D30 | Un devis accepté à temps reste transformable après sa date de validité | La date limite la réponse du client, pas l'exécution de son accord |
+| D33 | Facture créée automatiquement à la livraison (`INVOICE_AUTOMATIC`), jamais en double | Aucune commande livrée oubliée ; réglable par entreprise |
+| D34 | Échec de livraison : la commande revient à `CONFIRMED`, stock toujours pris, avec le motif | Le responsable replanifie, ou annule et le stock est rendu |
+| D35 | Annulation d'une vente en caisse (ADMIN, MANAGER) : stock rendu, facture annulée, paiement conservé et marqué remboursé (exclu de tous les totaux) | Rien n'est effacé, les totaux restent justes |
+| D36 | Retour après livraison : avoir `AV-AAAA-NNNNN` sur la facture (jamais modifiée), stock remis ou non, remboursement de la seule part déjà payée ; le dernier retour solde la facture, timbre compris | Un total net juste partout : `invoices.credited_amount`, `refunded_amount` |
+| D37 | Un paiement saisi par erreur est annulé avec un motif, jamais supprimé ; refusé pour une vente en caisse ou après un remboursement | La facture redevient à payer, l'historique reste |
+| D38 | Les rapports déduisent les avoirs à la date de la facture d'origine | Le chiffre d'une période peut baisser après un retour |
+| D39 | Devis prolongeable (un devis expiré redevient envoyé) et duplicable aux prix actuels ; e-mail du client facultatif ; échec de livraison aussi signalable par un responsable | Aucune impasse dans les cas courants |
 | D32 | Vente en caisse (`POST /api/sales`) : commande livrée, stock, facture et paiement en une transaction ; `client_request_id` unique ; total affiché comparé à celui du serveur | Aucune vente à moitié enregistrée, aucun doublon après un double clic ou une coupure, aucun prix différent de celui annoncé |
 | D31 | Rôle `COURIER` (livreur) et table `deliveries` (une par commande) ; l'avancement reste le statut de la commande | Une seule vérité pour le statut ; le livreur ne voit que ses livraisons, sans aucun montant |
 | D20 | Journal d'audit alimenté par un intercepteur HTTP | Aucune ligne d'audit à écrire dans chaque service, rien n'est oublié |

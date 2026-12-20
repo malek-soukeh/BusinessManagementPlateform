@@ -23,6 +23,11 @@ export class PaymentService {
     return this.http.post<Payment>(this.url(invoiceId), payload);
   }
 
+  /** For a payment recorded by mistake: it is kept with the reason, but no longer counts. */
+  cancel(invoiceId: number, paymentId: number, reason: string): Observable<Payment> {
+    return this.http.post<Payment>(`${this.url(invoiceId)}/${paymentId}/cancel`, { reason });
+  }
+
   private url(invoiceId: number): string {
     return `${environment.apiUrl}/invoices/${invoiceId}/payments`;
   }

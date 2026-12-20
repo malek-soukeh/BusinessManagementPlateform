@@ -13,6 +13,7 @@ import com.businessmanagementplateform.backend.repository.CategoryRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
 import com.businessmanagementplateform.backend.repository.RoleRepository;
 import com.businessmanagementplateform.backend.repository.UserRepository;
+import com.businessmanagementplateform.backend.service.InvoiceService;
 import com.businessmanagementplateform.backend.service.PaymentService;
 import com.businessmanagementplateform.backend.service.SaleService;
 import org.junit.jupiter.api.AfterEach;
@@ -44,6 +45,8 @@ class SaleFlowTest {
 
     @Autowired
     private SaleService sales;
+    @Autowired
+    private InvoiceService invoices;
     @MockitoSpyBean
     private PaymentService payments;
     @Autowired
@@ -131,6 +134,23 @@ class SaleFlowTest {
                     assertThat(listed.method()).isEqualTo("CASH");
                 });
         assertThat(sales.findAll("nobody@test.tn", PageRequest.of(0, 20)).content()).isEmpty();
+    }
+
+    @Test
+    @Transactional
+    void aCancelledSaleGivesBackTheStockAndTheMoney() {
+        SaleResponse sale = sales.sell(request(UUID.randomUUID(), 3, total(3)), cashier.getEmail());
+        BigDecimal collected = payments.findByInvoice(sale.invoiceId(), null).get(0).amount();
+        assertThat(collected).isEqualByComparingTo(total(3));
+
+        SaleResponse cancelled = sales.cancel(sale.id(), "Erreur", cashier.getEmail());
+
+        assertThat(cancelled.cancelled()).isTrue();
+        products.flush();
+        assertThat(stock()).isEqualTo(10);
+        assertThat(invoices.paidAmount(sale.invoiceId())).isZero();
+        assertThatThrownBy(() -> sales.cancel(sale.id(), "Erreur", cashier.getEmail()))
+                .isInstanceOf(ConflictException.class);
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.OrderItem;
 import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.entity.User;
+import com.businessmanagementplateform.backend.enums.InvoiceAutomation;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
@@ -78,7 +79,8 @@ class InvoiceServiceTest {
 
     private InvoiceService service(String stampDuty) {
         return new InvoiceService(invoiceRepository, orderRepository, paymentRepository,
-                new InvoiceMapper(), CLOCK, new BigDecimal("19"), new BigDecimal(stampDuty), 30);
+                new InvoiceMapper(), CLOCK, new BigDecimal("19"), new BigDecimal(stampDuty), 30,
+                InvoiceAutomation.DELIVERED);
     }
 
     private Order order(OrderStatus status, String total) {
@@ -105,6 +107,25 @@ class InvoiceServiceTest {
 
         assertThat(response.stampDuty()).isEqualByComparingTo("0");
         assertThat(response.totalAmount()).isEqualByComparingTo("119.000");
+    }
+
+    @Test
+    void generateAutomatically_invoicesADeliveredOrder() {
+        givenOrder(OrderStatus.DELIVERED, "100.000");
+        givenSuccessfulSave();
+
+        invoiceService.generateAutomatically(order(OrderStatus.DELIVERED, "100.000"));
+
+        verify(invoiceRepository).saveAndFlush(any(Invoice.class));
+    }
+
+    @Test
+    void generateAutomatically_doesNothingAtAnotherStatusOrWhenAlreadyInvoiced() {
+        invoiceService.generateAutomatically(order(OrderStatus.CONFIRMED, "100.000"));
+        when(invoiceRepository.existsByOrderIdAndStatusNot(5L, InvoiceStatus.CANCELLED)).thenReturn(true);
+        invoiceService.generateAutomatically(order(OrderStatus.DELIVERED, "100.000"));
+
+        verifyNothingSaved();
     }
 
     private void givenSuccessfulSave() {

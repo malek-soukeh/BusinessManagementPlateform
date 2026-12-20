@@ -6,6 +6,17 @@
 .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .number { margin-right: auto; font-variant-numeric: tabular-nums; }
 .customer { margin: 0; font-size: 16px; font-weight: 600; }
+
+.failure {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--app-warning-soft);
+  font-size: 13px;
+
+  strong { display: block; color: var(--app-warning); }
+}
+
 .muted { font-size: 13px; font-weight: 400; color: var(--app-muted); }
 
 .line {

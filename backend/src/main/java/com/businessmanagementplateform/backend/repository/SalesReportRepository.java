@@ -23,7 +23,7 @@ public interface SalesReportRepository extends Repository<Invoice, Long> {
 
     /** Issued invoices grouped by issue date. */
     @Query("""
-            select new com.businessmanagementplateform.backend.dto.DailySalesRow(i.issueDate, count(i), sum(i.totalAmount))
+            select new com.businessmanagementplateform.backend.dto.DailySalesRow(i.issueDate, count(i), sum(i.totalAmount - i.creditedAmount))
             from Invoice i
             where i.status in :statuses and i.issueDate between :from and :to
             group by i.issueDate
@@ -38,7 +38,8 @@ public interface SalesReportRepository extends Repository<Invoice, Long> {
      */
     @Query("""
             select new com.businessmanagementplateform.backend.dto.ProductSalesResponse(
-                p.id, p.reference, p.name, sum(oi.quantity), sum(oi.subtotal))
+                p.id, p.reference, p.name, sum(oi.quantity - oi.returnedQuantity),
+                sum(oi.subtotal - oi.unitPrice * oi.returnedQuantity))
             from OrderItem oi
             join oi.product p
             join oi.order o
@@ -54,7 +55,7 @@ public interface SalesReportRepository extends Repository<Invoice, Long> {
     /** Totals of the issued invoices per customer. */
     @Query("""
             select new com.businessmanagementplateform.backend.dto.CustomerSalesResponse(
-                c.id, concat(c.firstName, ' ', c.lastName), c.company, count(i), sum(i.totalAmount))
+                c.id, concat(c.firstName, ' ', c.lastName), c.company, count(i), sum(i.totalAmount - i.creditedAmount))
             from Invoice i
             join i.order o
             join o.customer c

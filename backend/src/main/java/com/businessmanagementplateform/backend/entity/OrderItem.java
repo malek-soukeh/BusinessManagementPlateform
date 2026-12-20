@@ -34,4 +34,9 @@ public class OrderItem {
 
     @Column(nullable = false, precision = 14, scale = 3)
     private BigDecimal subtotal;
+
+    /** Units credited after the delivery (V22). */
+    @Column(name = "returned_quantity", nullable = false)
+    @Builder.Default
+    private Integer returnedQuantity = 0;
 }

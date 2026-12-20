@@ -70,7 +70,7 @@ public class QuoteMapper {
                 item.getProduct().getName(),
                 item.getQuantity(),
                 item.getUnitPrice(),
-                item.getSubtotal());
+                item.getSubtotal(), 0);
     }
 
     private String customerName(Customer customer) {

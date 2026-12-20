@@ -55,6 +55,7 @@ public enum ErrorCode {
     /** The total shown to the customer is not the one of the API (a price changed meanwhile). */
     SALE_TOTAL_CHANGED,
     CASH_RECEIVED_TOO_LOW,
+    SALE_ALREADY_CANCELLED,
 
     // ----- Quotes -----
     DUPLICATE_QUOTE_PRODUCT,
@@ -66,6 +67,8 @@ public enum ErrorCode {
     /** The validity date of the quote is past. */
     QUOTE_EXPIRED,
     QUOTE_VALIDITY_BEFORE_ISSUE_DATE,
+    /** An accepted, refused or converted quote has no validity to extend. */
+    QUOTE_NOT_EXTENDABLE,
 
     // ----- Invoices and payments -----
     ORDER_NOT_INVOICEABLE,
@@ -77,10 +80,23 @@ public enum ErrorCode {
     INVOICE_NOT_PAYABLE,
     PAYMENT_EXCEEDS_REMAINING,
     PAYMENT_BEFORE_INVOICE,
+    PAYMENT_ALREADY_CANCELLED,
+    /** The payment of a sale at the counter goes with the sale: the sale is cancelled instead. */
+    PAYMENT_OF_COUNTER_SALE,
+    /** A credit note already gave money back on this invoice. */
+    INVOICE_HAS_REFUNDS,
+
+    // ----- Credit notes -----
+    INVOICE_HAS_CREDIT_NOTES,
+    /** Only an active invoice whose order was delivered can be credited. */
+    INVOICE_NOT_CREDITABLE,
+    RETURN_QUANTITY_TOO_HIGH,
+    REFUND_METHOD_REQUIRED,
 
     // ----- Payment reminders -----
     /** Only an issued or overdue invoice with something left to pay can be reminded. */
     INVOICE_NOT_REMINDABLE,
+    CUSTOMER_WITHOUT_EMAIL,
     /** No mail server is configured: no e-mail can be sent. */
     MAIL_NOT_CONFIGURED,
 

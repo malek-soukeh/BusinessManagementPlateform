@@ -27,6 +27,9 @@ export interface Payment {
   /** Email of the user who recorded the payment. */
   createdBy: string;
   createdAt: string;
+  /** Cancelled (recorded by mistake, or sale cancelled): the payment is kept but no longer counts. */
+  refundedAt?: string | null;
+  refundReason?: string | null;
 }
 
 /** Body of POST /api/invoices/{id}/payments. */

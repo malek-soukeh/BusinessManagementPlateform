@@ -1,5 +1,7 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.enums.SaleType;
+import java.time.LocalDate;
 import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.PaymentResponse;
 import com.businessmanagementplateform.backend.entity.Invoice;
@@ -50,7 +52,7 @@ public class PaymentService {
         }
 
         BigDecimal amount = request.amount().setScale(3, RoundingMode.HALF_UP);
-        BigDecimal remaining = invoice.getTotalAmount().subtract(paidAmount(invoiceId));
+        BigDecimal remaining = invoice.getNetTotal().subtract(paidAmount(invoiceId));
         if (amount.compareTo(remaining) > 0) {
             throw new ConflictException(ErrorCode.PAYMENT_EXCEEDS_REMAINING, "Payment exceeds the remaining balance: " + remaining
                     + " left on invoice " + invoice.getInvoiceNumber());
@@ -81,6 +83,42 @@ public class PaymentService {
         }
         invoiceRepository.saveAndFlush(invoice);
 
+        return paymentMapper.toResponse(payment);
+    }
+
+    /**
+     * Corrects a payment recorded by mistake: it is kept, marked as cancelled with the reason, and no longer
+     * counts. The invoice can be paid (or cancelled) again.
+     */
+    @Transactional
+    public PaymentResponse cancel(Long invoiceId, Long paymentId, String reason, String userEmail) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found with id " + invoiceId));
+        Payment payment = paymentRepository.findById(paymentId)
+                .filter(found -> found.getInvoice().getId().equals(invoiceId))
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id " + paymentId));
+
+        if (payment.getRefundedAt() != null) {
+            throw new ConflictException(ErrorCode.PAYMENT_ALREADY_CANCELLED, "The payment is already cancelled");
+        }
+        if (invoice.getOrder().getSaleType() == SaleType.COUNTER) {
+            throw new ConflictException(ErrorCode.PAYMENT_OF_COUNTER_SALE,
+                    "The payment of a counter sale cannot be cancelled: cancel the sale");
+        }
+        if (invoice.getRefundedAmount().signum() > 0) {
+            throw new ConflictException(ErrorCode.INVOICE_HAS_REFUNDS,
+                    "A credit note already gave money back on invoice " + invoice.getInvoiceNumber());
+        }
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        payment.setRefundedAt(Instant.now(clock));
+        payment.setRefundedBy(user);
+        payment.setRefundReason(reason.trim());
+        paymentRepository.saveAndFlush(payment);
+
+        invoice.refreshPaymentState(paidAmount(invoiceId), LocalDate.now(clock));
+        invoiceRepository.saveAndFlush(invoice);
         return paymentMapper.toResponse(payment);
     }
 

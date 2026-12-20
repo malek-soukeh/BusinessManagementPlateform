@@ -6,5 +6,15 @@
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 16px; margin: 0; }
 dt { font-size: 12px; color: var(--app-muted); }
 dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.failure {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--app-warning-soft);
+  font-size: 14px;
+
+  strong { display: block; color: var(--app-warning); }
+}
+
 .courier { font-weight: 600; }
 .note { white-space: pre-line; }

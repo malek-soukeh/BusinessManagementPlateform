@@ -37,6 +37,11 @@ describe('SaleService', () => {
     http.expectOne(`${url}/customers?q=sa%20mi`);
   });
 
+  it('cancels a sale', () => {
+    service.cancel(7, 'Erreur').subscribe();
+    expect(http.expectOne(`${url}/7/cancel`).request.body).toEqual({ reason: 'Erreur' });
+  });
+
   it('has its refusals in French', () => {
     expect(translateApiError('SALE_TOTAL_CHANGED', 'The total of the sale is 12.000, not 11.000')).toContain('prix a changé');
     expect(translateApiError('CASH_RECEIVED_TOO_LOW', 'The cash received is less than the total: 12.000')).toContain('inférieur');

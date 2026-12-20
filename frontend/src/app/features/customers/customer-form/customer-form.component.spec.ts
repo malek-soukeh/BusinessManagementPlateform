@@ -54,7 +54,7 @@ describe('CustomerFormComponent', () => {
 
     expect(service.create).not.toHaveBeenCalled();
     expect(component.form.controls.firstName.touched).toBeTrue();
-    expect(component.form.controls.email.touched).toBeTrue();
+    expect(component.form.controls.lastName.touched).toBeTrue();
   });
 
   it('creates a customer, turning blank optional fields into null', () => {
@@ -69,6 +69,16 @@ describe('CustomerFormComponent', () => {
       phone: null, address: null, company: null, taxNumber: null, creditLimit: null
     });
     expect(router.navigate).toHaveBeenCalledWith(['/customers']);
+  });
+
+  it('creates a customer without email', () => {
+    service.create.and.returnValue(of({} as Customer));
+    const component = create().componentInstance;
+    component.form.patchValue({ firstName: 'Sami', lastName: 'Trabelsi', phone: '20123456' });
+
+    component.submit();
+
+    expect(service.create.calls.mostRecent().args[0].email).toBeNull();
   });
 
   it('shows a duplicate email under the email field', () => {

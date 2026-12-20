@@ -27,8 +27,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     /** True when the order has an invoice other than the given status (an order may have several cancelled ones). */
     boolean existsByOrderIdAndStatusNot(Long orderId, InvoiceStatus status);
 
-    /** The active invoice of an order (status CANCELLED given), if any. */
-    Optional<Invoice> findByOrderIdAndStatusNot(Long orderId, InvoiceStatus status);
+    /** The last invoice of an order, cancelled or not: a sale at the counter has exactly one. */
+    Optional<Invoice> findFirstByOrderIdOrderByIdDesc(Long orderId);
+
+    /** Same, locked against a credit note being made at the same time (cancellation of a sale). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Invoice> findTopByOrderIdOrderByIdDesc(Long orderId);
 
     List<Invoice> findByStatusAndDueDateBefore(InvoiceStatus status, LocalDate date);
 
@@ -45,7 +49,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     List<Invoice> findByStatusIn(Collection<InvoiceStatus> statuses);
 
     /** The invoices of the given statuses of several customers, with their total and due date. */
-    @Query("select i.order.customer.id as customerId, i.id as invoiceId, i.totalAmount as totalAmount, "
+    @Query("select i.order.customer.id as customerId, i.id as invoiceId, (i.totalAmount - i.creditedAmount) as totalAmount, "
             + "i.dueDate as dueDate from Invoice i "
             + "where i.status in :statuses and i.order.customer.id in :customerIds")
     List<OpenInvoiceRow> findByCustomers(@Param("statuses") Collection<InvoiceStatus> statuses,
@@ -53,8 +57,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
 
     long countByStatusAndOrder_CreatedBy_EmailIgnoreCase(InvoiceStatus status, String email);
 
-    /** Sum of the invoice totals for the given statuses, or null when there is none. */
-    @Query("select sum(i.totalAmount) from Invoice i where i.status in :statuses")
+    /** Sum of the invoice totals, less their credit notes, for the given statuses, or null when there is none. */
+    @Query("select sum(i.totalAmount - i.creditedAmount) from Invoice i where i.status in :statuses")
     BigDecimal sumTotalByStatusIn(@Param("statuses") Collection<InvoiceStatus> statuses);
 
     @Override

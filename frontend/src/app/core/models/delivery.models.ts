@@ -15,6 +15,15 @@ export const DELIVERY_STATUS_TONES: Record<DeliveryStatus, string> = {
   CANCELLED: 'muted'
 };
 
+export type DeliveryFailureReason = 'CUSTOMER_ABSENT' | 'REFUSED' | 'WRONG_ADDRESS' | 'OTHER';
+
+export const DELIVERY_FAILURE_LABELS: Record<DeliveryFailureReason, string> = {
+  CUSTOMER_ABSENT: 'Client absent',
+  REFUSED: 'Marchandise refusée',
+  WRONG_ADDRESS: 'Adresse introuvable',
+  OTHER: 'Autre raison'
+};
+
 export interface DeliveryItem {
   productReference: string;
   productName: string;
@@ -41,6 +50,11 @@ export interface Delivery {
   deliveredAt: string | null;
   /** Who received the goods. */
   recipientName: string | null;
+  failedAttempts: number;
+  /** Last failure, cleared once the delivery is planned or started again. */
+  failedAt: string | null;
+  failureReason: DeliveryFailureReason | null;
+  failureNote: string | null;
   items: DeliveryItem[];
 }
 

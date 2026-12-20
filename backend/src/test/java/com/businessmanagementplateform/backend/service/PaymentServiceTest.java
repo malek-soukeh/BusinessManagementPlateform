@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.enums.SaleType;
 import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.PaymentResponse;
 import com.businessmanagementplateform.backend.entity.Invoice;
@@ -95,6 +96,63 @@ class PaymentServiceTest {
 
     private CreatePaymentRequest request(String amount) {
         return new CreatePaymentRequest(new BigDecimal(amount), PaymentMethod.CASH, null);
+    }
+
+    // ---------- cancel ----------
+
+    private Payment givenPayment(Invoice invoice) {
+        Payment payment = Payment.builder().id(4L).invoice(invoice).amount(new BigDecimal("119.000"))
+                .method(PaymentMethod.CASH).createdBy(user()).build();
+        when(invoiceRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(invoice));
+        when(paymentRepository.findById(4L)).thenReturn(Optional.of(payment));
+        return payment;
+    }
+
+    @Test
+    void cancel_keepsThePaymentAndReopensTheInvoice() {
+        Invoice invoice = invoice(InvoiceStatus.PAID, PaymentStatus.PAID);
+        Payment payment = givenPayment(invoice);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user()));
+        when(paymentRepository.sumAmountByInvoiceId(9L)).thenReturn(null);
+
+        PaymentResponse response = paymentService.cancel(9L, 4L, " Mauvais montant ", EMAIL);
+
+        assertThat(response.refundReason()).isEqualTo("Mauvais montant");
+        assertThat(payment.getRefundedAt()).isEqualTo(CLOCK.instant());
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.ISSUED);
+        assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
+    }
+
+    @Test
+    void cancel_reopensALateInvoiceAsOverdue_andPartlyPaidWhenAnotherPaymentRemains() {
+        Invoice invoice = invoice(InvoiceStatus.PAID, PaymentStatus.PAID);
+        invoice.setDueDate(TODAY.minusDays(1));
+        givenPayment(invoice);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user()));
+        when(paymentRepository.sumAmountByInvoiceId(9L)).thenReturn(new BigDecimal("10.000"));
+
+        paymentService.cancel(9L, 4L, "Erreur", EMAIL);
+
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
+        assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.PARTIALLY_PAID);
+    }
+
+    @Test
+    void cancel_isRefusedTwice_forACounterSale_andAfterARefund() {
+        Invoice invoice = invoice(InvoiceStatus.PAID, PaymentStatus.PAID);
+        Payment payment = givenPayment(invoice);
+
+        invoice.setRefundedAmount(BigDecimal.TEN);
+        assertCancelRefused(ErrorCode.INVOICE_HAS_REFUNDS);
+        invoice.getOrder().setSaleType(SaleType.COUNTER);
+        assertCancelRefused(ErrorCode.PAYMENT_OF_COUNTER_SALE);
+        payment.setRefundedAt(CLOCK.instant());
+        assertCancelRefused(ErrorCode.PAYMENT_ALREADY_CANCELLED);
+    }
+
+    private void assertCancelRefused(ErrorCode code) {
+        assertThatThrownBy(() -> paymentService.cancel(9L, 4L, "X", EMAIL))
+                .isInstanceOfSatisfying(ConflictException.class, ex -> assertThat(ex.getCode()).isEqualTo(code));
     }
 
     // ---------- record ----------

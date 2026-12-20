@@ -23,7 +23,11 @@ const ACTIVITY_LABELS: Record<string, string> = { ACTIVE: 'Actif', INACTIVE: 'In
 const ACTION_DETAILS: Record<string, string> = {
   delivery: 'Livreur affecté',
   start: 'Départ en livraison',
-  complete: 'Livrée'
+  complete: 'Livrée',
+  fail: 'Échec de livraison',
+  cancel: 'Annulation',
+  extend: 'Validité prolongée',
+  'delivery-failure': 'Échec de livraison'
 };
 
 /**
@@ -51,6 +55,7 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'SALE', label: 'Vente en caisse' },
   { value: 'INVOICE', label: 'Facture' },
   { value: 'PAYMENT', label: 'Paiement' },
+  { value: 'CREDIT_NOTE', label: 'Avoir' },
   { value: 'USER', label: 'Utilisateur' }
 ];
 
@@ -64,6 +69,7 @@ const ENTITY_PHRASES: Record<string, string> = {
   SALE: 'de vente en caisse',
   INVOICE: 'de facture',
   PAYMENT: 'de paiement',
+  CREDIT_NOTE: 'd\'avoir',
   USER: 'd\'utilisateur'
 };
 

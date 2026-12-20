@@ -6,6 +6,7 @@ import com.businessmanagementplateform.backend.dto.InvoiceSummaryResponse;
 import com.businessmanagementplateform.backend.dto.PageResponse;
 import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.entity.Order;
+import com.businessmanagementplateform.backend.enums.InvoiceAutomation;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
@@ -48,6 +49,7 @@ public class InvoiceService {
     private final BigDecimal taxRatePercent;
     private final BigDecimal stampDuty;
     private final int paymentTermsDays;
+    private final InvoiceAutomation automation;
 
     public InvoiceService(InvoiceRepository invoiceRepository,
                           OrderRepository orderRepository,
@@ -56,7 +58,8 @@ public class InvoiceService {
                           Clock clock,
                           @Value("${app.invoice.tax-rate:19}") BigDecimal taxRatePercent,
                           @Value("${app.invoice.stamp-duty:1.000}") BigDecimal stampDuty,
-                          @Value("${app.invoice.payment-terms-days:30}") int paymentTermsDays) {
+                          @Value("${app.invoice.payment-terms-days:30}") int paymentTermsDays,
+                          @Value("${app.invoice.automatic:DELIVERED}") InvoiceAutomation automation) {
         this.invoiceRepository = invoiceRepository;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
@@ -65,6 +68,7 @@ public class InvoiceService {
         this.taxRatePercent = taxRatePercent;
         this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
         this.paymentTermsDays = paymentTermsDays;
+        this.automation = automation;
     }
 
     /** The amounts of an invoice, all with 3 decimals. */
@@ -86,6 +90,18 @@ public class InvoiceService {
     @Transactional
     public InvoiceResponse generate(CreateInvoiceRequest request) {
         return generate(request, stampDuty);
+    }
+
+    /**
+     * Creates the invoice of an order that has just reached the status chosen in the settings, with the usual
+     * due date and no discount. Nothing happens when a manager already invoiced the order.
+     */
+    @Transactional
+    public void generateAutomatically(Order order) {
+        if (automation.name().equals(order.getStatus().name())
+                && !invoiceRepository.existsByOrderIdAndStatusNot(order.getId(), InvoiceStatus.CANCELLED)) {
+            generate(new CreateInvoiceRequest(order.getId(), null, null));
+        }
     }
 
     /** Same as {@link #generate(CreateInvoiceRequest)} with another stamp duty (sales at the counter). */
@@ -200,6 +216,11 @@ public class InvoiceService {
         if (invoice.getPaymentStatus() != PaymentStatus.UNPAID) {
             throw new ConflictException(ErrorCode.INVOICE_HAS_PAYMENTS,
                     "Cannot cancel an invoice that already has payments: " + invoice.getInvoiceNumber());
+        }
+
+        if (invoice.getCreditedAmount().signum() > 0) {
+            throw new ConflictException(ErrorCode.INVOICE_HAS_CREDIT_NOTES,
+                    "Cannot cancel an invoice that has credit notes: " + invoice.getInvoiceNumber());
         }
 
         invoice.setStatus(InvoiceStatus.CANCELLED);

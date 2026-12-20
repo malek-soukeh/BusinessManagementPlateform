@@ -1,9 +1,10 @@
 <section class="panel delivery" aria-label="Livraison">
   <div class="panel-head">
     <h2 class="panel-title">Livraison</h2>
+    <button mat-button color="warn" type="button" id="fail-button" *ngIf="canFail" (click)="fail()">Livraison impossible</button>
     <button mat-stroked-button type="button" id="assign-button" *ngIf="canAssign" (click)="assign()">
       <mat-icon>{{ delivery ? 'edit' : 'person_add' }}</mat-icon>
-      {{ delivery ? 'Modifier' : 'Choisir un livreur' }}
+      {{ failure ? 'Replanifier' : delivery ? 'Modifier' : 'Choisir un livreur' }}
     </button>
   </div>
 
@@ -14,6 +15,11 @@
 
   <ng-container *ngIf="!loading && !error">
     <p class="muted" *ngIf="!delivery">Aucun livreur n'est affecté à cette commande.</p>
+    <p class="failure" role="status" *ngIf="failure">
+      <strong>Livraison impossible : {{ failure }}</strong>
+      {{ delivery?.failedAt | date: 'dd/MM/yyyy HH:mm' }}<ng-container *ngIf="delivery?.failureNote"> · {{ delivery?.failureNote }}</ng-container>.
+      Replanifiez la livraison, ou annulez la commande pour rendre le stock.
+    </p>
     <dl *ngIf="delivery as d">
       <div><dt>Livreur</dt><dd class="courier">{{ d.courierName }}</dd></div>
       <div><dt>Adresse</dt><dd>{{ d.address }}</dd></div>

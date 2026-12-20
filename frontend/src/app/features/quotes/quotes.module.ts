@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
 import { SharedModule } from '../../shared/shared.module';
+import { ExtendQuoteDialogComponent } from './extend-quote-dialog/extend-quote-dialog.component';
 import { QuoteDetailComponent } from './quote-detail/quote-detail.component';
 import { QuoteFormComponent } from './quote-form/quote-form.component';
 import { QuoteListComponent } from './quote-list/quote-list.component';
@@ -15,7 +16,7 @@ export const quoteRoutes: Routes = [
 ];
 
 @NgModule({
-  declarations: [QuoteListComponent, QuoteDetailComponent, QuoteFormComponent],
+  declarations: [QuoteListComponent, QuoteDetailComponent, QuoteFormComponent, ExtendQuoteDialogComponent],
   imports: [SharedModule, RouterModule.forChild(quoteRoutes)]
 })
 export class QuotesModule {}

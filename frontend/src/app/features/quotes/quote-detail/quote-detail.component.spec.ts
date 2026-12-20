@@ -102,8 +102,22 @@ describe('QuoteDetailComponent', () => {
     service.get.and.returnValue(of(quote({ validUntil: '2020-01-31' })));
     const fixture = create();
 
-    expect(buttons(fixture)).toEqual(['thumb_down Refusé par le client']);
+    expect(buttons(fixture)).toEqual(['event_repeat Prolonger', 'thumb_down Refusé par le client']);
     expect(text(fixture)).toContain('est dépassée');
+  });
+
+  it('opens an expired quote again with a new date, and offers a copy', () => {
+    service.get.and.returnValue(of(quote({ status: 'EXPIRED', validUntil: '2020-01-31' })));
+    dialog.open.and.returnValue({ afterClosed: () => of(quote()) });
+    const fixture = create();
+    expect(fixture.nativeElement.querySelector('#copy-button').getAttribute('href')).toBe('/quotes/new?copy=7');
+
+    fixture.nativeElement.querySelector('#extend-button').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.quote?.status).toBe('SENT');
+    expect(fixture.nativeElement.querySelector('#extend-button')).toBeNull();
+    expect(snackBar.open).toHaveBeenCalledWith('Devis DEV-2026-00007 prolongé.', 'OK', jasmine.any(Object));
   });
 
   it('still lets a quote accepted in time be turned into an order after its validity date', () => {

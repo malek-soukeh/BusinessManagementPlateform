@@ -24,7 +24,7 @@ describe('DeliveryListComponent', () => {
     id: 9, orderId: 7, orderNumber: 'ORD-2026-00007', status: 'CONFIRMED', customerName: 'Sami Trabelsi',
     customerCompany: 'Acme', address: '12 rue de Marseille, Tunis', phone: '98765432', plannedDate: '2099-01-02',
     note: 'Appeler avant', courierId: 6, courierName: 'Nabil Mejri', startedAt: null, deliveredAt: null,
-    recipientName: null, items: [{ productReference: 'PC001', productName: 'Portable', quantity: 2 }], ...changes
+    recipientName: null, failedAttempts: 0, failedAt: null, failureReason: null, failureNote: null, items: [{ productReference: 'PC001', productName: 'Portable', quantity: 2 }], ...changes
   });
   const page = (content: Delivery[]): Page<Delivery> =>
     ({ content, page: 0, size: 20, totalElements: content.length, totalPages: 1 });
@@ -106,6 +106,23 @@ describe('DeliveryListComponent', () => {
     query(fixture, '.complete')?.click();
 
     expect(snackBar.open).toHaveBeenCalledWith('Commande ORD-2026-00007 : livrée.', 'OK', jasmine.anything());
+  });
+
+  it('reports a failed delivery, then shows why it waits', () => {
+    service.list.and.returnValue(of(page([delivery({ status: 'SHIPPED' })])));
+    const fixture = create();
+    dialog.open.and.returnValue({ afterClosed: () => of(true) });
+    service.list.and.returnValue(of(page([
+      delivery({ failedAttempts: 1, failedAt: '2026-12-19T10:00:00Z', failureReason: 'REFUSED', failureNote: 'Trop tard' })
+    ])));
+
+    query(fixture, '.fail')?.click();
+    fixture.detectChanges();
+
+    expect(snackBar.open).toHaveBeenCalledWith('Commande ORD-2026-00007 : échec signalé.', 'OK', jasmine.anything());
+    expect(query(fixture, '.failure')?.textContent).toContain('Marchandise refusée');
+    expect(query(fixture, '.failure')?.textContent).toContain('Trop tard');
+    expect(query(fixture, '.start')).not.toBeNull();
   });
 
   it('explains a refusal and lets the courier try again', () => {

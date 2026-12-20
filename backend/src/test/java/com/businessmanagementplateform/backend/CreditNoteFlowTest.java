@@ -1,0 +1,217 @@
+package com.businessmanagementplateform.backend;
+
+import com.businessmanagementplateform.backend.document.CreditNotePdfService;
+import com.businessmanagementplateform.backend.document.InvoicePdfService;
+import com.businessmanagementplateform.backend.dto.CreateCreditNoteRequest;
+import com.businessmanagementplateform.backend.dto.CreateInvoiceRequest;
+import com.businessmanagementplateform.backend.dto.CreateOrderRequest;
+import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
+import com.businessmanagementplateform.backend.dto.CreditNoteResponse;
+import com.businessmanagementplateform.backend.dto.InvoiceResponse;
+import com.businessmanagementplateform.backend.dto.OrderItemRequest;
+import com.businessmanagementplateform.backend.entity.Category;
+import com.businessmanagementplateform.backend.entity.Customer;
+import com.businessmanagementplateform.backend.entity.Product;
+import com.businessmanagementplateform.backend.entity.User;
+import com.businessmanagementplateform.backend.enums.InvoiceStatus;
+import com.businessmanagementplateform.backend.enums.OrderStatus;
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.enums.RoleType;
+import com.businessmanagementplateform.backend.exception.ConflictException;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
+import com.businessmanagementplateform.backend.repository.InvoiceRepository;
+import com.businessmanagementplateform.backend.repository.PaymentRepository;
+import com.businessmanagementplateform.backend.repository.RoleRepository;
+import com.businessmanagementplateform.backend.repository.SalesReportRepository;
+import com.businessmanagementplateform.backend.service.CreditNoteService;
+import com.businessmanagementplateform.backend.service.InvoiceService;
+import com.businessmanagementplateform.backend.service.OrderService;
+import com.businessmanagementplateform.backend.service.PaymentService;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Returns and payment corrections against the real database (V22, constraints, totals). Rolled back. */
+@SpringBootTest
+@Transactional
+class CreditNoteFlowTest {
+
+    @Autowired
+    private CreditNoteService creditNotes;
+    @Autowired
+    private OrderService orders;
+    @Autowired
+    private InvoiceService invoices;
+    @Autowired
+    private PaymentService payments;
+    @Autowired
+    private CreditNotePdfService pdfs;
+    @Autowired
+    private InvoicePdfService invoicePdfs;
+    @Autowired
+    private InvoiceRepository invoiceRepository;
+    @Autowired
+    private PaymentRepository paymentRepository;
+    @Autowired
+    private SalesReportRepository reports;
+    @Autowired
+    private RoleRepository roles;
+    @Autowired
+    private EntityManager em;
+
+    private final String run = UUID.randomUUID().toString().substring(0, 8);
+    private User manager;
+    private Product product;
+    private Customer customer;
+    private Long orderId;
+    private Long invoiceId;
+
+    /** 3 units at 10, 1 of discount, delivered and invoiced by hand. */
+    @BeforeEach
+    void setUp() {
+        manager = User.builder().firstName("Manager").lastName(run).email("m-" + run + "@test.tn").password("x")
+                .role(roles.findByName(RoleType.MANAGER).orElseThrow()).build();
+        em.persist(manager);
+        // Without e-mail: optional since V22.
+        customer = Customer.builder().firstName("Sami").lastName("Test").build();
+        em.persist(customer);
+        Category category = Category.builder().name("Test " + run).build();
+        em.persist(category);
+        product = Product.builder().reference("T-" + run).name("Produit").category(category)
+                .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
+                .quantity(10).minimumStock(0).build();
+        em.persist(product);
+        em.flush();
+
+        orderId = orders.create(new CreateOrderRequest(customer.getId(),
+                List.of(new OrderItemRequest(product.getId(), 3))), manager.getEmail()).id();
+        orders.changeStatus(orderId, OrderStatus.CONFIRMED, manager.getEmail());
+        orders.changeStatus(orderId, OrderStatus.SHIPPED, manager.getEmail());
+        invoiceId = invoices.generate(new CreateInvoiceRequest(orderId, BigDecimal.ONE, null)).id();
+        reload();
+    }
+
+    private void reload() {
+        em.flush();
+        em.clear();
+    }
+
+    private void deliver() {
+        orders.changeStatus(orderId, OrderStatus.DELIVERED, manager.getEmail());
+        reload();
+    }
+
+    private Long pay(BigDecimal amount) {
+        Long id = payments.record(invoiceId, new CreatePaymentRequest(amount, PaymentMethod.CASH, null),
+                manager.getEmail()).id();
+        reload();
+        return id;
+    }
+
+    private CreditNoteResponse giveBack(int quantity, boolean restock, PaymentMethod refund) {
+        Long line = invoices.findById(invoiceId, null).items().get(0).id();
+        CreditNoteResponse note = creditNotes.create(invoiceId, new CreateCreditNoteRequest("Retour", restock, refund,
+                List.of(new CreateCreditNoteRequest.Item(line, quantity))), manager.getEmail());
+        reload();
+        return note;
+    }
+
+    private int stock() {
+        return em.find(Product.class, product.getId()).getQuantity();
+    }
+
+    private void assertRefused(ErrorCode code, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(ConflictException.class,
+                ex -> assertThat(ex.getCode()).isEqualTo(code));
+    }
+
+    @Test
+    void anUnpaidInvoiceIsLowered_thenFullyCredited() {
+        deliver();
+        BigDecimal total = invoices.findById(invoiceId, null).totalAmount();
+
+        CreditNoteResponse first = giveBack(1, true, null);
+        assertThat(first.creditNoteNumber()).matches("AV-\\d{4}-\\d{5}");
+        assertThat(first.refundAmount()).isZero();
+        assertThat(stock()).isEqualTo(8);
+        InvoiceResponse lowered = invoices.findById(invoiceId, null);
+        assertThat(lowered.totalAmount()).isEqualByComparingTo(total);
+        assertThat(lowered.remainingAmount()).isEqualByComparingTo(total.subtract(first.totalAmount()));
+        assertThat(lowered.status()).isEqualTo("ISSUED");
+        assertThat(lowered.items().get(0).returnedQuantity()).isEqualTo(1);
+        assertRefused(ErrorCode.INVOICE_HAS_CREDIT_NOTES, () -> invoices.cancel(invoiceId));
+        assertRefused(ErrorCode.PAYMENT_EXCEEDS_REMAINING, () -> pay(total));
+
+        // Damaged goods: credited, but not put back in the stock.
+        CreditNoteResponse last = giveBack(2, false, null);
+        assertThat(stock()).isEqualTo(8);
+        assertThat(first.totalAmount().add(last.totalAmount())).isEqualByComparingTo(total);
+        InvoiceResponse settled = invoices.findById(invoiceId, null);
+        assertThat(settled.remainingAmount()).isZero();
+        assertThat(settled.status()).isEqualTo("PAID");
+        assertThat(creditNotes.findByInvoice(invoiceId, null)).hasSize(2);
+        assertThat(pdfs.render(invoiceId, first.id(), null).content()).isNotEmpty();
+        assertThat(invoicePdfs.render(invoiceId, null).content()).isNotEmpty();
+
+        LocalDate today = LocalDate.now();
+        assertThat(reports.productSales(List.of(InvoiceStatus.PAID), today.minusDays(1), today.plusDays(1)))
+                .filteredOn(row -> row.productId().equals(product.getId()))
+                .singleElement().satisfies(row -> assertThat(row.toString()).contains("=0"));
+        assertThat(reports.customerSales(List.of(InvoiceStatus.PAID), today.minusDays(1), today.plusDays(1)))
+                .filteredOn(row -> row.customerId().equals(customer.getId())).hasSize(1);
+    }
+
+    @Test
+    void aPaidInvoiceIsRefunded_onlyWithAMethod_andNeverBeyondTheLine() {
+        deliver();
+        BigDecimal total = invoices.findById(invoiceId, null).totalAmount();
+        Long payment = pay(total);
+        BigDecimal refundsBefore = zero(paymentRepository.sumRefunds());
+        BigDecimal monthBefore = zero(paymentRepository.sumRefundsSince(Instant.now().minusSeconds(60)));
+
+        CreditNoteResponse note = giveBack(1, true, PaymentMethod.CASH);
+
+        assertThat(note.refundAmount()).isEqualByComparingTo(note.totalAmount());
+        assertThat(invoices.findById(invoiceId, null).status()).isEqualTo("PAID");
+        assertThat(zero(paymentRepository.sumRefunds()).subtract(refundsBefore)).isEqualByComparingTo(note.refundAmount());
+        assertThat(zero(paymentRepository.sumRefundsSince(Instant.now().minusSeconds(60))).subtract(monthBefore))
+                .isEqualByComparingTo(note.refundAmount());
+        assertRefused(ErrorCode.INVOICE_HAS_REFUNDS,
+                () -> payments.cancel(invoiceId, payment, "Erreur", manager.getEmail()));
+        em.clear();
+        assertRefused(ErrorCode.RETURN_QUANTITY_TOO_HIGH, () -> giveBack(3, true, PaymentMethod.CASH));
+        em.clear();
+        assertRefused(ErrorCode.REFUND_METHOD_REQUIRED, () -> giveBack(1, true, null));
+    }
+
+    @Test
+    void aWrongPaymentIsCancelled_thenTheInvoiceToo() {
+        assertRefused(ErrorCode.INVOICE_NOT_CREDITABLE, () -> giveBack(1, true, null));
+        Long payment = pay(new BigDecimal("5"));
+        assertRefused(ErrorCode.INVOICE_HAS_PAYMENTS, () -> invoices.cancel(invoiceId));
+
+        payments.cancel(invoiceId, payment, "Mauvaise facture", manager.getEmail());
+        reload();
+
+        assertThat(invoices.findById(invoiceId, null).paidAmount()).isZero();
+        assertThat(payments.findByInvoice(invoiceId, null).get(0).refundReason()).isEqualTo("Mauvaise facture");
+        assertThat(invoices.cancel(invoiceId).status()).isEqualTo("CANCELLED");
+        assertThat(invoiceRepository.findById(invoiceId).orElseThrow().getCreditedAmount()).isZero();
+    }
+
+    private static BigDecimal zero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+}

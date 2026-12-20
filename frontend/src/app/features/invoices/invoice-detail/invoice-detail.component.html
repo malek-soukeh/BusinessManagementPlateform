@@ -35,6 +35,10 @@
       <mat-icon>add_card</mat-icon>
       Enregistrer un paiement
     </button>
+    <button id="return-button" mat-stroked-button type="button" *ngIf="canReturn" (click)="recordReturn()">
+      <mat-icon>assignment_return</mat-icon>
+      Retour client
+    </button>
     <button
       id="cancel-button"
       mat-stroked-button
@@ -106,7 +110,10 @@
 
           <ng-container matColumnDef="quantity">
             <th mat-header-cell *matHeaderCellDef class="number">Qté</th>
-            <td mat-cell *matCellDef="let item" class="number">{{ item.quantity | number }}</td>
+            <td mat-cell *matCellDef="let item" class="number">
+              {{ item.quantity | number }}
+              <div class="muted" *ngIf="item.returnedQuantity">{{ item.returnedQuantity | number }} rendu(s)</div>
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="unitPrice">
@@ -133,6 +140,7 @@
         </div>
         <div *ngIf="invoice.stampDuty > 0"><dt>Timbre fiscal</dt><dd>{{ invoice.stampDuty | number: '1.3-3' }} TND</dd></div>
         <div class="grand-total"><dt>Total TTC</dt><dd>{{ invoice.totalAmount | number: '1.3-3' }} TND</dd></div>
+        <div *ngIf="invoice.creditedAmount as credited"><dt>Avoirs</dt><dd>− {{ credited | number: '1.3-3' }} TND</dd></div>
       </dl>
     </mat-card>
 
@@ -144,6 +152,7 @@
 
       <div class="balance">
         <div><span class="info-label">Payé</span><strong class="paid">{{ paid | number: '1.3-3' }} TND</strong></div>
+        <div *ngIf="invoice.refundedAmount as refunded"><span class="info-label">Remboursé</span><strong>{{ refunded | number: '1.3-3' }} TND</strong></div>
         <div><span class="info-label">Reste à payer</span><strong class="remaining">{{ remaining | number: '1.3-3' }} TND</strong></div>
         <mat-progress-bar
           class="balance-bar"
@@ -168,8 +177,13 @@
               {{ methodLabel(payment.method) }}
             </span>
             <span class="compact-sub">{{ payment.paymentDate | date: 'dd/MM/yyyy' }} · {{ payment.createdBy }}</span>
+            <span class="compact-sub refunded" *ngIf="payment.refundedAt">Annulé le {{ payment.refundedAt | date: 'dd/MM/yyyy' }}<ng-container *ngIf="payment.refundReason"> · {{ payment.refundReason }}</ng-container></span>
           </div>
-          <span class="compact-amount">{{ payment.amount | number: '1.3-3' }} TND</span>
+          <span class="compact-amount" [class.struck]="!!payment.refundedAt">{{ payment.amount | number: '1.3-3' }} TND</span>
+          <button
+            mat-icon-button type="button" class="cancel-payment no-print" *ngIf="canCancelPayment(payment)" matTooltip="Annuler ce paiement"
+            aria-label="Annuler ce paiement" (click)="cancelPayment(payment)"
+          ><mat-icon>undo</mat-icon></button>
         </li>
       </ul>
 
@@ -177,6 +191,8 @@
         Aucun paiement reçu pour cette facture.
       </p>
     </section>
+
+    <app-invoice-credit-notes [invoice]="invoice"></app-invoice-credit-notes>
 
     <app-invoice-reminders [invoice]="invoice" [canManage]="canManage"></app-invoice-reminders>
   </ng-container>

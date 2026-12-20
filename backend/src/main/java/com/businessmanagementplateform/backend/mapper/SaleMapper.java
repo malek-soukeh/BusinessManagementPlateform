@@ -7,6 +7,7 @@ import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.OrderItem;
 import com.businessmanagementplateform.backend.entity.Payment;
+import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -40,7 +41,10 @@ public class SaleMapper {
                 invoice.getTotalAmount(),
                 payment == null ? null : payment.getMethod().name(),
                 received,
-                received == null ? null : received.subtract(payment.getAmount()));
+                received == null ? null : received.subtract(payment.getAmount()),
+                invoice.getStatus() == InvoiceStatus.CANCELLED,
+                payment == null ? null : payment.getRefundedAt(),
+                payment == null ? null : payment.getRefundReason());
     }
 
     public SaleCustomerResponse toCustomer(Customer customer) {

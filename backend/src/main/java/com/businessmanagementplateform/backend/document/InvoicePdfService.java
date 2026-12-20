@@ -72,9 +72,13 @@ public class InvoicePdfService {
         }
         PdfBlocks.grandTotalRow(table, "Total TTC", dinars(invoice.getTotalAmount()));
 
-        if (invoice.getStatus() != InvoiceStatus.CANCELLED && paid.signum() > 0) {
-            totalRow(table, "Déjà payé", dinars(paid));
-            totalRow(table, "Reste à payer", dinars(invoice.getTotalAmount().subtract(paid).max(BigDecimal.ZERO)));
+        boolean credited = invoice.getCreditedAmount().signum() > 0;
+        if (invoice.getStatus() != InvoiceStatus.CANCELLED && (paid.signum() > 0 || credited)) {
+            if (credited) {
+                totalRow(table, "Avoirs", "- " + dinars(invoice.getCreditedAmount()));
+            }
+            totalRow(table, "Déjà payé", dinars(paid.subtract(invoice.getRefundedAmount())));
+            totalRow(table, "Reste à payer", dinars(invoice.getNetTotal().subtract(paid).max(BigDecimal.ZERO)));
         }
         return table;
     }

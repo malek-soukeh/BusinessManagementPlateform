@@ -65,4 +65,30 @@ public class Invoice extends BaseEntity {
     @Column(name = "payment_status", nullable = false, length = 20)
     @Builder.Default
     private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+
+    /** Sum of the credit notes, tax included (V22): the invoice itself is never changed. */
+    @Column(name = "credited_amount", nullable = false, precision = 14, scale = 3)
+    @Builder.Default
+    private BigDecimal creditedAmount = BigDecimal.ZERO.setScale(3);
+
+    /** What was given back to the customer with the credit notes (V22). */
+    @Column(name = "refunded_amount", nullable = false, precision = 14, scale = 3)
+    @Builder.Default
+    private BigDecimal refundedAmount = BigDecimal.ZERO.setScale(3);
+
+    /** What the customer really owes for this invoice, before his payments. */
+    public BigDecimal getNetTotal() {
+        return totalAmount.subtract(creditedAmount);
+    }
+
+    /** Statuses after a correction of the payments or a credit note. Not for a cancelled invoice. */
+    public void refreshPaymentState(BigDecimal paid, LocalDate today) {
+        if (getNetTotal().compareTo(paid) <= 0) {
+            paymentStatus = PaymentStatus.PAID;
+            status = InvoiceStatus.PAID;
+            return;
+        }
+        paymentStatus = paid.signum() > 0 ? PaymentStatus.PARTIALLY_PAID : PaymentStatus.UNPAID;
+        status = dueDate.isBefore(today) ? InvoiceStatus.OVERDUE : InvoiceStatus.ISSUED;
+    }
 }

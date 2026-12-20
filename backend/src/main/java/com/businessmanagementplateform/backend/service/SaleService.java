@@ -14,9 +14,13 @@ import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.OrderItem;
 import com.businessmanagementplateform.backend.entity.Payment;
+import com.businessmanagementplateform.backend.entity.User;
 import com.businessmanagementplateform.backend.enums.CustomerStatus;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
+import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.enums.PaymentStatus;
+import com.businessmanagementplateform.backend.enums.SaleType;
 import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.InvalidRequestException;
@@ -29,6 +33,7 @@ import com.businessmanagementplateform.backend.repository.InvoiceSpecifications;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.PaymentRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
+import com.businessmanagementplateform.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -40,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +75,7 @@ public class SaleService {
     private final CustomerRepository customerRepository;
     private final InvoiceRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
     private final OrderService orderService;
     private final InvoiceService invoiceService;
     private final PaymentService paymentService;
@@ -82,6 +89,7 @@ public class SaleService {
                        CustomerRepository customerRepository,
                        InvoiceRepository invoiceRepository,
                        PaymentRepository paymentRepository,
+                       UserRepository userRepository,
                        OrderService orderService,
                        InvoiceService invoiceService,
                        PaymentService paymentService,
@@ -94,6 +102,7 @@ public class SaleService {
         this.customerRepository = customerRepository;
         this.invoiceRepository = invoiceRepository;
         this.paymentRepository = paymentRepository;
+        this.userRepository = userRepository;
         this.orderService = orderService;
         this.invoiceService = invoiceService;
         this.paymentService = paymentService;
@@ -139,6 +148,40 @@ public class SaleService {
                     new CreatePaymentRequest(total, request.method(), null), userEmail).id();
             paymentRepository.findById(paymentId).ifPresent(payment -> payment.setCashReceived(cashReceived));
         }
+        return receipt(order);
+    }
+
+    /**
+     * Cancels a sale: the goods return to the stock, the invoice is cancelled and the payment marked as
+     * refunded.
+     */
+    @Transactional
+    public SaleResponse cancel(Long id, String reason, String userEmail) {
+        Order order = orderRepository.findByIdForUpdate(id)
+                .filter(found -> found.getSaleType() == SaleType.COUNTER)
+                .orElseThrow(() -> new ResourceNotFoundException("Sale not found with id " + id));
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new ConflictException(ErrorCode.SALE_ALREADY_CANCELLED,
+                    "The sale is already cancelled: " + order.getOrderNumber());
+        }
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Invoice invoice = invoiceRepository.findTopByOrderIdOrderByIdDesc(order.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found for order " + order.getOrderNumber()));
+        if (invoice.getCreditedAmount().signum() > 0) {
+            throw new ConflictException(ErrorCode.INVOICE_HAS_CREDIT_NOTES,
+                    "Cannot cancel an invoice that has credit notes: " + invoice.getInvoiceNumber());
+        }
+
+        for (Payment payment : paymentRepository.findByInvoiceIdIn(List.of(invoice.getId()))) {
+            payment.setRefundedAt(Instant.now(clock));
+            payment.setRefundedBy(user);
+            payment.setRefundReason(reason.trim());
+        }
+        orderService.cancelCounterSale(order, userEmail);
+        invoice.setStatus(InvoiceStatus.CANCELLED);
+        invoice.setPaymentStatus(PaymentStatus.UNPAID);
+        invoiceRepository.saveAndFlush(invoice);
         return receipt(order);
     }
 
@@ -195,11 +238,15 @@ public class SaleService {
     }
 
     private SaleResponse receipt(Order order) {
-        Invoice invoice = invoiceRepository.findByOrderIdAndStatusNot(order.getId(), InvoiceStatus.CANCELLED)
-                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found for order " + order.getOrderNumber()));
+        Invoice invoice = invoiceOf(order);
         Payment payment = paymentRepository.findByInvoiceIdIn(List.of(invoice.getId())).stream()
                 .findFirst().orElse(null);
         return saleMapper.toResponse(invoice, order.getItems(), payment);
+    }
+
+    private Invoice invoiceOf(Order order) {
+        return invoiceRepository.findFirstByOrderIdOrderByIdDesc(order.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found for order " + order.getOrderNumber()));
     }
 
     /** Created at the first anonymous sale; a unique index keeps it single. */

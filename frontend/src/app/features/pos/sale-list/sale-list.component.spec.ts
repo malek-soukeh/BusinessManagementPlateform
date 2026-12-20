@@ -66,6 +66,20 @@ describe('SaleListComponent', () => {
     expect(element.querySelector('a[href="/invoices/9"]')).not.toBeNull();
   });
 
+  it('lets a manager cancel a sale, not a cashier', () => {
+    expect(create('CASHIER').nativeElement.querySelector('.cancel-button')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const fixture = create('MANAGER');
+    dialog.open.and.returnValue({ afterClosed: () => of({ ...sale, cancelled: true, cancelReason: 'Erreur' }) });
+    fixture.nativeElement.querySelector('.cancel-button').click();
+    fixture.detectChanges();
+
+    expect(dialog.open.calls.mostRecent().args[1].data).toEqual(sale);
+    expect(fixture.nativeElement.textContent).toContain('Annulée');
+    expect(fixture.nativeElement.querySelector('.cancel-button')).toBeNull();
+  });
+
   it('opens the receipt again', () => {
     create('CASHIER').nativeElement.querySelector('.receipt-button').click();
 

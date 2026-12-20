@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { Invoice, InvoiceCreatePayload, InvoiceQuery, InvoiceSummary } from '../models/invoice.models';
+import { CreditNote, CreditNotePayload, Invoice, InvoiceCreatePayload, InvoiceQuery, InvoiceSummary } from '../models/invoice.models';
 import { Page } from '../models/page.models';
 
 /**
@@ -55,6 +55,20 @@ export class InvoiceService {
   /** The PDF of the invoice, ready to be sent to the customer (same access rule as {@link get}). */
   downloadPdf(id: number): Observable<Blob> {
     return this.http.get(`${this.url}/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  /** The newest first. */
+  creditNotes(id: number): Observable<CreditNote[]> {
+    return this.http.get<CreditNote[]>(`${this.url}/${id}/credit-notes`);
+  }
+
+  /** A return by the customer, once the order is delivered (ADMIN and MANAGER). */
+  createCreditNote(id: number, payload: CreditNotePayload): Observable<CreditNote> {
+    return this.http.post<CreditNote>(`${this.url}/${id}/credit-notes`, payload);
+  }
+
+  downloadCreditNotePdf(id: number, creditNoteId: number): Observable<Blob> {
+    return this.http.get(`${this.url}/${id}/credit-notes/${creditNoteId}/pdf`, { responseType: 'blob' });
   }
 
   /** Refused (409) unless the invoice is issued or overdue and has received no payment. */

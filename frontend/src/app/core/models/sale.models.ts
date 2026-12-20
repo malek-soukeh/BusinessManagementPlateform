@@ -55,6 +55,10 @@ export interface Sale {
   method: PaymentMethod | null;
   cashReceived: number | null;
   changeDue: number | null;
+  /** The stock was given back and the customer refunded. */
+  cancelled: boolean;
+  cancelledAt: string | null;
+  cancelReason: string | null;
 }
 
 export interface SaleTotals {

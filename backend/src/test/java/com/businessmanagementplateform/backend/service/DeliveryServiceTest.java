@@ -2,6 +2,7 @@ package com.businessmanagementplateform.backend.service;
 
 import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.DeliveryResponse;
+import com.businessmanagementplateform.backend.dto.FailDeliveryRequest;
 import com.businessmanagementplateform.backend.entity.Customer;
 import com.businessmanagementplateform.backend.entity.Delivery;
 import com.businessmanagementplateform.backend.entity.Order;
@@ -9,6 +10,7 @@ import com.businessmanagementplateform.backend.entity.OrderItem;
 import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.entity.Role;
 import com.businessmanagementplateform.backend.entity.User;
+import com.businessmanagementplateform.backend.enums.DeliveryFailureReason;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.RoleType;
 import com.businessmanagementplateform.backend.enums.UserStatus;
@@ -190,6 +192,22 @@ class DeliveryServiceTest {
 
         verify(orderService).changeStatus(5L, OrderStatus.DELIVERED, COURIER);
         assertThat(response.recipientName()).isEqualTo("Mme Trabelsi");
+    }
+
+    @Test
+    void fail_bringsTheOrderBackWithTheReason() {
+        givenLockedDelivery();
+        when(deliveryRepository.saveAndFlush(any(Delivery.class))).thenAnswer(call -> call.getArgument(0));
+
+        DeliveryResponse response = service.fail(9L,
+                new FailDeliveryRequest(DeliveryFailureReason.CUSTOMER_ABSENT, " Personne "), COURIER);
+
+        verify(orderService).returnToConfirmed(5L);
+        assertThat(response.failedAttempts()).isEqualTo(1);
+        assertThat(response.failureReason()).isEqualTo("CUSTOMER_ABSENT");
+        assertThat(response.failureNote()).isEqualTo("Personne");
+        assertThat(response.failedAt()).isNotNull();
+        assertThat(response.startedAt()).isNull();
     }
 
     @Test

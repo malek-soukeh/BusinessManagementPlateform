@@ -31,10 +31,10 @@ public class CustomerService {
 
     @Transactional
     public CustomerResponse create(CreateCustomerRequest request) {
-        String email = request.email().trim().toLowerCase();
+        String email = cleanEmail(request.email());
         String taxNumber = clean(request.taxNumber());
 
-        if (customerRepository.existsByEmail(email)) {
+        if (email != null && customerRepository.existsByEmail(email)) {
             throw new ConflictException(ErrorCode.EMAIL_ALREADY_USED, "Email already in use: " + email);
         }
         if (taxNumber != null && customerRepository.existsByTaxNumber(taxNumber)) {
@@ -86,10 +86,10 @@ public class CustomerService {
         if (!sameAmount(creditLimit, customer.getCreditLimit()) && !currentUser.canChangeCustomerStatus()) {
             throw new AccessDeniedException("Only ADMIN and MANAGER can change the credit limit of a customer");
         }
-        String email = request.email().trim().toLowerCase();
+        String email = cleanEmail(request.email());
         String taxNumber = clean(request.taxNumber());
 
-        if (customerRepository.existsByEmailAndIdNot(email, id)) {
+        if (email != null && customerRepository.existsByEmailAndIdNot(email, id)) {
             throw new ConflictException(ErrorCode.EMAIL_ALREADY_USED, "Email already in use: " + email);
         }
         if (taxNumber != null && customerRepository.existsByTaxNumberAndIdNot(taxNumber, id)) {
@@ -121,6 +121,11 @@ public class CustomerService {
     private Customer getCustomer(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found with id " + id));
+    }
+
+    private String cleanEmail(String email) {
+        String value = clean(email);
+        return value == null ? null : value.toLowerCase();
     }
 
     private String clean(String value) {

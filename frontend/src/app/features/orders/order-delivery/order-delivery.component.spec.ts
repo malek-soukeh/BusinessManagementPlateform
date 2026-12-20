@@ -39,7 +39,7 @@ describe('OrderDeliveryComponent', () => {
     fixture.nativeElement.querySelector('#assign-button') as HTMLButtonElement | null;
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<DeliveryService>('DeliveryService', ['findByOrder']);
+    service = jasmine.createSpyObj<DeliveryService>('DeliveryService', ['findByOrder', 'failByManager']);
     service.findByOrder.and.returnValue(of(null));
     dialog = { open: jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(delivery) }) };
     snackBar = { open: jasmine.createSpy('open') };
@@ -65,6 +65,31 @@ describe('OrderDeliveryComponent', () => {
     const done = create('DELIVERED');
     expect(button(done)).toBeNull();
     expect(done.nativeElement.textContent).toContain('Nabil Mejri');
+  });
+
+  it('asks a manager to plan a failed delivery again', () => {
+    service.findByOrder.and.returnValue(of({
+      ...delivery, failureReason: 'CUSTOMER_ABSENT', failedAt: '2026-12-19T10:00:00Z', failureNote: 'Magasin fermé'
+    } as Delivery));
+    const fixture = create();
+
+    expect(fixture.nativeElement.querySelector('.failure').textContent).toContain('Client absent');
+    expect(button(fixture)?.textContent).toContain('Replanifier');
+  });
+
+  it('lets a manager report that a shipped order came back, even without a courier', () => {
+    const fixture = create('SHIPPED');
+    const changed = jasmine.createSpy('changed');
+    fixture.componentInstance.changed.subscribe(changed);
+    dialog.open.and.returnValue({ afterClosed: () => of(true) });
+
+    fixture.nativeElement.querySelector('#fail-button').click();
+    dialog.open.calls.mostRecent().args[1].data.send('REFUSED', null);
+
+    expect(service.failByManager).toHaveBeenCalledWith(7, 'REFUSED', null);
+    expect(changed).toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    expect(create('SHIPPED', false).nativeElement.querySelector('#fail-button')).toBeNull();
   });
 
   it('does not offer to choose a courier when the delivery could not be read', () => {

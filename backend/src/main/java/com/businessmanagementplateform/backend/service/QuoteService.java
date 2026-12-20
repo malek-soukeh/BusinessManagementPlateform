@@ -55,6 +55,9 @@ public class QuoteService {
     /** The quotes that expire when their validity date is past. */
     private static final List<QuoteStatus> OPEN = List.of(QuoteStatus.DRAFT, QuoteStatus.SENT);
 
+    private static final Set<QuoteStatus> EXTENDABLE =
+            Set.of(QuoteStatus.DRAFT, QuoteStatus.SENT, QuoteStatus.EXPIRED);
+
     private final QuoteRepository quoteRepository;
     private final CustomerRepository customerRepository;
     private final ProductRepository productRepository;
@@ -145,6 +148,24 @@ public class QuoteService {
         }
 
         quote.setStatus(newStatus);
+        return quoteMapper.toResponse(quoteRepository.saveAndFlush(quote));
+    }
+
+    /**
+     * Gives a new validity date to a quote still waiting for an answer. An expired quote is open again:
+     * the customer may accept the same lines and prices.
+     */
+    @Transactional
+    public QuoteResponse extend(Long id, LocalDate validUntil, String ownerEmail) {
+        Quote quote = getForUpdate(id, ownerEmail);
+        if (!EXTENDABLE.contains(quote.getStatus())) {
+            throw new ConflictException(ErrorCode.QUOTE_NOT_EXTENDABLE,
+                    "Cannot extend a quote with status " + quote.getStatus());
+        }
+        quote.setValidUntil(validUntil(validUntil, LocalDate.now(clock), null));
+        if (quote.getStatus() == QuoteStatus.EXPIRED) {
+            quote.setStatus(QuoteStatus.SENT);
+        }
         return quoteMapper.toResponse(quoteRepository.saveAndFlush(quote));
     }
 

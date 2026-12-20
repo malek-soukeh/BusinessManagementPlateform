@@ -1,8 +1,10 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.enums.DeliveryFailureReason;
 import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.CourierResponse;
 import com.businessmanagementplateform.backend.dto.DeliveryResponse;
+import com.businessmanagementplateform.backend.dto.FailDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.PageResponse;
 import com.businessmanagementplateform.backend.entity.Delivery;
 import com.businessmanagementplateform.backend.entity.Order;
@@ -27,6 +29,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,6 +81,7 @@ public class DeliveryService {
         delivery.setPhone(firstNonBlank(request.phone(), order.getCustomer().getPhone()));
         delivery.setPlannedDate(request.plannedDate());
         delivery.setNote(firstNonBlank(request.note(), null));
+        delivery.clearFailure();
         return toResponse(deliveryRepository.saveAndFlush(delivery));
     }
 
@@ -112,6 +116,7 @@ public class DeliveryService {
     @Transactional
     public DeliveryResponse start(Long id, String courierEmail) {
         Delivery delivery = lockOwn(id, courierEmail);
+        delivery.clearFailure();
         orderService.changeStatus(delivery.getOrder().getId(), OrderStatus.SHIPPED, courierEmail);
         return toResponse(delivery);
     }
@@ -123,6 +128,34 @@ public class DeliveryService {
         orderService.changeStatus(delivery.getOrder().getId(), OrderStatus.DELIVERED, courierEmail);
         delivery.setRecipientName(recipientName.trim());
         return toResponse(deliveryRepository.saveAndFlush(delivery));
+    }
+
+    /** The goods could not be delivered: they come back, and the delivery waits to be planned again. */
+    @Transactional
+    public DeliveryResponse fail(Long id, FailDeliveryRequest request, String courierEmail) {
+        Delivery delivery = lockOwn(id, courierEmail);
+        orderService.returnToConfirmed(delivery.getOrder().getId());
+        return toResponse(recordFailure(delivery, request.reason(), request.note()));
+    }
+
+    /**
+     * Same, reported by a manager: the courier forgot, or the order was shipped without any courier
+     * (there is then nothing to note, the order only comes back).
+     */
+    @Transactional
+    public void failByManager(Long orderId, FailDeliveryRequest request) {
+        orderService.returnToConfirmed(orderId);
+        deliveryRepository.findByOrderId(orderId)
+                .ifPresent(delivery -> recordFailure(delivery, request.reason(), request.note()));
+    }
+
+    private Delivery recordFailure(Delivery delivery, DeliveryFailureReason reason, String note) {
+        delivery.setStartedAt(null);
+        delivery.setFailedAttempts(delivery.getFailedAttempts() + 1);
+        delivery.setFailedAt(Instant.now());
+        delivery.setFailureReason(reason);
+        delivery.setFailureNote(firstNonBlank(note, null));
+        return deliveryRepository.saveAndFlush(delivery);
     }
 
     @Transactional(readOnly = true)

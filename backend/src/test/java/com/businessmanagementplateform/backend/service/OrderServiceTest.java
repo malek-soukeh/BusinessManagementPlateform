@@ -83,6 +83,8 @@ class OrderServiceTest {
     private InvoiceRepository invoiceRepository;
     @Mock
     private DeliveryRepository deliveryRepository;
+    @Mock
+    private InvoiceService invoiceService;
     private User user() {
         return User.builder().id(1L).email(EMAIL).build();
     }
@@ -475,6 +477,18 @@ class OrderServiceTest {
         verify(orderRepository, never()).saveAndFlush(any(Order.class));
     }
     @Test
+    void returnToConfirmed_onlyFromShipped() {
+        Order shipped = orderWithStatus(OrderStatus.SHIPPED);
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(shipped));
+
+        orderService.returnToConfirmed(5L);
+
+        assertThat(shipped.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        assertThatThrownBy(() -> orderService.returnToConfirmed(5L)).isInstanceOf(ConflictException.class);
+        verifyNoInteractions(stockService);
+    }
+
+    @Test
     void changeStatus_datesTheDeliveryOfTheOrder() {
         Delivery delivery = new Delivery();
         when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(orderWithStatus(OrderStatus.CONFIRMED)));
@@ -487,6 +501,7 @@ class OrderServiceTest {
 
         orderService.changeStatus(5L, OrderStatus.DELIVERED, EMAIL);
         assertThat(delivery.getDeliveredAt()).isNotNull();
+        verify(invoiceService, org.mockito.Mockito.times(2)).generateAutomatically(any(Order.class));
     }
 
     @Test

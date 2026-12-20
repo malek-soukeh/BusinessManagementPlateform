@@ -18,6 +18,7 @@ import { InvoiceService } from '../../../core/services/invoice.service';
 import { PaymentService } from '../../../core/services/payment.service';
 import { ReminderService } from '../../../core/services/reminder.service';
 import { SharedModule } from '../../../shared/shared.module';
+import { InvoiceCreditNotesComponent } from '../invoice-credit-notes/invoice-credit-notes.component';
 import { InvoiceRemindersComponent } from '../invoice-reminders/invoice-reminders.component';
 import { InvoiceDetailComponent } from './invoice-detail.component';
 
@@ -39,9 +40,9 @@ describe('InvoiceDetailComponent', () => {
   let dialog: { open: jasmine.Spy };
   let snackBar: { open: jasmine.Spy };
 
-  function create(role: Role = 'MANAGER', id = '4'): ComponentFixture<InvoiceDetailComponent> {
+  function create(role: Role = 'MANAGER', id = '4', query: Record<string, string> = {}): ComponentFixture<InvoiceDetailComponent> {
     TestBed.configureTestingModule({
-      declarations: [InvoiceDetailComponent, InvoiceRemindersComponent],
+      declarations: [InvoiceDetailComponent, InvoiceRemindersComponent, InvoiceCreditNotesComponent],
       imports: [SharedModule, NoopAnimationsModule, RouterTestingModule],
       providers: [
         { provide: InvoiceService, useValue: service },
@@ -54,7 +55,7 @@ describe('InvoiceDetailComponent', () => {
           }
         },
         { provide: AuthService, useValue: { hasAnyRole: (roles: Role[]) => roles.includes(role) } },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id }), queryParamMap: convertToParamMap(query) } } },
         { provide: MatDialog, useValue: dialog },
         { provide: MatSnackBar, useValue: snackBar },
         { provide: LOCALE_ID, useValue: 'fr' }
@@ -69,7 +70,7 @@ describe('InvoiceDetailComponent', () => {
     (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ');
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['list', 'get', 'create', 'cancel', 'findByOrder', 'downloadPdf']);
+    service = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['list', 'get', 'create', 'cancel', 'findByOrder', 'downloadPdf', 'creditNotes']);
     service.get.and.returnValue(of(invoice()));
     payments = jasmine.createSpyObj<PaymentService>('PaymentService', ['list', 'record']);
     payments.list.and.returnValue(of([]));
@@ -150,7 +151,7 @@ describe('InvoiceDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.action-error').textContent)
-      .toContain('Une facture qui a déjà reçu des paiements ne peut pas être annulée.');
+      .toContain('Cette facture a reçu des paiements');
   });
 
   it('shows the stamp duty only when the invoice has one', () => {
@@ -204,6 +205,27 @@ describe('InvoiceDetailComponent', () => {
     expect(print).toHaveBeenCalled();
   });
 
+  it('records a return on a delivered order only', () => {
+    expect(create().nativeElement.querySelector('#return-button')).toBeNull();
+
+    TestBed.resetTestingModule();
+    service.get.and.returnValue(of(invoice({ orderStatus: 'DELIVERED', status: 'PAID' })));
+    dialog.open.and.returnValue({ afterClosed: () => of({ creditNoteNumber: 'AV-2026-00001', totalAmount: 10 }) });
+    const fixture = create();
+    fixture.nativeElement.querySelector('#return-button').click();
+
+    expect(snackBar.open).toHaveBeenCalledWith('Avoir AV-2026-00001 de 10,000 TND créé.', 'OK', jasmine.anything());
+    expect(service.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('opens the return at once when it comes from the order', () => {
+    service.get.and.returnValue(of(invoice({ orderStatus: 'DELIVERED' })));
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) });
+    create('MANAGER', '4', { retour: '1' });
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+  });
+
   it('says when the invoice does not exist or belongs to someone else', () => {
     service.get.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     const fixture = create('EMPLOYEE');
@@ -220,6 +242,27 @@ describe('InvoiceDetailComponent', () => {
     const amounts = (fixture: ComponentFixture<InvoiceDetailComponent>) => ({
       paid: (fixture.nativeElement.querySelector('.paid').textContent as string).replace(/\s/g, ' ').trim(),
       remaining: (fixture.nativeElement.querySelector('.remaining').textContent as string).replace(/\s/g, ' ').trim()
+    });
+
+    it('lets a manager cancel a payment, until a refund was made', () => {
+      payments.list.and.returnValue(of([
+        payment(2, 300), { ...payment(1, 50), refundedAt: '2026-10-11T10:00:00Z', refundReason: 'Doublon' }
+      ]));
+      const fixture = create();
+      const buttons = fixture.nativeElement.querySelectorAll('.cancel-payment');
+      expect(buttons.length).toBe(1);
+      expect(text(fixture)).toContain('Annulé le 11/10/2026 · Doublon');
+
+      buttons[0].click();
+
+      expect(dialog.open.calls.mostRecent().args[1].data.id).toBe(2);
+      expect(service.get).toHaveBeenCalledTimes(2);
+      expect(payments.list).toHaveBeenCalledTimes(2);
+
+      TestBed.resetTestingModule();
+      service.creditNotes.and.returnValue(of([]));
+      service.get.and.returnValue(of(invoice({ status: 'PAID', creditedAmount: 10, refundedAmount: 10 })));
+      expect(create().nativeElement.querySelector('.cancel-payment')).toBeNull();
     });
 
     it('lists the payments with what is paid and what is left', () => {

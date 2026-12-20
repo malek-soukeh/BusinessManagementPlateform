@@ -32,6 +32,10 @@ public class DeliveryMapper {
                 delivery.getStartedAt(),
                 delivery.getDeliveredAt(),
                 delivery.getRecipientName(),
+                delivery.getFailedAttempts(),
+                delivery.getFailedAt(),
+                delivery.getFailureReason() == null ? null : delivery.getFailureReason().name(),
+                delivery.getFailureNote(),
                 items.stream().map(item -> new DeliveryItemResponse(
                         item.getProduct().getReference(), item.getProduct().getName(), item.getQuantity())).toList());
     }

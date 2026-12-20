@@ -80,6 +80,10 @@ public class PaymentReminderService {
             throw new ConflictException(ErrorCode.INVOICE_NOT_REMINDABLE, "Invoice " + invoice.getInvoiceNumber()
                     + " cannot be reminded: it must be ISSUED or OVERDUE with an amount left to pay");
         }
+        if (invoice.getOrder().getCustomer().getEmail() == null) {
+            throw new ConflictException(ErrorCode.CUSTOMER_WITHOUT_EMAIL,
+                    "The customer has no e-mail: the reminder cannot be sent");
+        }
         if (!mailer.isConfigured()) {
             throw new ConflictException(ErrorCode.MAIL_NOT_CONFIGURED,
                     "No mail server is configured: the reminder cannot be sent");
@@ -106,7 +110,7 @@ public class PaymentReminderService {
         int sent = 0;
         for (Invoice invoice : invoiceRepository.findByStatus(InvoiceStatus.OVERDUE)) {
             BigDecimal remaining = remaining(invoice);
-            if (remaining.signum() <= 0) {
+            if (remaining.signum() <= 0 || invoice.getOrder().getCustomer().getEmail() == null) {
                 continue;
             }
             int due = properties.levelDueAfter(ChronoUnit.DAYS.between(invoice.getDueDate(), today));
@@ -153,7 +157,7 @@ public class PaymentReminderService {
     }
 
     private BigDecimal remaining(Invoice invoice) {
-        return invoice.getTotalAmount().subtract(invoiceService.paidAmount(invoice.getId())).max(BigDecimal.ZERO);
+        return invoice.getNetTotal().subtract(invoiceService.paidAmount(invoice.getId())).max(BigDecimal.ZERO);
     }
 
     private static boolean isRemindable(Invoice invoice, BigDecimal remaining) {

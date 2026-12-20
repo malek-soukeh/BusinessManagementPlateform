@@ -30,7 +30,7 @@ public final class AuditActionResolver {
     private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     /** Sub-resources that are records of their own (the others, like "cancel", are actions on the parent). */
-    private static final Set<String> CHILD_RESOURCES = Set.of("payments", "movements", "items", "reminders");
+    private static final Set<String> CHILD_RESOURCES = Set.of("payments", "movements", "items", "reminders", "credit-notes");
 
     private AuditActionResolver() {
     }
@@ -81,6 +81,12 @@ public final class AuditActionResolver {
         if (CHILD_RESOURCES.contains(sub)) {
             String entity = entityName(sub);
             String parent = id == null ? null : resource + "=" + id;
+            String last = segments.get(segments.size() - 1);
+            if (!isNumber(last) && !last.equals(sub)) {
+                // An action on the sub-record, such as /invoices/5/payments/9/cancel.
+                return Optional.of(new Resolved("UPDATE_" + entity, entity,
+                        Long.valueOf(segments.get(segments.size() - 2)), last));
+            }
             return Optional.of(new Resolved(verb + "_" + entity, entity, null, parent));
         }
         // An action on the record, such as /invoices/5/cancel or /users/3/status.

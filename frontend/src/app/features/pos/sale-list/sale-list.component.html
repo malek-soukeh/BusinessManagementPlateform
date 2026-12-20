@@ -24,6 +24,7 @@
           <th mat-header-cell *matHeaderCellDef>N° facture</th>
           <td mat-cell *matCellDef="let sale">
             <a *ngIf="!isCashier; else plain" class="cell-link tabular" [routerLink]="['/invoices', sale.invoiceId]">{{ sale.invoiceNumber }}</a>
+            <div *ngIf="sale.cancelled"><span class="status-chip tone-danger" [matTooltip]="sale.cancelReason ?? ''">Annulée</span></div>
             <ng-template #plain><span class="cell-title nowrap tabular">{{ sale.invoiceNumber }}</span></ng-template>
           </td>
         </ng-container>
@@ -48,12 +49,16 @@
           <td mat-cell *matCellDef="let sale" class="num">{{ sale.totalAmount | number: '1.3-3' }} TND</td>
         </ng-container>
         <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef class="actions-col"><span class="sr-only">Actions</span></th>
-          <td mat-cell *matCellDef="let sale" class="actions-col">
+          <th mat-header-cell *matHeaderCellDef class="nowrap num"><span class="sr-only">Actions</span></th>
+          <td mat-cell *matCellDef="let sale" class="nowrap num">
             <button
               mat-icon-button type="button" class="receipt-button" matTooltip="Voir le ticket"
               [attr.aria-label]="'Voir le ticket ' + sale.invoiceNumber" (click)="openReceipt(sale)"
             ><mat-icon>receipt</mat-icon></button>
+            <button
+              *ngIf="!isCashier && !sale.cancelled" mat-icon-button type="button" class="cancel-button" matTooltip="Annuler la vente"
+              [attr.aria-label]="'Annuler la vente ' + sale.invoiceNumber" (click)="cancel(sale)"
+            ><mat-icon>undo</mat-icon></button>
           </td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="columns"></tr>

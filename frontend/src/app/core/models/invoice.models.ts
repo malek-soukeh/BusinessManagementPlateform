@@ -1,4 +1,5 @@
 import { OrderItem, OrderStatus } from './order.models';
+import { PaymentMethod, toMillimes } from './payment.models';
 
 /** DRAFT exists in the database but the API never creates a draft: an invoice is ISSUED at once. */
 export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'OVERDUE' | 'CANCELLED';
@@ -69,6 +70,7 @@ export interface InvoiceSummary {
 
 /** Response of GET /api/invoices/{id}, POST and cancel. */
 export interface Invoice extends InvoiceSummary {
+  orderStatus?: OrderStatus;
   /** Order total, excluding tax. */
   subtotal: number;
   taxAmount: number;
@@ -77,9 +79,59 @@ export interface Invoice extends InvoiceSummary {
   taxRate: number;
   /** Stamp duty (timbre fiscal) included in the total; 0 on the invoices issued before it existed. */
   stampDuty: number;
+  /** Sum of the credit notes: the customer owes the total less this. */
+  creditedAmount?: number;
+  /** Part of the credit notes given back to him. */
+  refundedAmount?: number;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Item of GET /api/invoices/{id}/credit-notes (the newest first) and response of POST. */
+export interface CreditNote {
+  id: number;
+  creditNoteNumber: string;
+  invoiceId: number;
+  issueDate: string;
+  reason: string;
+  /** The goods went back to the stock. */
+  restocked: boolean;
+  totalAmount: number;
+  refundAmount: number;
+  refundMethod: PaymentMethod | null;
+  createdBy: string;
+  items: { productReference: string; productName: string; quantity: number; subtotal: number }[];
+}
+
+/** Body of POST /api/invoices/{id}/credit-notes. */
+export interface CreditNotePayload {
+  reason: string;
+  restock: boolean;
+  /** Needed only when money has to be given back. */
+  refundMethod: PaymentMethod | null;
+  items: { orderItemId: number; quantity: number }[];
+}
+
+/**
+ * What a return will credit and give back, in TND, for the quantity returned of each line (by line id).
+ * Same rule as the API (CreditNoteService): share of the discount and of the VAT rounded down; the return of
+ * the last units credits all that is left of the invoice, stamp duty included.
+ */
+export function returnAmounts(invoice: Invoice, quantities: Record<number, number>): { credit: number; refund: number } {
+  const millimes = (amount: number | undefined) => BigInt(toMillimes(amount ?? 0));
+  const left = (item: OrderItem) => item.quantity - (item.returnedQuantity ?? 0);
+  const net = millimes(invoice.totalAmount) - millimes(invoice.creditedAmount);
+  let credit = net;
+  if (!invoice.items.every(item => (quantities[item.id] ?? 0) === left(item))) {
+    const subtotal = millimes(invoice.subtotal);
+    const returned = invoice.items.reduce(
+      (sum, item) => sum + millimes(item.unitPrice) * BigInt(quantities[item.id] ?? 0), 0n);
+    const share = (amount: number) => (subtotal === 0n ? 0n : (millimes(amount) * returned) / subtotal);
+    credit = returned - share(invoice.discount) + share(invoice.taxAmount);
+  }
+  const refund = millimes(invoice.paidAmount) - millimes(invoice.refundedAmount) - (net - credit);
+  return { credit: Number(credit) / 1000, refund: refund > 0n ? Number(refund) / 1000 : 0 };
 }
 
 /** Body of POST /api/invoices: without discount nor due date, the API uses 0 and 30 days. */
@@ -99,9 +151,10 @@ export interface InvoiceQuery {
   size: number;
 }
 
-/** The API cancels an issued or overdue invoice, and only when it received no payment. */
-export function canCancelInvoice(invoice: Pick<InvoiceSummary, 'status' | 'paymentStatus'>): boolean {
-  return (invoice.status === 'ISSUED' || invoice.status === 'OVERDUE') && invoice.paymentStatus === 'UNPAID';
+/** The API cancels an issued or overdue invoice, and only without payment nor credit note. */
+export function canCancelInvoice(invoice: Pick<Invoice, 'status' | 'paymentStatus' | 'creditedAmount'>): boolean {
+  return (invoice.status === 'ISSUED' || invoice.status === 'OVERDUE') && invoice.paymentStatus === 'UNPAID'
+    && !invoice.creditedAmount;
 }
 
 /** Whole days since the due date (yyyy-MM-dd), 0 when it is not past. */

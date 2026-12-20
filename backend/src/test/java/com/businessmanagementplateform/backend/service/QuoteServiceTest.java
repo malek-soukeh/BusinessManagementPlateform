@@ -116,6 +116,31 @@ class QuoteServiceTest {
                 List.of(new OrderItemRequest(7L, 2), new OrderItemRequest(8L, 3)));
     }
 
+    // ---------- extend ----------
+
+    @Test
+    void extend_opensAnExpiredQuoteAgainAtTheSamePrices() {
+        Quote quote = quote(QuoteStatus.EXPIRED, TODAY.minusDays(1));
+        givenLocked(quote);
+        givenSaveReturnsTheQuote();
+
+        var response = service.extend(9L, TODAY.plusDays(15), null);
+
+        assertThat(response.status()).isEqualTo("SENT");
+        assertThat(response.validUntil()).isEqualTo(TODAY.plusDays(15));
+        assertThat(response.totalAmount()).isEqualByComparingTo("900");
+    }
+
+    @Test
+    void extend_isRefusedForAPastDateOrADecidedQuote() {
+        Quote quote = quote(QuoteStatus.EXPIRED, TODAY.minusDays(1));
+        givenLocked(quote);
+        assertThatThrownBy(() -> service.extend(9L, TODAY.minusDays(1), null)).isInstanceOf(ConflictException.class);
+
+        quote.setStatus(QuoteStatus.REJECTED);
+        assertThatThrownBy(() -> service.extend(9L, TODAY.plusDays(1), null)).hasMessageContaining("Cannot extend");
+    }
+
     // ---------- create ----------
 
     @Test

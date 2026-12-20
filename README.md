@@ -125,6 +125,7 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `JWT_SECRET` | clé de signature des jetons (32 caractères minimum) | obligatoire |
 | `JWT_EXPIRATION_MINUTES` | durée de validité d'un jeton | `60` |
 | `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
+| `INVOICE_AUTOMATIC` | moment où la facture d'une commande se crée toute seule : `DELIVERED` (livrée), `CONFIRMED` (confirmée) ou `OFF` (jamais) | `DELIVERED` |
 | `POS_STAMP_DUTY` | timbre fiscal ajouté à chaque vente en caisse (0 le désactive) | celui des factures |
 | `INVOICE_STAMP_DUTY` | timbre fiscal ajouté à chaque nouvelle facture (0 le désactive) | `1.000` |
 | `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |

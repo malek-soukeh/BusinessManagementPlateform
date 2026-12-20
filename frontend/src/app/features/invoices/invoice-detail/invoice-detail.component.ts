@@ -7,7 +7,7 @@ import { ActivatedRoute } from '@angular/router';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
 
 import {
-  INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES, Invoice, InvoiceStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES,
+  CreditNote, INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES, Invoice, InvoiceStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES,
   PaymentStatus, canCancelInvoice, daysOverdue
 } from '../../../core/models/invoice.models';
 import {
@@ -20,6 +20,8 @@ import { extractErrorMessage } from '../../../core/utils/http-error.util';
 import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { CancelPaymentDialogComponent } from '../cancel-payment-dialog/cancel-payment-dialog.component';
+import { ReturnDialogComponent } from '../return-dialog/return-dialog.component';
 import { PaymentDialogComponent, PaymentDialogData } from '../payment-dialog/payment-dialog.component';
 
 @Component({
@@ -41,6 +43,7 @@ export class InvoiceDetailComponent implements OnInit {
   readonly canManage = this.auth.hasAnyRole(['ADMIN', 'MANAGER']);
   readonly columns = ['product', 'quantity', 'unitPrice', 'subtotal'];
 
+  private returnAsked = this.route.snapshot.queryParamMap.has('retour');
   invoiceId: number | null = null;
   invoice: Invoice | null = null;
   loading = true;
@@ -74,8 +77,20 @@ export class InvoiceDetailComponent implements OnInit {
 
   /** Share of the invoice already paid, in percent. */
   get paidRate(): number {
-    const total = this.invoice?.totalAmount ?? 0;
+    const total = (this.invoice?.totalAmount ?? 0) - (this.invoice?.creditedAmount ?? 0);
     return total > 0 ? Math.min((this.paid * 100) / total, 100) : 100;
+  }
+
+  /** A return is possible once the goods were delivered, while something is left to return. */
+  get canReturn(): boolean {
+    const invoice = this.invoice;
+    return this.canManage && invoice !== null && invoice.status !== 'CANCELLED' && invoice.orderStatus === 'DELIVERED'
+      && invoice.items.some(item => item.quantity > (item.returnedQuantity ?? 0));
+  }
+
+  /** A credit note that gave money back locks the payments. */
+  canCancelPayment(payment: Payment): boolean {
+    return this.canManage && !payment.refundedAt && !this.invoice?.refundedAmount && this.invoice?.status !== 'CANCELLED';
   }
 
   get delay(): number {
@@ -109,6 +124,13 @@ export class InvoiceDetailComponent implements OnInit {
       next: invoice => {
         this.invoice = invoice;
         this.loading = false;
+        if (this.returnAsked) {
+          // Opened from the order with "Retour client".
+          this.returnAsked = false;
+          if (this.canReturn) {
+            this.recordReturn();
+          }
+        }
       },
       error: (error: unknown) => {
         this.loading = false;
@@ -162,6 +184,38 @@ export class InvoiceDetailComponent implements OnInit {
         // The status of the invoice changes once it is fully paid: both are read again.
         this.load();
         this.loadPayments();
+      });
+  }
+
+  cancelPayment(payment: Payment): void {
+    this.dialog
+      .open<CancelPaymentDialogComponent, Payment, Payment>(CancelPaymentDialogComponent, {
+        data: payment, width: '480px', maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter((cancelled): cancelled is Payment => !!cancelled))
+      .subscribe(() => {
+        this.snackBar.open('Paiement annulé : la facture est de nouveau à payer.', 'OK', { duration: 4000 });
+        this.load();
+        this.loadPayments();
+      });
+  }
+
+  recordReturn(): void {
+    const invoice = this.invoice;
+    if (!invoice) {
+      return;
+    }
+    this.dialog
+      .open<ReturnDialogComponent, Invoice, CreditNote>(ReturnDialogComponent, {
+        data: invoice, width: '560px', maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter((note): note is CreditNote => !!note))
+      .subscribe(note => {
+        const amount = formatNumber(note.totalAmount, this.locale, '1.3-3');
+        this.snackBar.open(`Avoir ${note.creditNoteNumber} de ${amount} TND créé.`, 'OK', { duration: 5000 });
+        this.load();
       });
   }
 

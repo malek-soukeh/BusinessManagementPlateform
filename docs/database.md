@@ -434,6 +434,12 @@ un produit au plus une fois par devis.
 | recipient_name | VARCHAR(150) | | CHECK : seulement si livrée | personne qui a reçu la marchandise |
 | created_at, updated_at | TIMESTAMPTZ | NN | défaut `now()` | |
 
+### 3.17 `credit_notes` et `credit_note_items` (avoirs, V22)
+
+`credit_notes` : `credit_note_number` (unique, séquence `credit_note_number_seq`), `invoice_id` (FK RESTRICT), `issue_date`, `reason`, `restocked`, `subtotal`, `discount`, `tax_amount`, `stamp_duty`, `total_amount` (= HT - remise + TVA + timbre), `refund_amount` et `refund_method` (part rendue au client), `created_by`, `created_at`, `updated_at`.
+
+`credit_note_items` : `credit_note_id` (FK CASCADE), `order_item_id` (FK RESTRICT), `quantity` (> 0), `subtotal` HT.
+
 ---
 
 ## 4. Énumérations
@@ -586,7 +592,11 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V15 | `payment_reminders` |
 | V16 | `customers.credit_limit` (plafond de crédit) |
 | V17 | rôle `COURIER` (livreur) et table `deliveries` |
+| V19 | échecs de livraison (`deliveries.failed_at`, `failure_reason`, `failure_note`, `failed_attempts`) |
+| V20 | remboursements (`payments.refunded_at`, `refunded_by`, `refund_reason`) et table `cash_sessions`, retirée en V21 |
+| V22 | tables `credit_notes`, `credit_note_items` ; `invoices.credited_amount`, `refunded_amount` ; `order_items.returned_quantity` ; motif de stock `CUSTOMER_RETURN` ; `customers.email` facultatif |
+| V21 | suppression de `cash_sessions` : la caisse n'a ni ouverture ni clôture |
 | V18 | rôle `CASHIER` (caissier), `orders.sale_type` et `client_request_id`, `customers.walk_in`, `payments.cash_received` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V19, V20…).
+nouvelle migration (V23, V24…).

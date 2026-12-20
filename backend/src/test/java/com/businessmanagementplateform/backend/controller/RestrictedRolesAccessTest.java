@@ -24,7 +24,8 @@ class RestrictedRolesAccessTest {
     void aCourierOnlyReachesHisDeliveriesAndHisOwnAccount() throws ClassNotFoundException {
         assertThat(routesOf("COURIER")).containsExactly(
                 "AuthController.changePassword", "AuthController.login", "AuthController.logout", "AuthController.me",
-                "DeliveryController.complete", "DeliveryController.findAll", "DeliveryController.start");
+                "DeliveryController.complete", "DeliveryController.fail", "DeliveryController.findAll",
+                "DeliveryController.start");
     }
 
     @Test

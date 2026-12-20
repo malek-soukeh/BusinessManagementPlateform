@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription, filter, interval, switchMap, tap } from 'rxjs';
 
 import {
-  DELIVERY_STATUS_LABELS, DELIVERY_STATUS_TONES, Delivery, DeliveryStatus
+  DELIVERY_FAILURE_LABELS, DELIVERY_STATUS_LABELS, DELIVERY_STATUS_TONES, Delivery, DeliveryStatus
 } from '../../../core/models/delivery.models';
 import { todayIso } from '../../../core/models/invoice.models';
 import { AuthService } from '../../../core/services/auth.service';
@@ -15,6 +15,9 @@ import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CompleteDeliveryDialogComponent } from '../complete-delivery-dialog/complete-delivery-dialog.component';
+import {
+  FailDeliveryData, FailDeliveryDialogComponent
+} from '../../../shared/components/fail-delivery-dialog/fail-delivery-dialog.component';
 
 /** A new delivery appears without reloading the page, at most this long after it was assigned. */
 export const REFRESH_MS = 30_000;
@@ -151,6 +154,32 @@ export class DeliveryListComponent implements OnInit, OnDestroy {
       .afterClosed()
       .pipe(filter((done): done is Delivery => !!done))
       .subscribe(() => this.done(`Commande ${delivery.orderNumber} : livrée.`));
+  }
+
+  fail(delivery: Delivery): void {
+    this.actionError = null;
+    this.dialog
+      .open<FailDeliveryDialogComponent, FailDeliveryData, boolean>(FailDeliveryDialogComponent, {
+        data: {
+          orderNumber: delivery.orderNumber,
+          customerName: delivery.customerName,
+          hint: 'Rapportez la marchandise : le responsable replanifiera la livraison.',
+          send: (reason, note) => this.service.fail(delivery.id, reason, note)
+        },
+        width: '440px', maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter(failed => failed === true))
+      .subscribe(() => this.done(`Commande ${delivery.orderNumber} : échec signalé.`));
+  }
+
+  /** Waiting to be planned again after a failure. */
+  hasFailed(delivery: Delivery): boolean {
+    return delivery.status === 'CONFIRMED' && delivery.failedAt !== null;
+  }
+
+  failureLabel(delivery: Delivery): string {
+    return delivery.failureReason ? DELIVERY_FAILURE_LABELS[delivery.failureReason] : '';
   }
 
   private done(message: string): void {

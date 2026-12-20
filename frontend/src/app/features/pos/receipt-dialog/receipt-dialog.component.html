@@ -13,6 +13,7 @@
         <p *ngIf="settings.companyPhone">Tél. {{ settings.companyPhone }}</p>
         <p *ngIf="settings.companyTaxNumber">MF {{ settings.companyTaxNumber }}</p>
       </div>
+      <p class="company" *ngIf="sale.cancelled"><strong>VENTE ANNULÉE</strong></p>
       <div class="meta">
         <p class="row"><span>N° {{ sale.invoiceNumber }}</span><span>{{ sale.soldAt | date: 'dd/MM/yyyy HH:mm' }}</span></p>
         <p>Caissier : {{ sale.cashierName }}</p>
