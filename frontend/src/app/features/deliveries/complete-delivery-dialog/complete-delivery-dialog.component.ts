@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { FormControl, Validators } from '@angular/forms';
+import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { Delivery } from '../../../core/models/delivery.models';
@@ -11,12 +11,12 @@ import { extractErrorMessage } from '../../../core/utils/http-error.util';
   selector: 'app-complete-delivery-dialog',
   template: `
     <h2 mat-dialog-title>Marquer livrée</h2>
-    <form (ngSubmit)="submit()" novalidate>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <mat-dialog-content>
         <p class="summary">Commande <strong>{{ delivery.orderNumber }}</strong> · {{ delivery.customerName }}</p>
         <mat-form-field appearance="outline" class="full">
           <mat-label>Reçue par</mat-label>
-          <input matInput [formControl]="recipient" maxlength="150" autocomplete="off" cdkFocusInitial />
+          <input matInput formControlName="recipient" maxlength="150" autocomplete="off" cdkFocusInitial />
           <mat-hint>Nom de la personne qui a reçu la marchandise.</mat-hint>
           <mat-error>Indiquez qui a reçu la marchandise.</mat-error>
         </mat-form-field>
@@ -44,6 +44,8 @@ export class CompleteDeliveryDialogComponent {
   readonly delivery = inject<Delivery>(MAT_DIALOG_DATA);
 
   readonly recipient = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] });
+  /** Without a form group, the browser would submit the form itself and reload the page. */
+  readonly form = new FormGroup({ recipient: this.recipient });
   saving = false;
   errorMessage: string | null = null;
 

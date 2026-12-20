@@ -50,6 +50,28 @@ describe('CompleteDeliveryDialogComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledWith(delivery);
   });
 
+  it('marks the delivery done from the name typed and a click on the button', () => {
+    service.complete.and.returnValue(of(delivery));
+    const form: HTMLFormElement = fixture.nativeElement.querySelector('form');
+    // A form the component does not handle would reload the page: refused here, so that the test fails instead.
+    let reloads = false;
+    const guard = (event: Event) => {
+      reloads = !event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener('submit', guard);
+    const input: HTMLInputElement = form.querySelector('input') as HTMLInputElement;
+    input.value = 'Bilel';
+    input.dispatchEvent(new Event('input'));
+
+    (form.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    document.removeEventListener('submit', guard);
+
+    expect(reloads).toBeFalse();
+    expect(service.complete).toHaveBeenCalledOnceWith(9, 'Bilel');
+    expect(dialogRef.close).toHaveBeenCalledWith(delivery);
+  });
+
   it('keeps what was typed when the network fails', () => {
     service.complete.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     fixture.componentInstance.recipient.setValue('Sami');
