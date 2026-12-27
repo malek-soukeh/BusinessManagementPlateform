@@ -181,8 +181,10 @@ class SaleFlowTest {
     void theSalesOfTheDayAreCountedByCashierWithoutTheCancelledOnes() {
         BigDecimal kept = sales.sell(request(UUID.randomUUID(), 2, total(2)), cashier.getEmail()).totalAmount();
         SaleResponse other = sales.sell(request(UUID.randomUUID(), 1, total(1)), cashier.getEmail());
-        User admin = users.findByRoleNameOrderByFirstNameAscLastNameAsc(RoleType.ADMIN).get(0);
-        sales.cancel(other.id(), new CancelSaleRequest("Erreur"), admin.getEmail());
+        // A manager of the test: the CI database has no user of its own.
+        User manager = users.saveAndFlush(User.builder().firstName("Sami").lastName("Chef").email("chef-" + cashier.getEmail())
+                .password("x").role(roles.findByName(RoleType.MANAGER).orElseThrow()).build());
+        sales.cancel(other.id(), new CancelSaleRequest("Erreur"), manager.getEmail());
 
         DaySalesResponse mine = sales.day(LocalDate.of(2020, 1, 1), cashier.getEmail());
 
