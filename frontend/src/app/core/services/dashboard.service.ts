@@ -8,6 +8,7 @@ import { InvoiceSummary } from '../models/invoice.models';
 import { OrderSummary } from '../models/order.models';
 import { Page } from '../models/page.models';
 import { Product } from '../models/product.models';
+import { TodoItem } from '../models/todo.models';
 
 /**
  * Data of the dashboard. Besides the statistics, the short lists reuse the paginated endpoints;
@@ -21,6 +22,11 @@ export class DashboardService {
 
   getStats(): Observable<DashboardStats> {
     return this.http.get<DashboardStats>(`${this.api}/dashboard/stats`);
+  }
+
+  /** What is waiting for someone, the most pressing first (D55). */
+  todo(): Observable<TodoItem[]> {
+    return this.http.get<TodoItem[]>(`${this.api}/dashboard/todo`);
   }
 
   recentOrders(size = 5): Observable<Page<OrderSummary>> {

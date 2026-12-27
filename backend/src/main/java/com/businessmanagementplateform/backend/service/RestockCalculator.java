@@ -5,9 +5,12 @@ package com.businessmanagementplateform.backend.service;
  * <ul>
  *   <li>speed of sale: net units sold over the period, divided by its days;</li>
  *   <li>available: the stock minus what the pending orders will take at confirmation;</li>
- *   <li>days left: available divided by the speed of sale (none when the product does not sell);</li>
+ *   <li>incoming: ordered from the suppliers and not received yet (D55); it counts as if it were there, so
+ *       that a product is not ordered twice;</li>
+ *   <li>days left: available plus incoming, divided by the speed of sale (none when the product does not
+ *       sell);</li>
  *   <li>suggested quantity: enough for the supplier lead time and the coverage, plus the minimum stock,
- *       minus what is available;</li>
+ *       minus what is available and incoming;</li>
  *   <li>CRITICAL: out of stock, or out before the supplier can deliver; SOON: at or under the minimum, or
  *       out within two weeks after the lead time; OK otherwise. A product nobody asks for (no sale, no
  *       pending order, no minimum) is always OK.</li>
@@ -29,19 +32,25 @@ public final class RestockCalculator {
 
     public static Suggestion compute(int stock, int pending, int minimumStock, long soldUnits, int periodDays,
                                      int leadDays, int coverageDays) {
+        return compute(stock, pending, 0, minimumStock, soldUnits, periodDays, leadDays, coverageDays);
+    }
+
+    public static Suggestion compute(int stock, int pending, int incoming, int minimumStock, long soldUnits,
+                                     int periodDays, int leadDays, int coverageDays) {
         int available = stock - pending;
+        int expected = available + Math.max(incoming, 0);
         double daily = Math.max(soldUnits, 0) / (double) periodDays;
-        Integer daysLeft = daily > 0 ? (int) Math.floor(Math.max(available, 0) / daily) : null;
+        Integer daysLeft = daily > 0 ? (int) Math.floor(Math.max(expected, 0) / daily) : null;
 
         int target = (int) Math.ceil(daily * (leadDays + coverageDays)) + minimumStock;
-        int suggested = Math.max(0, target - available);
+        int suggested = Math.max(0, target - expected);
 
         boolean wanted = daily > 0 || pending > 0 || minimumStock > 0;
         Urgency urgency = Urgency.OK;
         if (wanted) {
-            if (available <= 0 || (daysLeft != null && daysLeft <= leadDays)) {
+            if (expected <= 0 || (daysLeft != null && daysLeft <= leadDays)) {
                 urgency = Urgency.CRITICAL;
-            } else if (available <= minimumStock || (daysLeft != null && daysLeft <= leadDays + SOON_MARGIN_DAYS)) {
+            } else if (expected <= minimumStock || (daysLeft != null && daysLeft <= leadDays + SOON_MARGIN_DAYS)) {
                 urgency = Urgency.SOON;
             }
         }

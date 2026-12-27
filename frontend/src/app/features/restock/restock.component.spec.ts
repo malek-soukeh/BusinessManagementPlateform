@@ -17,7 +17,7 @@ registerLocaleData(localeFr);
 describe('RestockComponent', () => {
   const item = (changes: Partial<RestockItem> = {}): RestockItem => ({
     productId: 2, reference: 'LAP-001', name: 'Laptop', categoryName: 'Informatique', quantity: 10,
-    pendingQuantity: 0, available: 10, minimumStock: 0, soldUnits: 180, averageDailySales: 2, daysLeft: 5,
+    pendingQuantity: 0, available: 10, incomingQuantity: 0, minimumStock: 0, soldUnits: 180, averageDailySales: 2, daysLeft: 5,
     stockoutDate: '2026-12-22', urgency: 'CRITICAL', suggestedQuantity: 64, purchasePrice: 1500, estimatedCost: 96000,
     ...changes
   });
@@ -28,7 +28,7 @@ describe('RestockComponent', () => {
       item({ productId: 4, reference: 'MOU-1', name: 'Souris', quantity: 30, pendingQuantity: 35, available: -5,
         soldUnits: 0, averageDailySales: 0, daysLeft: null, stockoutDate: null, suggestedQuantity: 5,
         purchasePrice: 10, estimatedCost: 50 }),
-      item({ productId: 1, reference: 'SCR-1', name: 'Écran', quantity: 40, available: 40, minimumStock: 5,
+      item({ productId: 1, reference: 'SCR-1', name: 'Écran', quantity: 40, available: 40, incomingQuantity: 30, minimumStock: 5,
         daysLeft: 20, stockoutDate: '2027-01-06', urgency: 'SOON', suggestedQuantity: 39, purchasePrice: 300,
         estimatedCost: 11700 })
     ],
@@ -67,6 +67,8 @@ describe('RestockComponent', () => {
     expect(cells(fixture, 'stockout')[0]).toContain('épuisé dans 5 j');
     expect(cells(fixture, 'stockout')[1]).toBe('en rupture');
     expect(cells(fixture, 'stock')[1]).toContain('dont 35 réservé(s)');
+    expect(cells(fixture, 'stock')[2]).toContain('+ 30 attendu(s)');
+    expect(cells(fixture, 'stock')[0]).not.toContain('attendu');
     expect(text).toMatch(/107\D750,000 TND/);
     expect((fixture.nativeElement.querySelector('td.mat-column-product a') as HTMLAnchorElement).getAttribute('href'))
       .toBe('/inventory/2');

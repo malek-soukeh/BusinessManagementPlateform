@@ -92,6 +92,7 @@
             <td mat-cell *matCellDef="let item" class="num">
               {{ item.quantity | number }}
               <div class="muted" *ngIf="item.pendingQuantity > 0">dont {{ item.pendingQuantity | number }} réservé(s)</div>
+              <div class="incoming" *ngIf="item.incomingQuantity > 0">+ {{ item.incomingQuantity | number }} attendu(s)</div>
               <div class="muted" *ngIf="item.minimumStock > 0">min. {{ item.minimumStock | number }}</div>
             </td>
           </ng-container>
@@ -138,7 +139,7 @@
       </ng-template>
       <p class="hint">
         Quantité suggérée : de quoi couvrir {{ r.leadDays }} jours de livraison et {{ r.coverageDays }} jours de ventes,
-        plus le stock minimum, moins le stock disponible (commandes en attente déduites).
+        plus le stock minimum, moins le stock disponible (commandes en attente déduites) et ce qui est déjà commandé aux fournisseurs.
       </p>
     </mat-card>
   </ng-container>

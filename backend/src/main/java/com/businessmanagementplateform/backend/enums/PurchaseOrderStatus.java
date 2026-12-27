@@ -7,5 +7,8 @@ public enum PurchaseOrderStatus {
     PARTIALLY_RECEIVED,
     RECEIVED,
     CLOSED,
-    CANCELLED
+    CANCELLED;
+
+    /** Sent and not fully received: the goods are still expected (D55). */
+    public static final java.util.Set<PurchaseOrderStatus> EXPECTED = java.util.Set.of(SENT, PARTIALLY_RECEIVED);
 }

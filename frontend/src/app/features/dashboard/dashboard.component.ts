@@ -15,6 +15,7 @@ import { visibleNavItems } from '../../layout/nav-items';
 import { DoughnutChart, collectionChart, ordersByStatusChart, readPalette } from './dashboard-charts';
 import { fadeIn, staggerIn } from './dashboard.animations';
 import { Kpi } from './kpi-card/kpi-card.component';
+import { TodoLine, todoLines } from './todo-lines';
 
 /** State of one block of the page: each block loads, fails and retries on its own. */
 interface Section<T> {
@@ -62,6 +63,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   stats: Section<DashboardStats> = { loading: true, error: null, data: null };
   orders: Section<OrderSummary[]> = { loading: true, error: null, data: null };
   lowStock: Section<Product[]> = { loading: true, error: null, data: null };
+  todo: Section<TodoLine[]> = { loading: true, error: null, data: null };
 
   kpis: Kpi[] = [];
   ordersChart: DoughnutChart | null = null;
@@ -79,7 +81,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get refreshing(): boolean {
-    return this.stats.loading || this.orders.loading || this.lowStock.loading;
+    return this.stats.loading || this.orders.loading || this.lowStock.loading || this.todo.loading;
   }
 
   /** The amounts are null for the roles that may not see them: the API decides. */
@@ -88,6 +90,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.track(() => this.todo, section => (this.todo = section),
+      () => this.dashboard.todo().pipe(map(items => todoLines(items, route => this.routeIfAvailable(route) !== null))),
+      'Impossible de charger la liste « À faire ».');
     this.track(() => this.stats, section => this.onStats(section),
       () => this.dashboard.getStats(), 'Impossible de charger les indicateurs.');
     this.track(() => this.orders, section => (this.orders = section),

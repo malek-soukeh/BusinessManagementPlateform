@@ -72,6 +72,17 @@ class PurchaseFlowTest {
                 "Sfax", "mf-" + run, null));
     }
 
+    @Autowired
+    private com.businessmanagementplateform.backend.repository.PurchaseOrderRepository purchaseOrders;
+
+    /** Units of the product still expected from the suppliers (D55). */
+    private long incoming() {
+        em.flush();
+        return purchaseOrders.incomingQuantities(PurchaseOrderStatus.EXPECTED).stream()
+                .filter(row -> row.getProductId().equals(product.getId()))
+                .mapToLong(row -> row.getQuantity()).sum();
+    }
+
     private void reload() {
         em.flush();
         em.clear();
@@ -120,8 +131,11 @@ class PurchaseFlowTest {
                         List.of(new CreatePurchaseOrderRequest.Item(product.getId(), 1, BigDecimal.ONE)))));
         em.clear();
 
+        assertThat(incoming()).isEqualTo(20);
+
         // 10 at 5.000 and 10 at 8.000: 6.500.
         PurchaseOrderResponse partly = receive(order, 10);
+        assertThat(incoming()).isEqualTo(10);
         assertThat(partly.status()).isEqualTo("PARTIALLY_RECEIVED");
         assertThat(product().getQuantity()).isEqualTo(20);
         assertThat(product().getPurchasePrice()).isEqualByComparingTo("6.500");
@@ -133,6 +147,7 @@ class PurchaseFlowTest {
 
         PurchaseOrderResponse done = receive(order, 10);
         assertThat(done.status()).isEqualTo("RECEIVED");
+        assertThat(incoming()).isZero();
         assertThat(done.items().get(0).receivedQuantity()).isEqualTo(20);
         // 20 at 6.500 and 10 at 8.000: 7.000.
         assertThat(product().getPurchasePrice()).isEqualByComparingTo("7.000");

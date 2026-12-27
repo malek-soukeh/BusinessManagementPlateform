@@ -69,4 +69,22 @@ class RestockCalculatorTest {
         assertThat(suggestion.averageDailySales()).isZero();
         assertThat(suggestion.urgency()).isEqualTo(Urgency.OK);
     }
+
+    @Test
+    void whatIsAlreadyOrderedFromTheSupplierIsNotOrderedAgain() {
+        // 2 a day, 10 in stock: critical; target 2 x 37 = 74, so 64 to order.
+        Suggestion without = compute(10, 0, 0, 180);
+        assertThat(without.urgency()).isEqualTo(Urgency.CRITICAL);
+        assertThat(without.suggestedQuantity()).isEqualTo(64);
+
+        // 30 more on the way: 40 expected, 20 days, only 34 more to order.
+        Suggestion ordered = RestockCalculator.compute(10, 0, 30, 0, 180, 90, 7, 30);
+        assertThat(ordered.available()).isEqualTo(10);
+        assertThat(ordered.daysLeft()).isEqualTo(20);
+        assertThat(ordered.urgency()).isEqualTo(Urgency.SOON);
+        assertThat(ordered.suggestedQuantity()).isEqualTo(34);
+
+        // Enough on the way: nothing to do.
+        assertThat(RestockCalculator.compute(10, 0, 100, 0, 180, 90, 7, 30).urgency()).isEqualTo(Urgency.OK);
+    }
 }

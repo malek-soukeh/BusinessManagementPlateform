@@ -75,3 +75,76 @@
 @media (max-width: 380px) {
   .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+// « À faire » (D55): one line per thing waiting, the most pressing first.
+.todo {
+  margin-bottom: 16px;
+
+  .panel-title {
+    margin-bottom: 8px;
+  }
+}
+
+.todo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-left-width: 3px;
+  border-radius: var(--app-radius);
+  font-size: 14px;
+
+  a {
+    color: var(--app-text);
+    font-weight: 500;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  &.tone-danger {
+    border-left-color: var(--app-danger);
+
+    mat-icon {
+      color: var(--app-danger);
+    }
+  }
+
+  &.tone-warning {
+    border-left-color: var(--app-warning);
+
+    mat-icon {
+      color: var(--app-warning);
+    }
+  }
+
+  &.tone-info {
+    border-left-color: var(--app-info);
+
+    mat-icon {
+      color: var(--app-info);
+    }
+  }
+}
+
+.todo-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--app-success);
+}
+

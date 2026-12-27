@@ -92,7 +92,8 @@ describe('DashboardComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<DashboardService>(
-      'DashboardService', ['getStats', 'recentOrders', 'lowStockProducts']);
+      'DashboardService', ['getStats', 'recentOrders', 'lowStockProducts', 'todo']);
+    service.todo.and.returnValue(of([{ code: 'LOW_STOCK', count: 3 }, { code: 'ORDERS_TO_CONFIRM', count: 1 }]));
     service.getStats.and.returnValue(of(stats));
     service.recentOrders.and.returnValue(of(page([order])));
     service.lowStockProducts.and.returnValue(of(page([product])));
@@ -166,6 +167,22 @@ describe('DashboardComponent', () => {
 
     expect(query(fixture, '.charts .panel:first-child canvas')).toBeNull();
     expect(query(fixture, '.charts .panel:first-child .empty')?.textContent).toContain('Aucune commande');
+  });
+
+  it('shows what is waiting, each line opening its page', () => {
+    const fixture = create();
+
+    expect(texts(fixture, '.todo-line a')).toEqual(['3 produits sous le stock minimum', '1 commande à confirmer']);
+    const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll('.todo-line a'));
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/restock', '/orders?status=PENDING']);
+  });
+
+  it('sends an employee to the products under the minimum, and says when nothing is waiting', () => {
+    expect(query(create('EMPLOYEE'), '.todo-line a')?.getAttribute('href')).toBe('/products?lowStock=true');
+
+    TestBed.resetTestingModule();
+    service.todo.and.returnValue(of([]));
+    expect(query(create(), '.todo-empty')?.textContent).toContain('Rien en attente');
   });
 
   it('lists the latest orders and the products in low stock', () => {

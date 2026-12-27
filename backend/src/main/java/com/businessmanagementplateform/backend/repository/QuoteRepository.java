@@ -37,4 +37,10 @@ public interface QuoteRepository extends JpaRepository<Quote, Long>, JpaSpecific
     long countByStatus(QuoteStatus status);
 
     long countByStatusAndCreatedByEmailIgnoreCase(QuoteStatus status, String email);
+
+    /** Quotes of the status whose validity ends between the two days, included (D55). */
+    long countByStatusAndValidUntilBetween(QuoteStatus status, java.time.LocalDate from, java.time.LocalDate to);
+
+    long countByStatusAndValidUntilBetweenAndCreatedByEmailIgnoreCase(QuoteStatus status, java.time.LocalDate from,
+                                                                     java.time.LocalDate to, String email);
 }

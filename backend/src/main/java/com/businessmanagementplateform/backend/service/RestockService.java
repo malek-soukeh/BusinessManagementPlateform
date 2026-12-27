@@ -8,6 +8,8 @@ import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.InvalidRequestException;
 import com.businessmanagementplateform.backend.repository.ProductQuantityRow;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
+import com.businessmanagementplateform.backend.enums.PurchaseOrderStatus;
+import com.businessmanagementplateform.backend.repository.PurchaseOrderRepository;
 import com.businessmanagementplateform.backend.repository.StockMovementRepository;
 import com.businessmanagementplateform.backend.service.RestockCalculator.Suggestion;
 import com.businessmanagementplateform.backend.service.RestockCalculator.Urgency;
@@ -35,17 +37,20 @@ public class RestockService {
 
     private final ProductRepository productRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     private final Clock clock;
     private final int leadDays;
     private final int coverageDays;
 
     public RestockService(ProductRepository productRepository,
                           StockMovementRepository stockMovementRepository,
+                          PurchaseOrderRepository purchaseOrderRepository,
                           Clock clock,
                           @Value("${app.restock.lead-days:7}") int leadDays,
                           @Value("${app.restock.coverage-days:30}") int coverageDays) {
         this.productRepository = productRepository;
         this.stockMovementRepository = stockMovementRepository;
+        this.purchaseOrderRepository = purchaseOrderRepository;
         this.clock = clock;
         this.leadDays = leadDays;
         this.coverageDays = coverageDays;
@@ -64,6 +69,7 @@ public class RestockService {
         Map<Long, Long> sold = toMap(stockMovementRepository.orderMovementsSince(
                 today.minusDays(days).atStartOfDay(clock.getZone()).toInstant()), -1);
         Map<Long, Long> pending = toMap(productRepository.pendingOrderQuantities(), 1);
+        Map<Long, Long> incoming = toMap(purchaseOrderRepository.incomingQuantities(PurchaseOrderStatus.EXPECTED), 1);
 
         List<Item> items = new ArrayList<>();
         int critical = 0;
@@ -72,7 +78,8 @@ public class RestockService {
         for (Product product : productRepository.findWithCategoryByStatus(ProductStatus.ACTIVE)) {
             long soldUnits = Math.max(sold.getOrDefault(product.getId(), 0L), 0);
             int pendingUnits = pending.getOrDefault(product.getId(), 0L).intValue();
-            Suggestion suggestion = RestockCalculator.compute(product.getQuantity(), pendingUnits,
+            int incomingUnits = incoming.getOrDefault(product.getId(), 0L).intValue();
+            Suggestion suggestion = RestockCalculator.compute(product.getQuantity(), pendingUnits, incomingUnits,
                     product.getMinimumStock(), soldUnits, days, leadDays, coverageDays);
             if (suggestion.urgency() == Urgency.OK) {
                 continue;
@@ -87,7 +94,7 @@ public class RestockService {
             total = total.add(cost);
             items.add(new Item(product.getId(), product.getReference(), product.getName(),
                     product.getCategory() == null ? null : product.getCategory().getName(),
-                    product.getQuantity(), pendingUnits, suggestion.available(), product.getMinimumStock(), soldUnits,
+                    product.getQuantity(), pendingUnits, suggestion.available(), incomingUnits, product.getMinimumStock(), soldUnits,
                     BigDecimal.valueOf(suggestion.averageDailySales()).setScale(2, RoundingMode.HALF_UP),
                     suggestion.daysLeft(),
                     suggestion.daysLeft() == null ? null : today.plusDays(suggestion.daysLeft()),

@@ -31,6 +31,8 @@ public record RestockResponse(
             int pendingQuantity,
             @Schema(description = "Stock moins les commandes en attente.")
             int available,
+            @Schema(description = "Commandé aux fournisseurs et pas encore reçu (bons envoyés ou reçus en partie).")
+            int incomingQuantity,
             int minimumStock,
             @Schema(description = "Unités vendues sur la période (confirmations moins annulations).")
             long soldUnits,

@@ -26,12 +26,12 @@ et un journal d'audit.
 | Module | Ce qu'il permet |
 |---|---|
 | Authentification | Connexion par JWT, profil, changement de mot de passe, déconnexion côté serveur (le jeton est révoqué) |
-| Tableau de bord | Chiffres clés : clients, produits en alerte de stock, commandes par statut, factures pas encore réglées, chiffre d'affaires encaissé |
+| Tableau de bord | Carte **« À faire »** (livraisons à replanifier, stock bas, commandes à confirmer, achats en retard, encaissements des livreurs, factures à encaisser, devis qui expirent), puis chiffres clés : clients, produits en alerte de stock, commandes par statut, factures pas encore réglées, chiffre d'affaires encaissé |
 | Clients | Création, recherche, modification, activation et désactivation |
 | Catégories | Arbre de catégories (catégorie parente) |
 | Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
 | Stock | Ajustements manuels et historique de chaque mouvement |
-| Réapprovisionnement | **Suggestions de commande fournisseur** : vitesse de vente réelle (3 mois par défaut), date de rupture prévue, quantité à commander (délai fournisseur + 30 jours de ventes + stock minimum − disponible, commandes en attente déduites), urgence et coût estimé ; **export CSV** pour le fournisseur |
+| Réapprovisionnement | **Suggestions de commande fournisseur** : vitesse de vente réelle (3 mois par défaut), date de rupture prévue, quantité à commander (délai fournisseur + 30 jours de ventes + stock minimum − disponible, commandes en attente et quantités déjà commandées aux fournisseurs déduites), urgence et coût estimé ; **export CSV** pour le fournisseur |
 | Devis | Offre en brouillon puis envoyée, acceptée ou refusée, **expirée automatiquement** après sa date de validité ; **PDF avec « bon pour accord »** ([exemple](docs/images/devis-exemple.pdf)) ; transformée en commande en un clic, aux prix du devis ; taux de transformation au tableau de bord |
 | Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
 | Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, **réglée en totalité dès sa création** (paiement comptant) ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) |
@@ -206,8 +206,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 488 tests ; les tests d'intégration ont besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 628 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 491 tests ; les tests d'intégration ont besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 633 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push
@@ -229,7 +229,7 @@ dans Swagger UI (`/swagger-ui.html`).
 | Ressource | Routes principales |
 |---|---|
 | Authentification | `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`, `POST /auth/logout` |
-| Tableau de bord | `GET /dashboard/stats` |
+| Tableau de bord | `GET /dashboard/stats`, `GET /dashboard/todo` |
 | Clients | `GET/POST /customers`, `GET/PUT/DELETE /customers/{id}`, `GET /customers/{id}/risk`, `GET /customers/risks?ids=` |
 | Catégories | `GET/POST /categories`, `GET/PUT/DELETE /categories/{id}` |
 | Produits | `GET/POST /products`, `GET/PUT/DELETE /products/{id}` |

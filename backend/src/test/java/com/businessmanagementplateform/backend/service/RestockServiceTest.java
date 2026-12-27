@@ -36,12 +36,14 @@ class RestockServiceTest {
     private ProductRepository productRepository;
     @Mock
     private StockMovementRepository stockMovementRepository;
+    @Mock
+    private com.businessmanagementplateform.backend.repository.PurchaseOrderRepository purchaseOrderRepository;
 
     private RestockService service;
 
     @BeforeEach
     void setUp() {
-        service = new RestockService(productRepository, stockMovementRepository, CLOCK, 7, 30);
+        service = new RestockService(productRepository, stockMovementRepository, purchaseOrderRepository, CLOCK, 7, 30);
     }
 
     private static Product product(long id, String name, int stock, int minimum, String purchasePrice) {

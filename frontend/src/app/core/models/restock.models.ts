@@ -35,6 +35,8 @@ export interface RestockItem {
   pendingQuantity: number;
   /** Stock minus the pending orders. */
   available: number;
+  /** Ordered from the suppliers and not received yet: counted in the days left and the suggestion (D55). */
+  incomingQuantity: number;
   minimumStock: number;
   soldUnits: number;
   averageDailySales: number;

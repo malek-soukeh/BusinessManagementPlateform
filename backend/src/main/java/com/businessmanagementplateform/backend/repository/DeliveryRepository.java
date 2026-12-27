@@ -23,6 +23,10 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long>, JpaSp
     @Query("select d.order.id from Delivery d where d.id = :id")
     Optional<Long> findOrderId(@Param("id") Long id);
 
+    /** Deliveries that failed and whose order has the status: CONFIRMED means waiting to be planned again (D55). */
+    @Query("select count(d) from Delivery d where d.failedAt is not null and d.order.status = :status")
+    long countFailedWithOrderStatus(@Param("status") OrderStatus status);
+
     /** The orders, with the given status, whose delivery failed before the given moment. */
     @Query("select d.order.id from Delivery d where d.failedAt < :limit and d.order.status = :status order by d.id")
     List<Long> findOrderIdsFailedBefore(@Param("limit") Instant limit, @Param("status") OrderStatus status);

@@ -19,6 +19,24 @@
     aria-label="Actualisation en cours"
   ></mat-progress-bar>
 
+  <!-- What is waiting for someone (D55) -->
+  <section class="panel todo" aria-labelledby="todo-title">
+    <h2 class="panel-title" id="todo-title">À faire</h2>
+    <p class="error" role="alert" *ngIf="todo.error">{{ todo.error }}</p>
+    <ng-container *ngIf="todo.data as lines">
+      <ul class="todo-list" *ngIf="lines.length; else nothingToDo">
+        <li *ngFor="let line of lines" class="todo-line" [class]="'todo-line tone-' + line.tone">
+          <mat-icon aria-hidden="true">{{ line.icon }}</mat-icon>
+          <a *ngIf="line.link; else plainText" [routerLink]="line.link" [queryParams]="line.queryParams">{{ line.text }}</a>
+          <ng-template #plainText><span>{{ line.text }}</span></ng-template>
+        </li>
+      </ul>
+    </ng-container>
+    <ng-template #nothingToDo>
+      <p class="todo-empty"><mat-icon aria-hidden="true">task_alt</mat-icon>Rien en attente : tout est à jour.</p>
+    </ng-template>
+  </section>
+
   <!-- Key figures -->
   <div class="panel error-panel" role="alert" *ngIf="stats.error">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
