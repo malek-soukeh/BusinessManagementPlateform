@@ -63,6 +63,14 @@ public enum ErrorCode {
     /** The payments of a sale must add up to its total. */
     PAYMENTS_DO_NOT_MATCH_TOTAL,
     SALE_ALREADY_CANCELLED,
+    /** A cashier cancels only his own sales of the day (D54). */
+    SALE_CANCEL_NOT_ALLOWED,
+    /** A cashier needs a manager and his PIN to cancel a sale (D54). */
+    APPROVAL_REQUIRED,
+    /** Wrong PIN, or a manager without PIN (D54). */
+    INVALID_POS_PIN,
+    /** Too many wrong PINs of a manager: refused for a while (D54). */
+    TOO_MANY_PIN_ATTEMPTS,
 
     // ----- Quotes -----
     DUPLICATE_QUOTE_PRODUCT,

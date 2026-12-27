@@ -36,6 +36,8 @@ export interface UserProfile {
   phone: string | null;
   role: Role;
   status: string;
+  /** A manager or an administrator chose his PIN of the cash register (D54). */
+  posPinSet: boolean;
 }
 
 /** What the browser keeps between page reloads. */

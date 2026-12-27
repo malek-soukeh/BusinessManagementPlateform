@@ -25,6 +25,13 @@ public final class InvoiceSpecifications {
         };
     }
 
+    /** Sold (ordered) from the first instant, included, to the second, excluded. */
+    public static Specification<Invoice> soldBetween(java.time.Instant from, java.time.Instant to) {
+        return (root, query, cb) -> cb.and(
+                cb.greaterThanOrEqualTo(root.get("order").<java.time.Instant>get("orderDate"), from),
+                cb.lessThan(root.get("order").<java.time.Instant>get("orderDate"), to));
+    }
+
     public static Specification<Invoice> search(String q, InvoiceStatus status,
                                                 PaymentStatus paymentStatus, String ownerEmail) {
         return (root, query, cb) -> {

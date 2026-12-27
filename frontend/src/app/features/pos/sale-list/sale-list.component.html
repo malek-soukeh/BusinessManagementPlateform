@@ -7,6 +7,48 @@
     <a mat-flat-button color="primary" routerLink="/pos"><mat-icon>point_of_sale</mat-icon>Retour à la caisse</a>
   </app-page-header>
 
+  <mat-card class="day-card" aria-label="Ventes du jour">
+    <div class="day-head">
+      <h2 class="day-title">{{ dayTitle }}</h2>
+      <mat-form-field appearance="outline" class="day-picker" subscriptSizing="dynamic" *ngIf="!isCashier">
+        <mat-label>Jour</mat-label>
+        <input id="day-date" matInput type="date" [max]="today" [formControl]="dayControl" />
+      </mat-form-field>
+    </div>
+
+    <p class="error" role="alert" *ngIf="dayError">{{ dayError }}</p>
+
+    <div class="day-tiles" *ngIf="day">
+      <div class="day-tile">
+        <span class="day-label">Ventes</span>
+        <span class="day-value tabular">{{ day.salesCount }}</span>
+      </div>
+      <div class="day-tile">
+        <span class="day-label">Annulées</span>
+        <span class="day-value tabular" [class.danger]="day.cancelledCount > 0">{{ day.cancelledCount }}</span>
+      </div>
+      <div class="day-tile cash">
+        <span class="day-label">{{ isCashier ? 'Espèces à avoir en caisse' : 'Espèces encaissées' }}</span>
+        <span class="day-value tabular">{{ day.totalAmount | number: '1.3-3' }} TND</span>
+      </div>
+    </div>
+
+    <table class="day-table" *ngIf="day && !isCashier && day.cashiers.length">
+      <thead>
+        <tr><th>Caissier</th><th class="num">Ventes</th><th class="num">Annulées</th><th class="num">Espèces</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let cashier of day.cashiers">
+          <td>{{ cashier.cashierName }}</td>
+          <td class="num tabular">{{ cashier.salesCount }}</td>
+          <td class="num tabular">{{ cashier.cancelledCount }}</td>
+          <td class="num tabular">{{ cashier.totalAmount | number: '1.3-3' }} TND</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted day-empty" *ngIf="day && !day.cashiers.length">Aucune vente ce jour-là.</p>
+  </mat-card>
+
   <mat-card class="table-card">
     <mat-progress-bar mode="indeterminate" *ngIf="loading && sales.length"></mat-progress-bar>
 
@@ -24,7 +66,7 @@
           <th mat-header-cell *matHeaderCellDef>N° facture</th>
           <td mat-cell *matCellDef="let sale">
             <a *ngIf="!isCashier; else plain" class="cell-link tabular" [routerLink]="['/invoices', sale.invoiceId]">{{ sale.invoiceNumber }}</a>
-            <div *ngIf="sale.cancelled"><span class="status-chip tone-danger" [matTooltip]="sale.cancelReason ?? ''">Annulée</span></div>
+            <div *ngIf="sale.cancelled"><span class="status-chip tone-danger" [matTooltip]="cancelTooltip(sale)">Annulée</span></div>
             <ng-template #plain><span class="cell-title nowrap tabular">{{ sale.invoiceNumber }}</span></ng-template>
           </td>
         </ng-container>
@@ -56,7 +98,7 @@
               [attr.aria-label]="'Voir le ticket ' + sale.invoiceNumber" (click)="openReceipt(sale)"
             ><mat-icon>receipt</mat-icon></button>
             <button
-              *ngIf="!isCashier && !sale.cancelled" mat-icon-button type="button" class="cancel-button" matTooltip="Annuler la vente"
+              *ngIf="canCancel(sale)" mat-icon-button type="button" class="cancel-button" matTooltip="Annuler la vente"
               [attr.aria-label]="'Annuler la vente ' + sale.invoiceNumber" (click)="cancel(sale)"
             ><mat-icon>undo</mat-icon></button>
           </td>

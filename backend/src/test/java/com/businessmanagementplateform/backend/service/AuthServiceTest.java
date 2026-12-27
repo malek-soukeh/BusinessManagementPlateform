@@ -2,6 +2,7 @@ package com.businessmanagementplateform.backend.service;
 
 import com.businessmanagementplateform.backend.dto.ChangePasswordRequest;
 import com.businessmanagementplateform.backend.dto.LoginRequest;
+import com.businessmanagementplateform.backend.dto.SetPosPinRequest;
 import com.businessmanagementplateform.backend.entity.User;
 import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.enums.RoleType;
@@ -128,6 +129,34 @@ class AuthServiceTest {
 
         verify(authenticationManager, never()).authenticate(any());
         verify(auditService, never()).record(any());
+    }
+
+    // ---------- setPosPin ----------
+
+    @Test
+    void setPosPin_storesTheHashedPinOnceThePasswordIsChecked() {
+        User user = user();
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Manager@123", "stored-hash")).thenReturn(true);
+        when(passwordEncoder.encode("4821")).thenReturn("pin-hash");
+
+        authService.setPosPin(EMAIL, new SetPosPinRequest("Manager@123", "4821"));
+
+        assertThat(user.getPosPinHash()).isEqualTo("pin-hash");
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void setPosPin_refusesAWrongPassword() {
+        User user = user();
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "stored-hash")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.setPosPin(EMAIL, new SetPosPinRequest("wrong", "4821")))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.INVALID_CURRENT_PASSWORD));
+        assertThat(user.getPosPinHash()).isNull();
+        verify(userRepository, never()).save(any());
     }
 
     // ---------- changePassword ----------

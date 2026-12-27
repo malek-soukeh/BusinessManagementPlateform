@@ -40,4 +40,8 @@ public class User extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
+
+    /** PIN of a manager or an administrator, hashed: agrees to the cancellation of a sale at the counter (V30). */
+    @Column(name = "pos_pin_hash", length = 100)
+    private String posPinHash;
 }

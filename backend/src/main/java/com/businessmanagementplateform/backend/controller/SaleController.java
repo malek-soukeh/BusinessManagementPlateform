@@ -7,6 +7,8 @@ import com.businessmanagementplateform.backend.dto.SaleCategoryResponse;
 import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.dto.SaleSettingsResponse;
+import com.businessmanagementplateform.backend.dto.SaleApproverResponse;
+import com.businessmanagementplateform.backend.dto.DaySalesResponse;
 import com.businessmanagementplateform.backend.security.CurrentUser;
 import com.businessmanagementplateform.backend.service.SaleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /** The cash register: sales at the counter. */
@@ -47,11 +50,24 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     @Operation(summary = "Annuler une vente",
-            description = "Le stock est rendu, la facture annulée et le paiement marqué remboursé.")
+            description = "Le stock est rendu, la facture annulée et le paiement marqué remboursé. Un caissier n'annule "
+                    + "que ses ventes du jour, avec un responsable qui tape son code PIN (approverId, approverPin).")
     public SaleResponse cancel(@PathVariable Long id, @Valid @RequestBody CancelSaleRequest request) {
-        return saleService.cancel(id, request.reason(), currentUser.email());
+        return saleService.cancel(id, request, currentUser.email());
+    }
+
+    @GetMapping("/approvers")
+    @Operation(summary = "Responsables pouvant accepter une annulation", description = "Ceux qui ont choisi un code PIN.")
+    public List<SaleApproverResponse> approvers() {
+        return saleService.approvers();
+    }
+
+    @GetMapping("/day")
+    @Operation(summary = "Ventes du jour par caissier",
+            description = "Un caissier ne voit que les siennes, du jour même ; un responsable choisit la date.")
+    public DaySalesResponse day(@RequestParam(required = false) LocalDate date) {
+        return saleService.day(date, currentUser.ownerFilter());
     }
 
     @GetMapping

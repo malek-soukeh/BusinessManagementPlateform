@@ -50,7 +50,9 @@ public class SaleMapper {
                 change,
                 invoice.getStatus() == InvoiceStatus.CANCELLED,
                 first == null ? null : first.getRefundedAt(),
-                first == null ? null : first.getRefundReason());
+                first == null ? null : first.getRefundReason(),
+                order.getCancelApprovedBy() == null ? null
+                        : order.getCancelApprovedBy().getFirstName() + " " + order.getCancelApprovedBy().getLastName());
     }
 
     public SaleCustomerResponse toCustomer(Customer customer) {

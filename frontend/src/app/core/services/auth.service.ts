@@ -31,6 +31,11 @@ export class AuthService {
     return this.http.post<void>(`${environment.apiUrl}/auth/change-password`, payload);
   }
 
+  /** The PIN a manager types on a register to agree to cancel a sale (D54). Refused (409) with a wrong password. */
+  setPosPin(currentPassword: string, pin: string): Observable<void> {
+    return this.http.put<void>(`${environment.apiUrl}/auth/pos-pin`, { currentPassword, pin });
+  }
+
   /**
    * Logout asked by the user: the server revokes the token, then the session ends here.
    * The call is subscribed before the session is cleared, so that it still carries the token;

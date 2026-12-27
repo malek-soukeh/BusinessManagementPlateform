@@ -12,6 +12,10 @@ import com.businessmanagementplateform.backend.dto.SaleCategoryResponse;
 import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.dto.SaleSettingsResponse;
+import com.businessmanagementplateform.backend.dto.CancelSaleRequest;
+import com.businessmanagementplateform.backend.dto.SaleApproverResponse;
+import com.businessmanagementplateform.backend.dto.DaySalesResponse;
+import java.time.LocalDate;
 import com.businessmanagementplateform.backend.entity.Customer;
 import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.entity.Order;
@@ -84,6 +88,7 @@ public class SaleService {
     private final PaymentService paymentService;
     private final SaleMapper saleMapper;
     private final CompanySource companySource;
+    private final PosPinService posPins;
     private final CurrentUser currentUser;
     private final Clock clock;
     private final BigDecimal stampDuty;
@@ -100,6 +105,7 @@ public class SaleService {
                        PaymentService paymentService,
                        SaleMapper saleMapper,
                        CompanySource companySource,
+                       PosPinService posPins,
                        CurrentUser currentUser,
                        Clock clock,
                        @Value("${app.pos.stamp-duty:1.000}") BigDecimal stampDuty,
@@ -115,6 +121,7 @@ public class SaleService {
         this.paymentService = paymentService;
         this.saleMapper = saleMapper;
         this.companySource = companySource;
+        this.posPins = posPins;
         this.currentUser = currentUser;
         this.clock = clock;
         this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
@@ -161,10 +168,11 @@ public class SaleService {
 
     /**
      * Cancels a sale: the goods return to the stock, the invoice is cancelled and the payment marked as
-     * refunded.
+     * refunded. A cashier only cancels his own sales of the day, with the PIN of a manager (D54).
      */
     @Transactional
-    public SaleResponse cancel(Long id, String reason, String userEmail) {
+    public SaleResponse cancel(Long id, CancelSaleRequest request, String userEmail) {
+        String reason = request.reason();
         Order order = orderRepository.findByIdForUpdate(id)
                 .filter(found -> found.getSaleType() == SaleType.COUNTER)
                 .orElseThrow(() -> new ResourceNotFoundException("Sale not found with id " + id));
@@ -180,6 +188,7 @@ public class SaleService {
             throw new ConflictException(ErrorCode.INVOICE_HAS_CREDIT_NOTES,
                     "Cannot cancel an invoice that has credit notes: " + invoice.getInvoiceNumber());
         }
+        order.setCancelApprovedBy(posPins.approve(order, user, request.approverId(), request.approverPin()));
 
         for (Payment payment : paymentRepository.findByInvoiceIdIn(List.of(invoice.getId()))) {
             payment.setRefundedAt(Instant.now(clock));
@@ -191,6 +200,45 @@ public class SaleService {
         invoice.setPaymentStatus(PaymentStatus.UNPAID);
         invoiceRepository.saveAndFlush(invoice);
         return receipt(order);
+    }
+
+    /** The managers a cashier can ask to agree to a cancellation (D54). */
+    @Transactional(readOnly = true)
+    public List<SaleApproverResponse> approvers() {
+        return posPins.approvers();
+    }
+
+    /**
+     * The sales of a day by cashier (D54): today unless another day is asked; a cashier only sees his own, of
+     * today. The cash to hold is the total of the sales that are not cancelled, the payments being in cash only.
+     */
+    @Transactional(readOnly = true)
+    public DaySalesResponse day(LocalDate requested, String sellerEmail) {
+        LocalDate date = requested == null || sellerEmail != null ? LocalDate.now(clock) : requested;
+        Instant from = date.atStartOfDay(clock.getZone()).toInstant();
+        Instant to = date.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
+        List<Invoice> invoices = invoiceRepository.findAll(InvoiceSpecifications.counterSales(sellerEmail)
+                .and(InvoiceSpecifications.soldBetween(from, to)), Sort.by("id"));
+
+        Map<User, List<Invoice>> bySeller = invoices.stream().collect(Collectors.groupingBy(
+                invoice -> invoice.getOrder().getCreatedBy(), java.util.LinkedHashMap::new, Collectors.toList()));
+        List<DaySalesResponse.CashierDay> cashiers = bySeller.entrySet().stream()
+                .map(entry -> cashierDay(entry.getKey(), entry.getValue()))
+                .sorted(java.util.Comparator.comparing(DaySalesResponse.CashierDay::cashierName))
+                .toList();
+        return new DaySalesResponse(date,
+                cashiers.stream().mapToInt(DaySalesResponse.CashierDay::salesCount).sum(),
+                cashiers.stream().mapToInt(DaySalesResponse.CashierDay::cancelledCount).sum(),
+                cashiers.stream().map(DaySalesResponse.CashierDay::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .setScale(3, RoundingMode.HALF_UP),
+                cashiers);
+    }
+
+    private static DaySalesResponse.CashierDay cashierDay(User seller, List<Invoice> invoices) {
+        List<Invoice> kept = invoices.stream().filter(invoice -> invoice.getStatus() != InvoiceStatus.CANCELLED).toList();
+        BigDecimal total = kept.stream().map(Invoice::getTotalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new DaySalesResponse.CashierDay(seller.getId(), seller.getFirstName() + " " + seller.getLastName(),
+                kept.size(), invoices.size() - kept.size(), total.setScale(3, RoundingMode.HALF_UP));
     }
 
     /** The latest sales first; a cashier only sees his own. */

@@ -9,6 +9,7 @@ import com.businessmanagementplateform.backend.enums.RoleType;
 import com.businessmanagementplateform.backend.enums.UserStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +22,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRoleNameAndStatusOrderByFirstNameAscLastNameAsc(RoleType role, UserStatus status);
 
     boolean existsByEmailAndIdNot(String email, Long id);
+
+    /** The active managers and administrators who chose a PIN: they can agree to cancel a sale (D54). */
+    List<User> findByStatusAndRoleNameInAndPosPinHashIsNotNullOrderByFirstNameAscLastNameAsc(
+            UserStatus status, Collection<RoleType> roles);
 
     /** Every user with the role, active or not. */
     List<User> findByRoleNameOrderByFirstNameAscLastNameAsc(RoleType role);

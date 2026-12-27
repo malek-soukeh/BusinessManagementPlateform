@@ -1,6 +1,12 @@
 package com.businessmanagementplateform.backend;
 
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
+import com.businessmanagementplateform.backend.dto.CancelSaleRequest;
+import com.businessmanagementplateform.backend.dto.DaySalesResponse;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
+import com.businessmanagementplateform.backend.exception.InvalidRequestException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import java.time.LocalDate;
 import com.businessmanagementplateform.backend.dto.SaleItemRequest;
 import com.businessmanagementplateform.backend.dto.SaleTenderRequest;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
@@ -60,6 +66,8 @@ class SaleFlowTest {
     private ProductRepository products;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private User cashier;
     private Category category;
@@ -144,14 +152,51 @@ class SaleFlowTest {
         BigDecimal collected = payments.findByInvoice(sale.invoiceId(), null).get(0).amount();
         assertThat(collected).isEqualByComparingTo(total(3));
 
-        SaleResponse cancelled = sales.cancel(sale.id(), "Erreur", cashier.getEmail());
+        User manager = users.saveAndFlush(User.builder().firstName("Sami").lastName("Chef").email("chef-" + cashier.getEmail())
+                .password("x").posPinHash(passwordEncoder.encode("4821"))
+                .role(roles.findByName(RoleType.MANAGER).orElseThrow()).build());
+        assertThat(sales.approvers()).extracting(approver -> approver.id()).contains(manager.getId());
+
+        assertThatThrownBy(() -> sales.cancel(sale.id(), new CancelSaleRequest("Erreur"), cashier.getEmail()))
+                .isInstanceOfSatisfying(InvalidRequestException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.APPROVAL_REQUIRED));
+        assertThatThrownBy(() -> sales.cancel(sale.id(), new CancelSaleRequest("Erreur", manager.getId(), "1111"),
+                cashier.getEmail())).isInstanceOfSatisfying(InvalidRequestException.class,
+                ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.INVALID_POS_PIN));
+
+        SaleResponse cancelled = sales.cancel(sale.id(), new CancelSaleRequest("Erreur", manager.getId(), "4821"),
+                cashier.getEmail());
 
         assertThat(cancelled.cancelled()).isTrue();
+        assertThat(cancelled.cancelApprovedBy()).isEqualTo("Sami Chef");
         products.flush();
         assertThat(stock()).isEqualTo(10);
         assertThat(invoices.paidAmount(sale.invoiceId())).isZero();
-        assertThatThrownBy(() -> sales.cancel(sale.id(), "Erreur", cashier.getEmail()))
+        assertThatThrownBy(() -> sales.cancel(sale.id(), new CancelSaleRequest("Erreur"), manager.getEmail()))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    @Transactional
+    void theSalesOfTheDayAreCountedByCashierWithoutTheCancelledOnes() {
+        BigDecimal kept = sales.sell(request(UUID.randomUUID(), 2, total(2)), cashier.getEmail()).totalAmount();
+        SaleResponse other = sales.sell(request(UUID.randomUUID(), 1, total(1)), cashier.getEmail());
+        User admin = users.findByRoleNameOrderByFirstNameAscLastNameAsc(RoleType.ADMIN).get(0);
+        sales.cancel(other.id(), new CancelSaleRequest("Erreur"), admin.getEmail());
+
+        DaySalesResponse mine = sales.day(LocalDate.of(2020, 1, 1), cashier.getEmail());
+
+        // A cashier always gets today, whatever date he asks.
+        assertThat(mine.date()).isEqualTo(LocalDate.now(java.time.ZoneId.of("Africa/Tunis")));
+        assertThat(mine.cashiers()).singleElement().satisfies(day -> {
+            assertThat(day.cashierId()).isEqualTo(cashier.getId());
+            assertThat(day.salesCount()).isEqualTo(1);
+            assertThat(day.cancelledCount()).isEqualTo(1);
+            assertThat(day.totalAmount()).isEqualByComparingTo(kept);
+        });
+        assertThat(sales.day(null, null).cashiers()).extracting(DaySalesResponse.CashierDay::cashierId)
+                .contains(cashier.getId());
+        assertThat(sales.day(LocalDate.of(2020, 1, 1), null).cashiers()).isEmpty();
     }
 
     @Test

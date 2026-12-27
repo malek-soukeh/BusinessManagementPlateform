@@ -101,6 +101,40 @@ export interface Sale {
   cancelled: boolean;
   cancelledAt: string | null;
   cancelReason: string | null;
+  /** The manager who agreed to the cancellation (D54). */
+  cancelApprovedBy: string | null;
+}
+
+/** A manager who can agree, with his PIN, to cancel a sale at the counter (D54). */
+export interface SaleApprover {
+  id: number;
+  name: string;
+}
+
+/** A manager cancels alone; a cashier adds the manager who agrees and his PIN. */
+export interface CancelSalePayload {
+  reason: string;
+  approverId: number | null;
+  approverPin: string | null;
+}
+
+export interface CashierDay {
+  cashierId: number;
+  cashierName: string;
+  salesCount: number;
+  cancelledCount: number;
+  totalAmount: number;
+}
+
+/** The sales of a day (D54): his own for a cashier, by cashier for the management. */
+export interface DaySales {
+  date: string;
+  /** Not cancelled. */
+  salesCount: number;
+  cancelledCount: number;
+  /** The cash that must be in the drawer: the payments are in cash only. */
+  totalAmount: number;
+  cashiers: CashierDay[];
 }
 
 export interface SaleTotals {

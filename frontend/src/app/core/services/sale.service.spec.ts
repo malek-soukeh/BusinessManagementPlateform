@@ -37,9 +37,19 @@ describe('SaleService', () => {
     http.expectOne(`${url}/customers?q=sa%20mi`);
   });
 
-  it('cancels a sale', () => {
-    service.cancel(7, 'Erreur').subscribe();
-    expect(http.expectOne(`${url}/7/cancel`).request.body).toEqual({ reason: 'Erreur' });
+  it('cancels a sale, with the agreement of a manager for a cashier', () => {
+    service.cancel(7, { reason: 'Erreur', approverId: 2, approverPin: '4821' }).subscribe();
+    expect(http.expectOne(`${url}/7/cancel`).request.body).toEqual({ reason: 'Erreur', approverId: 2, approverPin: '4821' });
+
+    service.approvers().subscribe();
+    http.expectOne(`${url}/approvers`);
+  });
+
+  it('reads the sales of a day', () => {
+    service.day().subscribe();
+    expect(http.expectOne(`${url}/day`).request.params.has('date')).toBeFalse();
+    service.day('2026-12-20').subscribe();
+    http.expectOne(`${url}/day?date=2026-12-20`);
   });
 
   it('has its refusals in French', () => {

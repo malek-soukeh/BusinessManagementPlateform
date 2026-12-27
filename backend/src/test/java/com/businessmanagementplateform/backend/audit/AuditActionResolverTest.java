@@ -120,4 +120,12 @@ class AuditActionResolverTest {
         assertThat(update.entityType()).isEqualTo("COMPANY_SETTING");
         assertThat(update.entityId()).isNull();
     }
+
+    @Test
+    void choosingThePinOfTheRegisterIsAnAccountAction() {
+        Resolved pin = resolve("PUT", "/api/auth/pos-pin");
+
+        assertThat(pin.action()).isEqualTo("CHANGE_POS_PIN");
+        assertThat(pin.entityType()).isEqualTo("USER");
+    }
 }

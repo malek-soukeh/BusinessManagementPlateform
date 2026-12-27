@@ -97,6 +97,8 @@ const FIXED_ACTIONS: Record<string, string> = {
   LOGIN: 'Connexion',
   LOGIN_FAILED: 'Échec de connexion',
   LOGIN_BLOCKED: 'Connexion bloquée',
+  CHANGE_POS_PIN: 'Changement du code PIN de caisse',
+  POS_PIN_BLOCKED: 'Code PIN bloqué',
   CHANGE_PASSWORD: 'Changement de mot de passe'
 };
 
@@ -124,10 +126,10 @@ export function entityTypeLabel(value: string | null): string {
 
 /** Color of the chip of an action: creations green, changes orange, deletions and refused logins red. */
 export function actionTone(action: string): AuditTone {
-  if (action === 'LOGIN_FAILED' || action === 'LOGIN_BLOCKED' || action.startsWith('DELETE_')) {
+  if (['LOGIN_FAILED', 'LOGIN_BLOCKED', 'POS_PIN_BLOCKED'].includes(action) || action.startsWith('DELETE_')) {
     return 'danger';
   }
-  if (action === 'CHANGE_PASSWORD' || action.startsWith('UPDATE_')) {
+  if (action === 'CHANGE_PASSWORD' || action === 'CHANGE_POS_PIN' || action.startsWith('UPDATE_')) {
     return 'warning';
   }
   if (action.startsWith('CREATE_')) {
@@ -140,7 +142,7 @@ export function actionTone(action: string): AuditTone {
 export const ACTION_GROUPS: OptionGroup[] = [
   {
     label: 'Compte',
-    options: ['LOGIN', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'CHANGE_PASSWORD'].map(value => ({ value, label: actionLabel(value) }))
+    options: ['LOGIN', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'CHANGE_PASSWORD', 'CHANGE_POS_PIN', 'POS_PIN_BLOCKED'].map(value => ({ value, label: actionLabel(value) }))
   },
   ...['CREATE', 'UPDATE', 'DELETE'].map(verb => ({
     label: VERBS[verb],

@@ -38,6 +38,8 @@ public record SaleResponse(
         @Schema(nullable = true)
         Instant cancelledAt,
         @Schema(nullable = true)
-        String cancelReason
+        String cancelReason,
+        @Schema(description = "Le responsable qui a accepté l'annulation.", nullable = true)
+        String cancelApprovedBy
 ) {
 }

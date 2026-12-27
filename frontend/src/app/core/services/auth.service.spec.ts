@@ -153,7 +153,7 @@ describe('AuthService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({
       id: 1, firstName: 'Admin', lastName: 'Root', email: 'admin@techdistrib.tn',
-      phone: null, role: 'ADMIN', status: 'ACTIVE'
+      phone: null, role: 'ADMIN', status: 'ACTIVE', posPinSet: false
     });
   });
 });

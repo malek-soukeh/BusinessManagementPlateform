@@ -7,6 +7,8 @@ public record UserProfileResponse(
         String email,
         String phone,
         String role,
-        String status
+        String status,
+        @io.swagger.v3.oas.annotations.media.Schema(description = "Vrai quand le code PIN de caisse est choisi (responsables).")
+        boolean posPinSet
 ) {
 }

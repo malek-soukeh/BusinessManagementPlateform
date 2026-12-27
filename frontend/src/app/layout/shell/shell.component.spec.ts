@@ -14,7 +14,7 @@ import { ShellComponent } from './shell.component';
 describe('ShellComponent', () => {
   const profile: UserProfile = {
     id: 1, firstName: 'Aziz', lastName: 'Ben', email: 'manager@techdistrib.tn',
-    phone: null, role: 'MANAGER', status: 'ACTIVE'
+    phone: null, role: 'MANAGER', status: 'ACTIVE', posPinSet: false
   };
 
   let auth: { role: Role | null; me: jasmine.Spy; signOut: jasmine.Spy };

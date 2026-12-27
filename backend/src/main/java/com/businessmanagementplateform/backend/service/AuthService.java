@@ -3,6 +3,7 @@ package com.businessmanagementplateform.backend.service;
 import com.businessmanagementplateform.backend.dto.ChangePasswordRequest;
 import com.businessmanagementplateform.backend.dto.LoginRequest;
 import com.businessmanagementplateform.backend.dto.LoginResponse;
+import com.businessmanagementplateform.backend.dto.SetPosPinRequest;
 import com.businessmanagementplateform.backend.dto.UserProfileResponse;
 import com.businessmanagementplateform.backend.entity.User;
 import com.businessmanagementplateform.backend.exception.ConflictException;
@@ -85,7 +86,8 @@ public class AuthService {
                 user.getEmail(),
                 user.getPhone(),
                 user.getRole().getName().name(),
-                user.getStatus().name());
+                user.getStatus().name(),
+                user.getPosPinHash() != null);
     }
 
     /**
@@ -93,6 +95,18 @@ public class AuthService {
      * token alone is not enough to take the account over. Refusals are 409 (a business rule), never 401:
      * the frontend would take a 401 for an expired session and log the user out.
      */
+    /** The PIN a manager or an administrator types on a register to agree to cancel a sale (D54). */
+    @Transactional
+    public void setPosPin(String email, SetPosPinRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new ConflictException(ErrorCode.INVALID_CURRENT_PASSWORD, "Current password is incorrect");
+        }
+        user.setPosPinHash(passwordEncoder.encode(request.pin()));
+        userRepository.save(user);
+    }
+
     @Transactional
     public void changePassword(String email, ChangePasswordRequest request) {
         User user = userRepository.findByEmail(email)

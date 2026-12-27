@@ -14,10 +14,13 @@ import { ProfileComponent } from './profile.component';
 describe('ProfileComponent', () => {
   const profile: UserProfile = {
     id: 2, firstName: 'Aziz', lastName: 'Ben', email: 'manager@techdistrib.tn', phone: null,
-    role: 'MANAGER', status: 'ACTIVE'
+    role: 'MANAGER', status: 'ACTIVE', posPinSet: false
   };
 
-  let auth: { role: Role; expiresAt: Date; me: jasmine.Spy; signOut: jasmine.Spy; changePassword: jasmine.Spy };
+  let auth: {
+    role: Role; expiresAt: Date; me: jasmine.Spy; signOut: jasmine.Spy; changePassword: jasmine.Spy; setPosPin: jasmine.Spy;
+    hasAnyRole: (roles: Role[]) => boolean;
+  };
   let router: Router;
   let snackBar: MatSnackBar;
 
@@ -27,7 +30,9 @@ describe('ProfileComponent', () => {
       expiresAt: new Date(2026, 9, 21, 15, 30),
       me: jasmine.createSpy('me').and.returnValue(me),
       signOut: jasmine.createSpy('signOut'),
-      changePassword: jasmine.createSpy('changePassword').and.returnValue(of(undefined))
+      changePassword: jasmine.createSpy('changePassword').and.returnValue(of(undefined)),
+      setPosPin: jasmine.createSpy('setPosPin').and.returnValue(of(undefined)),
+      hasAnyRole: (roles: Role[]) => roles.includes(role)
     };
     TestBed.configureTestingModule({
       declarations: [ProfileComponent],
@@ -145,6 +150,64 @@ describe('ProfileComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.password-error').textContent).toContain('Serveur injoignable');
+    });
+  });
+
+  describe('PIN of the cash register', () => {
+    function type(fixture: ComponentFixture<ProfileComponent>, name: string, value: string): void {
+      const input = fixture.nativeElement.querySelector(`.pin [formControlName="${name}"]`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function save(fixture: ComponentFixture<ProfileComponent>): void {
+      fixture.nativeElement.querySelector('#profile-set-pin').click();
+      fixture.detectChanges();
+    }
+
+    it('is only offered to the managers and the administrators', () => {
+      expect(create('MANAGER').nativeElement.querySelector('.pin')).not.toBeNull();
+      TestBed.resetTestingModule();
+      expect(create('EMPLOYEE').nativeElement.querySelector('.pin')).toBeNull();
+    });
+
+    it('checks the PIN, saves it and says it is chosen', () => {
+      const fixture = create();
+      expect(text(fixture)).toContain('Vous n\'avez pas encore de code.');
+
+      type(fixture, 'currentPassword', 'Manager@123');
+      type(fixture, 'pin', '48a1');
+      type(fixture, 'confirmPin', '4821');
+      save(fixture);
+      expect(auth.setPosPin).not.toHaveBeenCalled();
+      expect(text(fixture)).toContain('4 à 6 chiffres.');
+
+      type(fixture, 'pin', '4821');
+      save(fixture);
+
+      expect(auth.setPosPin).toHaveBeenCalledOnceWith('Manager@123', '4821');
+      expect(snackBar.open).toHaveBeenCalledWith('Code PIN enregistré.', 'OK', { duration: 4000 });
+      expect(text(fixture)).toContain('Votre code est choisi');
+    });
+
+    it('refuses a confirmation that differs and shows a wrong password under its field', () => {
+      const fixture = create();
+      auth.setPosPin.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { code: 'INVALID_CURRENT_PASSWORD', message: 'Current password is incorrect' }
+      })));
+
+      type(fixture, 'currentPassword', 'wrong');
+      type(fixture, 'pin', '4821');
+      type(fixture, 'confirmPin', '4822');
+      save(fixture);
+      expect(text(fixture)).toContain('Les deux codes ne correspondent pas.');
+      expect(auth.setPosPin).not.toHaveBeenCalled();
+
+      type(fixture, 'confirmPin', '4821');
+      save(fixture);
+
+      expect(text(fixture)).toContain('Mot de passe actuel incorrect.');
     });
   });
 

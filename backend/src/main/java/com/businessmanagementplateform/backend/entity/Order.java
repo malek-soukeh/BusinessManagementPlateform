@@ -47,6 +47,11 @@ public class Order extends BaseEntity {
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
+    /** Who agreed to cancel the sale at the counter: the manager himself or the PIN typed on the register (V30). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancel_approved_by")
+    private User cancelApprovedBy;
+
     /** Shipped to the customer, or sold at the counter (V18). */
     @Enumerated(EnumType.STRING)
     @Column(name = "sale_type", nullable = false, length = 20)

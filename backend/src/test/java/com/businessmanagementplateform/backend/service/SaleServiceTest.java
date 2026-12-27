@@ -1,6 +1,7 @@
 package com.businessmanagementplateform.backend.service;
 
 import com.businessmanagementplateform.backend.document.CompanyProperties;
+import com.businessmanagementplateform.backend.dto.CancelSaleRequest;
 import com.businessmanagementplateform.backend.dto.CreateInvoiceRequest;
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
 import com.businessmanagementplateform.backend.dto.InvoiceResponse;
@@ -88,6 +89,8 @@ class SaleServiceTest {
     private InvoiceResponse invoiceResponse;
     @Mock
     private CurrentUser currentUser;
+    @Mock
+    private PosPinService posPins;
 
     private SaleService service;
     private final Customer walkIn = Customer.builder().id(3L).firstName("Client").lastName("comptoir").walkIn(true).build();
@@ -101,7 +104,7 @@ class SaleServiceTest {
     void setUp() {
         service = new SaleService(productRepository, orderRepository, customerRepository, invoiceRepository,
                 paymentRepository, userRepository, orderService, invoiceService, paymentService, new SaleMapper(),
-                () -> new CompanyProperties("TechDistrib", null, null, null, null, null), currentUser, CLOCK, STAMP,
+                () -> new CompanyProperties("TechDistrib", null, null, null, null, null), posPins, currentUser, CLOCK, STAMP,
                 new BigDecimal("10"));
     }
 
@@ -241,13 +244,15 @@ class SaleServiceTest {
 
     // ---------- cancel ----------
 
+    private final User manager = User.builder().id(2L).firstName("Sami").lastName("Ben Ali").email("manager@techdistrib.tn").build();
+
     private Payment givenSoldSale() {
         when(invoiceRepository.findTopByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
         order.setSaleType(SaleType.COUNTER);
         order.setStatus(OrderStatus.DELIVERED);
         Payment payment = Payment.builder().id(4L).invoice(invoice).amount(TOTAL).method(PaymentMethod.CASH).build();
         when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
-        when(userRepository.findByEmail("manager@techdistrib.tn")).thenReturn(Optional.of(new User()));
+        when(userRepository.findByEmail("manager@techdistrib.tn")).thenReturn(Optional.of(manager));
         when(invoiceRepository.findFirstByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
         when(paymentRepository.findByInvoiceIdIn(List.of(9L))).thenReturn(List.of(payment));
         return payment;
@@ -257,9 +262,12 @@ class SaleServiceTest {
     void cancel_refundsThePaymentAndCancelsTheInvoice() {
         Payment payment = givenSoldSale();
 
-        SaleResponse sale = service.cancel(5L, " Erreur de produit ", "manager@techdistrib.tn");
+        when(posPins.approve(order, manager, null, null)).thenReturn(manager);
+
+        SaleResponse sale = service.cancel(5L, new CancelSaleRequest(" Erreur de produit "), "manager@techdistrib.tn");
 
         verify(orderService).cancelCounterSale(order, "manager@techdistrib.tn");
+        assertThat(sale.cancelApprovedBy()).isEqualTo("Sami Ben Ali");
         assertThat(payment.getRefundedAt()).isNotNull();
         assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.CANCELLED);
         assertThat(sale.cancelled()).isTrue();
@@ -270,12 +278,31 @@ class SaleServiceTest {
     @Test
     void cancel_isRefusedTwiceOrForANormalOrder() {
         when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
-        assertThatThrownBy(() -> service.cancel(5L, "X", CASHIER)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.cancel(5L, new CancelSaleRequest("X"), CASHIER)).isInstanceOf(ResourceNotFoundException.class);
 
         order.setSaleType(SaleType.COUNTER);
         order.setStatus(OrderStatus.CANCELLED);
-        assertThatThrownBy(() -> service.cancel(5L, "X", CASHIER)).isInstanceOfSatisfying(ConflictException.class,
+        assertThatThrownBy(() -> service.cancel(5L, new CancelSaleRequest("X"), CASHIER)).isInstanceOfSatisfying(ConflictException.class,
                 ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.SALE_ALREADY_CANCELLED));
+    }
+
+    @Test
+    void cancel_changesNothingWhenTheManagerDoesNotAgree() {
+        order.setSaleType(SaleType.COUNTER);
+        order.setStatus(OrderStatus.DELIVERED);
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(userRepository.findByEmail("manager@techdistrib.tn")).thenReturn(Optional.of(manager));
+        when(invoiceRepository.findTopByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
+        CancelSaleRequest request = new CancelSaleRequest("Erreur", 2L, "0000");
+        when(posPins.approve(order, manager, 2L, "0000"))
+                .thenThrow(new InvalidRequestException(ErrorCode.INVALID_POS_PIN, "Wrong PIN"));
+
+        assertThatThrownBy(() -> service.cancel(5L, request, "manager@techdistrib.tn"))
+                .isInstanceOf(InvalidRequestException.class);
+
+        verify(orderService, never()).cancelCounterSale(any(), any());
+        verify(paymentRepository, never()).findByInvoiceIdIn(any());
+        assertThat(invoice.getStatus()).isNotEqualTo(InvoiceStatus.CANCELLED);
     }
 
     @Test

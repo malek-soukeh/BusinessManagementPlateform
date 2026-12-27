@@ -15,6 +15,10 @@ function differsFromCurrent(control: AbstractControl): ValidationErrors | null {
   return control.value !== '' && control.value === current ? { sameAsCurrent: true } : null;
 }
 
+function matchesPin(control: AbstractControl): ValidationErrors | null {
+  return control.parent && control.value !== control.parent.get('pin')?.value ? { mismatch: true } : null;
+}
+
 function matchesNewPassword(control: AbstractControl): ValidationErrors | null {
   return control.parent && control.value !== control.parent.get('newPassword')?.value ? { mismatch: true } : null;
 }
@@ -49,6 +53,16 @@ export class ProfileComponent implements OnInit {
   savingPassword = false;
   passwordError: string | null = null;
 
+  /** The PIN of the cash register: managers and administrators only (D54). */
+  readonly canHavePin = this.auth.hasAnyRole(['ADMIN', 'MANAGER']);
+  readonly pinForm = this.fb.nonNullable.group({
+    currentPassword: ['', [Validators.required]],
+    pin: ['', [Validators.required, Validators.pattern(/^\d{4,6}$/)]],
+    confirmPin: ['', [Validators.required, matchesPin]]
+  });
+  savingPin = false;
+  pinError: string | null = null;
+
   get initials(): string {
     const profile = this.profile;
     return profile ? `${profile.firstName.charAt(0)}${profile.lastName.charAt(0)}`.toUpperCase() : '';
@@ -60,6 +74,8 @@ export class ProfileComponent implements OnInit {
     const { currentPassword, newPassword, confirmPassword } = this.passwordForm.controls;
     currentPassword.valueChanges.subscribe(() => newPassword.updateValueAndValidity({ emitEvent: false }));
     newPassword.valueChanges.subscribe(() => confirmPassword.updateValueAndValidity({ emitEvent: false }));
+    const { pin, confirmPin } = this.pinForm.controls;
+    pin.valueChanges.subscribe(() => confirmPin.updateValueAndValidity({ emitEvent: false }));
   }
 
   load(): void {
@@ -104,6 +120,35 @@ export class ProfileComponent implements OnInit {
       error: (error: unknown) => {
         this.savingPassword = false;
         this.showPasswordError(error);
+      }
+    });
+  }
+
+  setPin(): void {
+    if (this.pinForm.invalid || this.savingPin) {
+      this.pinForm.markAllAsTouched();
+      return;
+    }
+    this.savingPin = true;
+    this.pinError = null;
+    const { currentPassword, pin } = this.pinForm.getRawValue();
+    this.auth.setPosPin(currentPassword, pin).subscribe({
+      next: () => {
+        this.savingPin = false;
+        this.pinForm.reset();
+        if (this.profile) {
+          this.profile = { ...this.profile, posPinSet: true };
+        }
+        this.snackBar.open('Code PIN enregistré.', 'OK', { duration: 4000 });
+      },
+      error: (error: unknown) => {
+        this.savingPin = false;
+        if (apiErrorCode(error) === 'INVALID_CURRENT_PASSWORD') {
+          this.pinForm.controls.currentPassword.setErrors({ incorrect: true });
+          this.pinForm.controls.currentPassword.markAsTouched();
+          return;
+        }
+        this.pinError = extractErrorMessage(error, 'Enregistrement impossible. Réessayez plus tard.');
       }
     });
   }

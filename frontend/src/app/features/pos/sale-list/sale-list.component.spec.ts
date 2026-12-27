@@ -9,7 +9,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 
 import { Role } from '../../../core/models/auth.models';
-import { Sale, SaleSettings } from '../../../core/models/sale.models';
+import { DaySales, Sale, SaleSettings } from '../../../core/models/sale.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { SaleService } from '../../../core/services/sale.service';
 import { SharedModule } from '../../../shared/shared.module';
@@ -23,6 +23,13 @@ describe('SaleListComponent', () => {
     customerName: 'Client comptoir', walkIn: true, totalAmount: 24.8, payments: [{ method: 'CARD', amount: 24.8, cashReceived: null, changeDue: null }], items: []
   } as unknown as Sale;
   const settings = { taxRate: 19, stampDuty: 1 } as SaleSettings;
+  const day: DaySales = {
+    date: '2026-12-19', salesCount: 12, cancelledCount: 1, totalAmount: 486.25,
+    cashiers: [
+      { cashierId: 7, cashierName: 'Rim Sassi', salesCount: 8, cancelledCount: 1, totalAmount: 312.5 },
+      { cashierId: 8, cashierName: 'Ali Ben Salah', salesCount: 4, cancelledCount: 0, totalAmount: 173.75 }
+    ]
+  };
   let service: jasmine.SpyObj<SaleService>;
   let dialog: { open: jasmine.Spy };
 
@@ -43,7 +50,8 @@ describe('SaleListComponent', () => {
   }
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<SaleService>('SaleService', ['list', 'settings']);
+    service = jasmine.createSpyObj<SaleService>('SaleService', ['list', 'settings', 'day']);
+    service.day.and.returnValue(of(day));
     service.list.and.returnValue(of({ content: [sale], page: 0, size: 20, totalElements: 1, totalPages: 1 }));
     service.settings.and.returnValue(of(settings));
     dialog = { open: jasmine.createSpy('open') };
@@ -66,7 +74,7 @@ describe('SaleListComponent', () => {
     expect(element.querySelector('a[href="/invoices/9"]')).not.toBeNull();
   });
 
-  it('lets a manager cancel a sale, not a cashier', () => {
+  it('lets a manager cancel any sale, a cashier only his sales of today', () => {
     expect(create('CASHIER').nativeElement.querySelector('.cancel-button')).toBeNull();
 
     TestBed.resetTestingModule();
@@ -78,6 +86,47 @@ describe('SaleListComponent', () => {
     expect(dialog.open.calls.mostRecent().args[1].data).toEqual(sale);
     expect(fixture.nativeElement.textContent).toContain('Annulée');
     expect(fixture.nativeElement.querySelector('.cancel-button')).toBeNull();
+  });
+
+  it('shows the cancel button to a cashier for a sale of today', () => {
+    const todaySale = { ...sale, soldAt: new Date().toISOString() } as Sale;
+    service.list.and.returnValue(of({ content: [todaySale], page: 0, size: 20, totalElements: 1, totalPages: 1 }));
+    dialog.open.and.returnValue({ afterClosed: () => of({ ...todaySale, cancelled: true, cancelApprovedBy: 'Sami Ben Ali' }) });
+    const fixture = create('CASHIER');
+
+    fixture.nativeElement.querySelector('.cancel-button').click();
+    fixture.detectChanges();
+
+    expect(dialog.open.calls.mostRecent().args[1].data).toEqual(todaySale);
+    expect(service.day).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a cashier the cash he must have, for today only', () => {
+    service.day.and.returnValue(of({ ...day, cashiers: [day.cashiers[0]], salesCount: 8, totalAmount: 312.5 }));
+    const element = create('CASHIER').nativeElement;
+
+    expect(service.day).toHaveBeenCalledWith(undefined);
+    expect(element.querySelector('#day-date')).toBeNull();
+    expect(element.querySelector('.day-card').textContent).toContain('Espèces à avoir en caisse');
+    expect(element.querySelector('.day-card').textContent).toContain('312,500 TND');
+    expect(element.querySelector('.day-table')).toBeNull();
+  });
+
+  it('shows a manager the day by cashier, and another day when asked', () => {
+    const fixture = create('MANAGER');
+    const card = fixture.nativeElement.querySelector('.day-card') as HTMLElement;
+
+    expect(card.textContent).toContain('486,250 TND');
+    const rows = Array.from(card.querySelectorAll('.day-table tbody tr'))
+      .map(row => Array.from(row.querySelectorAll('td')).map(cell => cell.textContent?.trim()));
+    expect(rows).toEqual([['Rim Sassi', '8', '1', '312,500 TND'], ['Ali Ben Salah', '4', '0', '173,750 TND']]);
+
+    const input = card.querySelector('#day-date') as HTMLInputElement;
+    input.value = '2026-12-18';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(service.day).toHaveBeenCalledWith('2026-12-18');
   });
 
   it('opens the receipt again', () => {

@@ -1,0 +1,91 @@
+.day-card {
+  margin-bottom: 16px;
+  padding: 16px 20px;
+}
+
+.day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.day-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.day-picker {
+  width: 180px;
+}
+
+.day-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.day-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-2);
+
+  &.cash {
+    border-color: var(--app-primary);
+    background: var(--app-primary-soft);
+  }
+}
+
+.day-label {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.day-value {
+  font-size: 20px;
+  font-weight: 600;
+
+  &.danger {
+    color: var(--app-danger);
+  }
+}
+
+.day-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th,
+  td {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--app-border);
+    text-align: left;
+  }
+
+  th {
+    color: var(--app-muted);
+    font-weight: 500;
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+.day-empty {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 600px) {
+  .day-tiles {
+    grid-template-columns: 1fr;
+  }
+}

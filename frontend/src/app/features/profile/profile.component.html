@@ -90,6 +90,46 @@
       </form>
     </section>
 
+    <section class="panel password pin" *ngIf="canHavePin">
+      <h2 class="panel-title">Code PIN de caisse</h2>
+      <p class="pin-help">
+        Vous le tapez sur la caisse pour accepter qu'un caissier annule une vente.
+        <strong *ngIf="profile.posPinSet">Votre code est choisi ; vous pouvez le changer.</strong>
+        <strong *ngIf="!profile.posPinSet" class="pin-missing">Vous n'avez pas encore de code.</strong>
+      </p>
+      <form [formGroup]="pinForm" (ngSubmit)="setPin()" novalidate>
+        <div class="password-fields">
+          <mat-form-field appearance="outline">
+            <mat-label>Mot de passe actuel</mat-label>
+            <input matInput type="password" formControlName="currentPassword" autocomplete="current-password" />
+            <mat-error *ngIf="pinForm.controls.currentPassword.hasError('required')">Champ obligatoire.</mat-error>
+            <mat-error *ngIf="pinForm.controls.currentPassword.hasError('incorrect')">Mot de passe actuel incorrect.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Nouveau code PIN</mat-label>
+            <input matInput type="password" inputmode="numeric" maxlength="6" formControlName="pin" autocomplete="off" />
+            <mat-hint>4 à 6 chiffres</mat-hint>
+            <mat-error *ngIf="pinForm.controls.pin.hasError('required')">Champ obligatoire.</mat-error>
+            <mat-error *ngIf="pinForm.controls.pin.hasError('pattern')">4 à 6 chiffres.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Confirmer le code PIN</mat-label>
+            <input matInput type="password" inputmode="numeric" maxlength="6" formControlName="confirmPin" autocomplete="off" />
+            <mat-error *ngIf="pinForm.controls.confirmPin.hasError('required')">Champ obligatoire.</mat-error>
+            <mat-error *ngIf="pinForm.controls.confirmPin.hasError('mismatch')">Les deux codes ne correspondent pas.</mat-error>
+          </mat-form-field>
+        </div>
+
+        <p class="password-error" role="alert" *ngIf="pinError">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>{{ pinError }}
+        </p>
+
+        <button mat-flat-button color="primary" type="submit" id="profile-set-pin" [disabled]="savingPin">
+          {{ savingPin ? 'Enregistrement…' : (profile.posPinSet ? 'Changer le code PIN' : 'Choisir le code PIN') }}
+        </button>
+      </form>
+    </section>
+
     <section class="panel actions">
       <p class="notice">
         <mat-icon aria-hidden="true">info</mat-icon>

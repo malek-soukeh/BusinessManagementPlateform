@@ -56,6 +56,7 @@ public final class AuditActionResolver {
             return switch (route) {
                 case "change-password" -> Optional.of(new Resolved(AuditActions.CHANGE_PASSWORD, "USER", null, null));
                 case "logout" -> Optional.of(new Resolved(AuditActions.LOGOUT, "USER", null, null));
+                case "pos-pin" -> Optional.of(new Resolved(AuditActions.CHANGE_POS_PIN, "USER", null, null));
                 default -> Optional.empty();
             };
         }
