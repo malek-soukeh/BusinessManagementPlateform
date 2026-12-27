@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 
 import { PAYMENT_METHOD_LABELS } from '../../../core/models/payment.models';
 import { Sale, SaleItem, SaleSettings, withTax } from '../../../core/models/sale.models';
+import { VatLine, vatLines } from '../../../core/models/vat.models';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { extractErrorMessage } from '../../../core/utils/http-error.util';
 import { printReceipt } from './print-receipt';
@@ -35,12 +36,18 @@ export class ReceiptDialogComponent {
 
   readonly methodLabels = PAYMENT_METHOD_LABELS;
 
+  readonly taxes: VatLine[] = vatLines(this.sale);
+
   lineTotal(item: SaleItem): number {
-    return withTax(item.subtotal, this.sale.taxRate);
+    return withTax(item.subtotal, this.rate(item));
   }
 
   unitPrice(item: SaleItem): number {
-    return withTax(item.unitPrice, this.sale.taxRate);
+    return withTax(item.unitPrice, this.rate(item));
+  }
+
+  private rate(item: SaleItem): number {
+    return item.taxRate ?? this.sale.taxRate ?? this.settings.taxRate;
   }
 
   print(): void {

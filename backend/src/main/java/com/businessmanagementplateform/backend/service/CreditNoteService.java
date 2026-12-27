@@ -4,6 +4,7 @@ import com.businessmanagementplateform.backend.dto.CreateCreditNoteRequest;
 import com.businessmanagementplateform.backend.dto.CreditNoteResponse;
 import com.businessmanagementplateform.backend.entity.CreditNote;
 import com.businessmanagementplateform.backend.entity.CreditNoteItem;
+import com.businessmanagementplateform.backend.entity.TaxLine;
 import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.OrderItem;
@@ -24,6 +25,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -45,10 +49,14 @@ public class CreditNoteService {
     private final Clock clock;
 
     /** The amounts of a credit note, all with 3 decimals. */
-    private record Amounts(BigDecimal subtotal, BigDecimal discount, BigDecimal tax, BigDecimal stamp) {
+    private record Amounts(BigDecimal subtotal, BigDecimal discount, BigDecimal stamp, List<TaxLine> taxes) {
+
+        BigDecimal tax() {
+            return taxes.stream().map(TaxLine::getTaxAmount).reduce(BigDecimal.ZERO.setScale(3), BigDecimal::add);
+        }
 
         BigDecimal total() {
-            return subtotal.subtract(discount).add(tax).add(stamp);
+            return subtotal.subtract(discount).add(tax()).add(stamp);
         }
     }
 
@@ -75,6 +83,7 @@ public class CreditNoteService {
         note.setSubtotal(amounts.subtotal());
         note.setDiscount(amounts.discount());
         note.setTaxAmount(amounts.tax());
+        note.getTaxes().addAll(amounts.taxes());
         note.setStampDuty(amounts.stamp());
         note.setTotalAmount(total);
         invoice.setCreditedAmount(invoice.getCreditedAmount().add(total));
@@ -150,13 +159,19 @@ public class CreditNoteService {
         if (everythingIsBack) {
             BigDecimal subtotal = invoice.getSubtotal();
             BigDecimal discount = invoice.getDiscount();
-            BigDecimal tax = invoice.getTaxAmount();
+            Map<BigDecimal, TaxLine> left = new LinkedHashMap<>();
+            invoice.getTaxes().forEach(line -> left.put(rateKey(line.getRate()), line));
             for (CreditNote earlier : creditNoteRepository.findByInvoiceIdOrderByIdDesc(invoice.getId())) {
                 subtotal = subtotal.subtract(earlier.getSubtotal());
                 discount = discount.subtract(earlier.getDiscount());
-                tax = tax.subtract(earlier.getTaxAmount());
+                for (TaxLine given : earlier.getTaxes()) {
+                    left.computeIfPresent(rateKey(given.getRate()), (rate, line) -> new TaxLine(line.getRate(),
+                            line.getTaxable().subtract(given.getTaxable()), line.getTaxAmount().subtract(given.getTaxAmount())));
+                }
             }
-            return new Amounts(subtotal, discount, tax, invoice.getStampDuty());
+            // A rate already given back in full has nothing left.
+            return new Amounts(subtotal, discount, invoice.getStampDuty(), left.values().stream()
+                    .filter(line -> line.getTaxable().signum() != 0 || line.getTaxAmount().signum() != 0).toList());
         }
 
         BigDecimal subtotal = note.getItems().stream().map(CreditNoteItem::getSubtotal)
@@ -164,9 +179,23 @@ public class CreditNoteService {
         // Rounded down, so that the shares of several returns never exceed the whole.
         BigDecimal discount = invoice.getSubtotal().signum() == 0 ? money(BigDecimal.ZERO)
                 : invoice.getDiscount().multiply(subtotal).divide(invoice.getSubtotal(), 3, RoundingMode.DOWN);
-        BigDecimal tax = invoice.getSubtotal().compareTo(invoice.getDiscount()) == 0 ? money(BigDecimal.ZERO)
-                : invoice.getTaxAmount().multiply(subtotal).divide(invoice.getSubtotal(), 3, RoundingMode.DOWN);
-        return new Amounts(money(subtotal), discount, tax, money(BigDecimal.ZERO));
+        // Each rate gives back its VAT in proportion of what comes back at that rate, rounded down too.
+        Map<BigDecimal, BigDecimal> invoicedAt = new HashMap<>();
+        Map<BigDecimal, BigDecimal> returnedAt = new HashMap<>();
+        invoice.getOrder().getItems().forEach(line -> invoicedAt.merge(rateKey(line.getTaxRate()), line.getSubtotal(), BigDecimal::add));
+        note.getItems().forEach(item -> returnedAt.merge(rateKey(item.getOrderItem().getTaxRate()), item.getSubtotal(), BigDecimal::add));
+        List<TaxLine> taxes = new ArrayList<>();
+        for (TaxLine line : invoice.getTaxes()) {
+            BigDecimal rate = rateKey(line.getRate());
+            BigDecimal back = returnedAt.getOrDefault(rate, BigDecimal.ZERO);
+            BigDecimal whole = invoicedAt.getOrDefault(rate, BigDecimal.ZERO);
+            if (back.signum() == 0 || whole.signum() == 0) {
+                continue;
+            }
+            taxes.add(new TaxLine(line.getRate(), line.getTaxable().multiply(back).divide(whole, 3, RoundingMode.DOWN),
+                    line.getTaxAmount().multiply(back).divide(whole, 3, RoundingMode.DOWN)));
+        }
+        return new Amounts(money(subtotal), discount, money(BigDecimal.ZERO), List.copyOf(taxes));
     }
 
     private static CreditNoteResponse toResponse(CreditNote note) {
@@ -176,6 +205,11 @@ public class CreditNoteService {
                 note.getItems().stream().map(item -> new CreditNoteResponse.Item(
                         item.getOrderItem().getProduct().getReference(), item.getOrderItem().getProduct().getName(),
                         item.getQuantity(), item.getSubtotal())).toList());
+    }
+
+    /** A rate read from the database or the order, comparable as a key whatever its scale. */
+    private static BigDecimal rateKey(BigDecimal rate) {
+        return rate.setScale(2, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal money(BigDecimal amount) {

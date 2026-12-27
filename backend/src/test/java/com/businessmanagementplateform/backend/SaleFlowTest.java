@@ -71,7 +71,7 @@ class SaleFlowTest {
         cashier = users.saveAndFlush(User.builder().firstName("Rim").lastName(run).email("rim-" + run + "@test.tn")
                 .password("x").role(roles.findByName(RoleType.CASHIER).orElseThrow()).build());
         category = categories.saveAndFlush(Category.builder().name("Test " + run).build());
-        product = products.saveAndFlush(Product.builder().reference("T-" + run).name("Produit").category(category)
+        product = products.saveAndFlush(Product.builder().taxRate(new BigDecimal("19.00")).reference("T-" + run).name("Produit").category(category)
                 .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
                 .quantity(10).minimumStock(0).build());
     }

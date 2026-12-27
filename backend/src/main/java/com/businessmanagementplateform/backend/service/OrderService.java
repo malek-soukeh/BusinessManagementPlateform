@@ -76,7 +76,12 @@ public class OrderService {
      */
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
-    public record PricedLine(Long productId, int quantity, BigDecimal unitPrice, BigDecimal discountRate) {
+    public record PricedLine(Long productId, int quantity, BigDecimal unitPrice, BigDecimal discountRate, BigDecimal taxRate) {
+
+        public PricedLine(Long productId, int quantity, BigDecimal unitPrice, BigDecimal discountRate) {
+            this(productId, quantity, unitPrice, discountRate, null);
+        }
+
 
         public PricedLine(Long productId, int quantity, BigDecimal unitPrice) {
             this(productId, quantity, unitPrice, null);
@@ -154,10 +159,15 @@ public class OrderService {
         }
 
         Customer customer = getActiveCustomer(request.customerId());
-        Map<Long, BigDecimal> agreedPrices = order.getItems().stream()
-                .collect(Collectors.toMap(item -> item.getProduct().getId(), OrderItem::getUnitPrice));
+        // The lines kept keep their price and their VAT rate; the new ones take the current ones.
+        Map<Long, OrderItem> agreed = order.getItems().stream()
+                .collect(Collectors.toMap(item -> item.getProduct().getId(), item -> item));
         List<PricedLine> lines = request.items().stream()
-                .map(item -> new PricedLine(item.productId(), item.quantity(), agreedPrices.get(item.productId())))
+                .map(item -> {
+                    OrderItem kept = agreed.get(item.productId());
+                    return kept == null ? new PricedLine(item.productId(), item.quantity(), null)
+                            : new PricedLine(item.productId(), item.quantity(), kept.getUnitPrice(), null, kept.getTaxRate());
+                })
                 .toList();
 
         // Deletes must reach the database before the new rows are inserted (unique order/product).
@@ -372,6 +382,7 @@ public class OrderService {
                     .unitPrice(unitPrice)
                     .discountRate(rate)
                     .subtotal(subtotal)
+                    .taxRate(item.taxRate() != null ? item.taxRate() : product.getTaxRate())
                     .build());
             total = total.add(subtotal);
         }

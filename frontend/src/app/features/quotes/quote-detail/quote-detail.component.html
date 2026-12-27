@@ -168,7 +168,11 @@
         </table>
       </div>
       <dl class="totals quote-totals">
-        <div><dt>TVA ({{ quote.taxRate | number: '1.0-2' }} %)</dt><dd>{{ quote.taxAmount | number: '1.3-3' }} TND</dd></div>
+        <div *ngFor="let tax of taxes">
+          <dt *ngIf="taxes.length === 1">TVA ({{ tax.rate | number: '1.0-2' }} %)</dt>
+          <dt *ngIf="taxes.length > 1">TVA {{ tax.rate | number: '1.0-2' }} % sur {{ tax.taxable | number: '1.3-3' }}</dt>
+          <dd>{{ tax.taxAmount | number: '1.3-3' }} TND</dd>
+        </div>
         <div class="grand-total"><dt>Total TTC</dt><dd>{{ quote.totalWithTax | number: '1.3-3' }} TND</dd></div>
       </dl>
       <p class="tax-note">Hors timbre fiscal, ajouté sur la facture.</p>

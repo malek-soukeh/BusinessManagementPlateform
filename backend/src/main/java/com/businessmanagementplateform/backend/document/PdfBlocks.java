@@ -1,6 +1,7 @@
 package com.businessmanagementplateform.backend.document;
 
 import com.businessmanagementplateform.backend.entity.Customer;
+import com.businessmanagementplateform.backend.entity.TaxLine;
 import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
@@ -50,7 +51,7 @@ final class PdfBlocks {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     /** One line of the table of a document. */
-    record Line(String reference, String name, int quantity, BigDecimal unitPrice, BigDecimal subtotal) {
+    record Line(String reference, String name, int quantity, BigDecimal unitPrice, BigDecimal subtotal, BigDecimal taxRate) {
     }
 
     /** The content of a document, added block after block. */
@@ -147,10 +148,10 @@ final class PdfBlocks {
     }
 
     static PdfPTable lines(List<Line> lines) {
-        PdfPTable table = table(new float[]{16, 42, 9, 16.5f, 16.5f});
+        PdfPTable table = table(new float[]{15, 38, 8, 9, 15, 15});
         table.setHeaderRows(1);
         table.setSpacingAfter(10);
-        String[] titles = {"Réf.", "Désignation", "Qté", "P.U. HT", "Total HT"};
+        String[] titles = {"Réf.", "Désignation", "Qté", "TVA", "P.U. HT", "Total HT"};
         for (int i = 0; i < titles.length; i++) {
             PdfPCell cell = new PdfPCell(new Phrase(titles[i], HEADER));
             cell.setBackgroundColor(ACCENT);
@@ -165,6 +166,7 @@ final class PdfBlocks {
             table.addCell(lineCell(line.reference(), Element.ALIGN_LEFT, background));
             table.addCell(lineCell(line.name(), Element.ALIGN_LEFT, background));
             table.addCell(lineCell(String.valueOf(line.quantity()), Element.ALIGN_RIGHT, background));
+            table.addCell(lineCell(line.taxRate() == null ? "" : percent(line.taxRate()), Element.ALIGN_RIGHT, background));
             table.addCell(lineCell(money(line.unitPrice()), Element.ALIGN_RIGHT, background));
             table.addCell(lineCell(money(line.subtotal()), Element.ALIGN_RIGHT, background));
         }
@@ -194,6 +196,17 @@ final class PdfBlocks {
     }
 
     /** The highlighted row of the total to pay. */
+    /** One row of VAT per rate; with several rates, each says on which amount excluding tax. */
+    static void taxRows(PdfPTable table, List<TaxLine> taxes) {
+        if (taxes.size() == 1) {
+            totalRow(table, "TVA (" + percent(taxes.get(0).getRate()) + ")", dinars(taxes.get(0).getTaxAmount()));
+            return;
+        }
+        for (TaxLine tax : taxes) {
+            totalRow(table, "TVA " + percent(tax.getRate()) + " sur " + money(tax.getTaxable()), dinars(tax.getTaxAmount()));
+        }
+    }
+
     static void grandTotalRow(PdfPTable table, String label, String value) {
         PdfPCell left = new PdfPCell(new Phrase(label, TOTAL));
         PdfPCell right = new PdfPCell(new Phrase(value, TOTAL));

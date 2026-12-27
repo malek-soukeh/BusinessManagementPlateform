@@ -12,6 +12,8 @@ import com.businessmanagementplateform.backend.enums.ProductStatus;
 import com.businessmanagementplateform.backend.enums.SalesGranularity;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.InvalidRequestException;
+import com.businessmanagementplateform.backend.repository.CreditNoteRepository;
+import com.businessmanagementplateform.backend.repository.InvoiceRepository;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.SalesReportRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,11 +49,17 @@ class ReportServiceTest {
     @Mock
     private OrderRepository orders;
 
+    @Mock
+    private InvoiceRepository invoices;
+
+    @Mock
+    private CreditNoteRepository creditNotes;
+
     private ReportService service;
 
     @BeforeEach
     void setUp() {
-        service = new ReportService(salesReports, orders, CLOCK);
+        service = new ReportService(salesReports, orders, invoices, creditNotes, CLOCK);
     }
 
     @Test
@@ -162,7 +170,7 @@ class ReportServiceTest {
     }
 
     private static Product product(Long id, String reference, String name, int quantity, int minimumStock) {
-        return Product.builder()
+        return Product.builder().taxRate(new BigDecimal("19.00"))
                 .id(id)
                 .reference(reference)
                 .name(name)

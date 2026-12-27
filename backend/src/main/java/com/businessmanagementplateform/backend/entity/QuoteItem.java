@@ -47,4 +47,8 @@ public class QuoteItem {
 
     @Column(nullable = false, precision = 14, scale = 3)
     private BigDecimal subtotal;
+
+    /** VAT rate of the product when the line was made, kept like the price (D50). */
+    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    private BigDecimal taxRate;
 }

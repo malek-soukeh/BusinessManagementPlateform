@@ -142,7 +142,7 @@ public class SaleService {
 
         // Checked before the invoice takes its number, so that a refused sale leaves no hole in the numbers.
         BigDecimal discount = ticketDiscount(order.getTotalAmount(), request.discountRate());
-        BigDecimal total = invoiceService.totals(order.getTotalAmount().subtract(discount), stampDuty).total();
+        BigDecimal total = invoiceService.totals(order, discount, stampDuty).total();
         if (total.compareTo(request.expectedTotal()) != 0) {
             throw new ConflictException(ErrorCode.SALE_TOTAL_CHANGED,
                     "The total of the sale is " + total + ", not " + request.expectedTotal());

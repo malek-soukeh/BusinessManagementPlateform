@@ -35,6 +35,14 @@
           </mat-form-field>
 
           <mat-form-field appearance="outline">
+            <mat-label>TVA</mat-label>
+            <mat-select formControlName="taxRate">
+              <mat-option *ngFor="let rate of vatRates" [value]="rate">{{ rate === 0 ? 'Exonéré (0 %)' : rate + ' %' }}</mat-option>
+            </mat-select>
+            <mat-hint>Reprise sur chaque nouvelle commande et chaque devis.</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
             <mat-label>Code-barres</mat-label>
             <mat-icon matSuffix aria-hidden="true">qr_code_scanner</mat-icon>
             <input matInput formControlName="barcode" autocomplete="off" inputmode="numeric" />

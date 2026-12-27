@@ -88,8 +88,8 @@ class InvoiceServiceTest {
         Order order = Order.builder().id(5L).orderNumber("ORD-2026-00005").customer(customer)
                 .orderDate(Instant.now()).status(status).totalAmount(new BigDecimal(total))
                 .createdBy(creator).build();
-        Product product = Product.builder().id(7L).reference("PC001").name("Laptop Dell").build();
-        order.addItem(OrderItem.builder().product(product).quantity(1)
+        Product product = Product.builder().taxRate(new BigDecimal("19.00")).id(7L).reference("PC001").name("Laptop Dell").build();
+        order.addItem(OrderItem.builder().taxRate(new BigDecimal("19.00")).product(product).quantity(1)
                 .unitPrice(new BigDecimal(total)).subtotal(new BigDecimal(total)).build());
         return order;
     }

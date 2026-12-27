@@ -2,6 +2,7 @@ package com.businessmanagementplateform.backend.dto;
 
 import jakarta.validation.constraints.Pattern;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
@@ -38,12 +39,16 @@ public record CreateProductRequest(
 
         @Size(max = 50) @Pattern(regexp = "^[0-9A-Za-z\\-.]*$")
         @Schema(description = "Code-barres (EAN-13, UPC…), unique ; facultatif.", example = "6191234567890", nullable = true)
-        String barcode
+        String barcode,
+        @DecimalMin("0.0") @DecimalMax("100.0") @Digits(integer = 3, fraction = 2)
+        @Schema(description = "Taux de TVA en % ; celui par défaut (INVOICE_TAX_RATE) à la création s'il est absent, "
+                + "inchangé à la modification.", example = "19", nullable = true)
+        BigDecimal taxRate
 ) {
 
     public CreateProductRequest(String reference, String name, String description, BigDecimal purchasePrice,
             BigDecimal sellingPrice, Integer quantity, Integer minimumStock, Long categoryId) {
         this(reference, name, description, purchasePrice,
-                sellingPrice, quantity, minimumStock, categoryId, null);
+                sellingPrice, quantity, minimumStock, categoryId, null, null);
     }
 }

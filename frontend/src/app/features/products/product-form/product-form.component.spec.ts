@@ -89,7 +89,7 @@ describe('ProductFormComponent', () => {
     component.submit();
 
     expect(service.create).toHaveBeenCalledWith({
-      reference: 'LAP-002', barcode: null, name: 'Portable Air', description: null, purchasePrice: 1000, sellingPrice: 1250.5,
+      reference: 'LAP-002', barcode: null, taxRate: 19, name: 'Portable Air', description: null, purchasePrice: 1000, sellingPrice: 1250.5,
       minimumStock: 2, categoryId: 1, quantity: 5
     });
     expect(snackBar.open).toHaveBeenCalledWith('Produit créé.', 'OK', jasmine.anything());
@@ -122,7 +122,7 @@ describe('ProductFormComponent', () => {
     const [id, payload] = service.update.calls.mostRecent().args;
     expect(id).toBe(5);
     expect(payload).toEqual({
-      reference: 'LAP-001', barcode: null, name: 'Portable Pro', description: 'Écran 14 pouces', purchasePrice: 1500,
+      reference: 'LAP-001', barcode: null, taxRate: 19, name: 'Portable Pro', description: 'Écran 14 pouces', purchasePrice: 1500,
       sellingPrice: 2200, minimumStock: 3, categoryId: 1, status: 'INACTIVE', version: 7
     });
     expect('quantity' in payload).toBeFalse();

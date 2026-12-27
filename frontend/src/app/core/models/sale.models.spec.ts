@@ -3,12 +3,20 @@ import { discountedPrice, newRequestId, saleTotals, withTax } from './sale.model
 describe('sale models', () => {
   it('computes the totals like the API', () => {
     expect(saleTotals([{ unitPrice: 10, quantity: 3 }, { unitPrice: 0.1, quantity: 3 }], { taxRate: 19, stampDuty: 1 }))
-      .toEqual({ subtotal: 30.3, discount: 0, tax: 5.757, stampDuty: 1, total: 37.057 });
+      .toEqual(jasmine.objectContaining({ subtotal: 30.3, discount: 0, tax: 5.757, stampDuty: 1, total: 37.057 }));
   });
 
   it('takes off the discount of each line, then the one of the ticket, before the tax', () => {
     expect(saleTotals([{ unitPrice: 10, quantity: 2, discountRate: 10 }], { taxRate: 19, stampDuty: 1 }, 5))
-      .toEqual({ subtotal: 18, discount: 0.9, tax: 3.249, stampDuty: 1, total: 21.349 });
+      .toEqual(jasmine.objectContaining({ subtotal: 18, discount: 0.9, tax: 3.249, stampDuty: 1, total: 21.349 }));
+  });
+
+  it('computes the VAT of each rate, the discount of the ticket shared between them', () => {
+    // 20.000 at 19 % and 10.000 at 7 %, 10 % off: 2.000 on the first, 1.000 on the second.
+    const totals = saleTotals([{ unitPrice: 20, quantity: 1, taxRate: 19 }, { unitPrice: 10, quantity: 1, taxRate: 7 }],
+      { taxRate: 19, stampDuty: 1 }, 10);
+    expect(totals.taxes).toEqual([{ rate: 19, taxable: 18, taxAmount: 3.42 }, { rate: 7, taxable: 9, taxAmount: 0.63 }]);
+    expect(totals.total).toBe(32.05);
     expect(discountedPrice(2.5, 12.5)).toBe(2.188);
   });
 

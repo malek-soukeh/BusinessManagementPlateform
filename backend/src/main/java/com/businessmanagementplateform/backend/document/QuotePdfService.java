@@ -4,6 +4,7 @@ import com.businessmanagementplateform.backend.document.PdfBlocks.Line;
 import com.businessmanagementplateform.backend.entity.Quote;
 import com.businessmanagementplateform.backend.enums.QuoteStatus;
 import com.businessmanagementplateform.backend.mapper.QuoteMapper;
+import com.businessmanagementplateform.backend.service.Vat;
 import com.businessmanagementplateform.backend.service.QuoteService;
 import com.lowagie.text.Element;
 import com.lowagie.text.Paragraph;
@@ -40,7 +41,8 @@ public class QuotePdfService {
     @Transactional(readOnly = true)
     public QuotePdf render(Long quoteId, String ownerEmail) {
         Quote quote = quoteService.findVisible(quoteId, ownerEmail);
-        BigDecimal tax = QuoteMapper.taxAmount(quote);
+        Vat.Breakdown vat = QuoteMapper.vat(quote);
+        BigDecimal tax = vat.tax();
         BigDecimal totalWithTax = quote.getTotalAmount().add(tax);
 
         byte[] content = PdfBlocks.render("Devis " + quote.getQuoteNumber(), document -> {
@@ -59,12 +61,12 @@ public class QuotePdfService {
             document.add(PdfBlocks.customerBox("DESTINATAIRE", quote.getCustomer()));
             document.add(PdfBlocks.lines(quote.getItems().stream()
                     .map(item -> new Line(item.getProduct().getReference(), item.getProduct().getName(),
-                            item.getQuantity(), item.getUnitPrice(), item.getSubtotal()))
+                            item.getQuantity(), item.getUnitPrice(), item.getSubtotal(), item.getTaxRate()))
                     .toList()));
 
             PdfPTable totals = PdfBlocks.totals();
             totalRow(totals, "Total HT", dinars(quote.getTotalAmount()));
-            totalRow(totals, "TVA (" + percent(quote.getTaxRate()) + ")", dinars(tax));
+            PdfBlocks.taxRows(totals, vat.lines());
             PdfBlocks.grandTotalRow(totals, "Total TTC", dinars(totalWithTax));
             document.add(totals);
 

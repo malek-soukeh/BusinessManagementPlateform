@@ -100,7 +100,7 @@
         <div class="ticket-discount" *ngIf="totals.discount">
           <dt>Remise {{ cart.discountRate | number: '1.0-2' }} %</dt><dd>−{{ totals.discount | number: '1.3-3' }}</dd>
         </div>
-        <div><dt>TVA {{ settings.taxRate | number: '1.0-2' }} %</dt><dd>{{ totals.tax | number: '1.3-3' }}</dd></div>
+        <div *ngFor="let tax of totals.taxes"><dt>TVA {{ tax.rate | number: '1.0-2' }} %</dt><dd>{{ tax.taxAmount | number: '1.3-3' }}</dd></div>
         <div *ngIf="totals.stampDuty"><dt>Timbre fiscal</dt><dd>{{ totals.stampDuty | number: '1.3-3' }}</dd></div>
       </dl>
       <p class="grand-total"><span>Total</span><strong>{{ (cart.isEmpty ? 0 : totals.total) | number: '1.3-3' }} TND</strong></p>

@@ -96,7 +96,7 @@ class DeliveryFlowTest {
         em.persist(customer);
         Category category = Category.builder().name("Test " + run).build();
         em.persist(category);
-        Product product = Product.builder().reference("T-" + run).name("Produit").category(category)
+        Product product = Product.builder().taxRate(new BigDecimal("19.00")).reference("T-" + run).name("Produit").category(category)
                 .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
                 .quantity(10).minimumStock(0).build();
         em.persist(product);
@@ -163,7 +163,7 @@ class DeliveryFlowTest {
         em.persist(customer);
         Category category = Category.builder().name("Test " + run).build();
         em.persist(category);
-        Product product = Product.builder().reference("T-" + run).name("Produit").category(category)
+        Product product = Product.builder().taxRate(new BigDecimal("19.00")).reference("T-" + run).name("Produit").category(category)
                 .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
                 .quantity(10).minimumStock(0).build();
         em.persist(product);
@@ -218,7 +218,7 @@ class DeliveryFlowTest {
         em.persist(customer);
         Category category = Category.builder().name("Test " + run).build();
         em.persist(category);
-        Product product = Product.builder().reference("T-" + run).name("Produit").category(category)
+        Product product = Product.builder().taxRate(new BigDecimal("19.00")).reference("T-" + run).name("Produit").category(category)
                 .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
                 .quantity(10).minimumStock(0).build();
         em.persist(product);

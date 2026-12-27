@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { VatLine, vatLines } from '../../../core/models/vat.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -40,6 +41,10 @@ const ACTION_ICONS: Partial<Record<QuoteStatus, string>> = {
   styleUrls: ['./quote-detail.component.scss']
 })
 export class QuoteDetailComponent implements OnInit {
+  get taxes(): VatLine[] {
+    return this.quote ? vatLines(this.quote) : [];
+  }
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly quotes = inject(QuoteService);

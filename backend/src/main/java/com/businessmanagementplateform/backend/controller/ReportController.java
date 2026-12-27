@@ -5,6 +5,7 @@ import com.businessmanagementplateform.backend.dto.OrdersByStatusResponse;
 import com.businessmanagementplateform.backend.dto.ProductSalesResponse;
 import com.businessmanagementplateform.backend.dto.SalesReportResponse;
 import com.businessmanagementplateform.backend.dto.StockAlertResponse;
+import com.businessmanagementplateform.backend.dto.VatReportResponse;
 import com.businessmanagementplateform.backend.enums.SalesGranularity;
 import com.businessmanagementplateform.backend.service.ReportService;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +50,16 @@ public class ReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return reportService.customerSales(from, to);
+    }
+
+    @GetMapping("/vat")
+    @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+    @io.swagger.v3.oas.annotations.Operation(summary = "TVA collectée par taux",
+            description = "Factures de la période moins ses avoirs ; le mois en cours par défaut.")
+    public VatReportResponse vat(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportService.vat(from, to);
     }
 
     @GetMapping("/products/best-sellers")

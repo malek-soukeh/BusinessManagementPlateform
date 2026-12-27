@@ -122,7 +122,7 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | premier administrateur | obligatoires |
 | `JWT_SECRET` | clé de signature des jetons (32 caractères minimum) | obligatoire |
 | `JWT_EXPIRATION_MINUTES` | durée de validité d'un jeton | `60` |
-| `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
+| `INVOICE_TAX_RATE` | taux de TVA en % donné à un nouveau produit (modifiable sur sa fiche) et aux produits existants lors de la migration V27 | `19` |
 | `DELIVERY_FAILURE_CANCEL_HOURS` | heures qu'une commande dont la livraison a échoué attend d'être replanifiée avant d'être annulée toute seule (0 le désactive) | `24` |
 | `POS_STAMP_DUTY` | timbre fiscal ajouté à chaque vente en caisse (0 le désactive) | celui des factures |
 | `POS_MAX_DISCOUNT_RATE` | remise la plus forte qu'un caissier peut faire en caisse, en % (sans limite pour un responsable) | `10` |

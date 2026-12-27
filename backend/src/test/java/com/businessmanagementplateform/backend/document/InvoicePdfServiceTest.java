@@ -46,13 +46,15 @@ class InvoicePdfServiceTest {
         Order order = Order.builder().id(5L).orderNumber("ORD-2026-00005").customer(customer)
                 .orderDate(Instant.now()).status(OrderStatus.CONFIRMED).totalAmount(new BigDecimal("1000.000"))
                 .createdBy(User.builder().id(1L).email("admin@techdistrib.tn").build()).build();
-        order.addItem(OrderItem.builder()
-                .product(Product.builder().id(7L).reference("PC001").name("Laptop Dell").build())
+        order.addItem(OrderItem.builder().taxRate(new BigDecimal("19.00"))
+                .product(Product.builder().taxRate(new BigDecimal("19.00")).id(7L).reference("PC001").name("Laptop Dell").build())
                 .quantity(2).unitPrice(new BigDecimal("500.000")).subtotal(new BigDecimal("1000.000")).build());
         return Invoice.builder().id(9L).invoiceNumber("INV-2026-00009").order(order)
                 .issueDate(LocalDate.of(2026, 11, 12)).dueDate(LocalDate.of(2026, 12, 12))
                 .subtotal(new BigDecimal("1000.000")).discount(new BigDecimal("100.000"))
                 .taxRate(new BigDecimal("19.00")).taxAmount(new BigDecimal("171.000"))
+                .taxes(new java.util.ArrayList<>(java.util.List.of(new com.businessmanagementplateform.backend.entity.TaxLine(
+                        new BigDecimal("19.00"), new BigDecimal("900.000"), new BigDecimal("171.000")))))
                 .stampDuty(new BigDecimal("1.000")).totalAmount(new BigDecimal("1072.000"))
                 .status(status).paymentStatus(PaymentStatus.PARTIALLY_PAID).build();
     }

@@ -10,6 +10,7 @@ public record SaleItemResponse(
         Integer quantity,
         BigDecimal unitPrice,
         BigDecimal discountRate,
-        BigDecimal subtotal
+        BigDecimal subtotal,
+        BigDecimal taxRate
 ) {
 }

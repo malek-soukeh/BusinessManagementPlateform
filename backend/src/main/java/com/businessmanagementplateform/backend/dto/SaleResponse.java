@@ -22,7 +22,10 @@ public record SaleResponse(
         BigDecimal subtotal,
         @Schema(description = "Remise HT sur tout le ticket.")
         BigDecimal discount,
+        @Schema(description = "Taux de TVA quand toutes les lignes ont le même ; null sinon.", nullable = true)
         BigDecimal taxRate,
+        @Schema(description = "TVA par taux, du plus fort au plus faible.")
+        List<TaxLineResponse> taxes,
         BigDecimal taxAmount,
         BigDecimal stampDuty,
         BigDecimal totalAmount,

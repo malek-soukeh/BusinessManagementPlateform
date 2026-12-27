@@ -8,6 +8,8 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "invoices")
@@ -46,8 +48,16 @@ public class Invoice extends BaseEntity {
     private BigDecimal discount;
 
     /** VAT rate in percent the invoice was issued with (V13). */
-    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    /** The rate when all the lines have the same one; null when the invoice has several (see the taxes). */
+    @Column(name = "tax_rate", precision = 5, scale = 2)
     private BigDecimal taxRate;
+
+    /** VAT by rate, from the highest (D50); their sum is the tax amount. */
+    @ElementCollection
+    @CollectionTable(name = "invoice_taxes", joinColumns = @JoinColumn(name = "invoice_id"))
+    @OrderBy("rate DESC")
+    @Builder.Default
+    private List<TaxLine> taxes = new ArrayList<>();
 
     /** Stamp duty (timbre fiscal) included in the total (V13); 0 on the invoices issued before. */
     @Column(name = "stamp_duty", nullable = false, precision = 14, scale = 3)

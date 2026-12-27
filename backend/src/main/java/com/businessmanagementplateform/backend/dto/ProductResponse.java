@@ -19,6 +19,8 @@ public record ProductResponse(
         @JsonInclude(JsonInclude.Include.NON_NULL)
         BigDecimal purchasePrice,
         BigDecimal sellingPrice,
+        @Schema(description = "Taux de TVA en %.", example = "19.00")
+        BigDecimal taxRate,
         Integer quantity,
         Integer minimumStock,
         boolean lowStock,

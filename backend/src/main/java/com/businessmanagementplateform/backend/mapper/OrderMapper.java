@@ -48,7 +48,7 @@ public class OrderMapper {
                 item.getProduct().getName(),
                 item.getQuantity(),
                 item.getUnitPrice(),
-                item.getSubtotal(), item.getReturnedQuantity());
+                item.getSubtotal(), item.getReturnedQuantity(), item.getTaxRate());
     }
 
     private String customerName(Customer customer) {

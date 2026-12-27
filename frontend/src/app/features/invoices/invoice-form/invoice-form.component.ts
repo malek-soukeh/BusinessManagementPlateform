@@ -4,14 +4,15 @@ import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@ang
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  Subscription, catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap
+  Subscription, catchError, debounceTime, distinctUntilChanged, filter, forkJoin, map, of, switchMap
 } from 'rxjs';
 
 import {
   DEFAULT_STAMP_DUTY, DEFAULT_TAX_RATE, INVOICEABLE_ORDER_STATUSES, InvoiceSummary
 } from '../../../core/models/invoice.models';
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, PaymentMethod } from '../../../core/models/payment.models';
-import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../core/models/order.models';
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, PaymentMethod, toMillimes } from '../../../core/models/payment.models';
+import { vatBreakdown } from '../../../core/models/vat.models';
+import { ORDER_STATUS_LABELS, Order, OrderItem, OrderStatus, OrderSummary } from '../../../core/models/order.models';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { OrderService } from '../../../core/services/order.service';
 import { extractErrorMessage, apiErrorCode } from '../../../core/utils/http-error.util';
@@ -66,7 +67,10 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
     return value !== null && typeof value === 'object' ? value : null;
   }
 
-  /** Estimate shown before creation, with the default tax rate; the invoice gives the real amounts. */
+  /** The lines of the chosen order, for the VAT of each rate; null until they are read. */
+  orderLines: OrderItem[] | null = null;
+
+  /** Estimate shown before creation, with the rate of each line; the invoice gives the real amounts. */
   get preview(): {
     subtotal: number; discount: number; taxable: number; tax: number; stamp: number; total: number;
   } | null {
@@ -76,7 +80,9 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
     }
     const discount = Math.max(Number(this.form.controls.discount.value) || 0, 0);
     const taxable = Math.max(order.totalAmount - discount, 0);
-    const tax = Math.round(taxable * this.taxRate * 10) / 1000;
+    const lines = this.orderLines?.length ? this.orderLines : [{ taxRate: this.taxRate, subtotal: order.totalAmount }];
+    const tax = vatBreakdown(lines.map(line => ({ rate: line.taxRate ?? this.taxRate, millimes: toMillimes(line.subtotal) })),
+      toMillimes(Math.min(discount, order.totalAmount))).reduce((sum, line) => sum + toMillimes(line.taxAmount), 0) / 1000;
     const stamp = this.stampDuty;
     return { subtotal: order.totalAmount, discount, taxable, tax, stamp, total: taxable + tax + stamp };
   }
@@ -174,15 +180,22 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
         distinctUntilChanged((a, b) => a?.id === b?.id),
         switchMap(order => {
           this.existingInvoice = null;
+          this.orderLines = order && 'items' in order ? (order as Order).items : null;
           if (!order) {
-            return of(null);
+            return of({ invoice: null, lines: null });
           }
           this.checkingOrder = true;
-          return this.invoices.findByOrder(order.id, order.orderNumber).pipe(catchError(() => of(null)));
+          return forkJoin({
+            invoice: this.invoices.findByOrder(order.id, order.orderNumber).pipe(catchError(() => of(null))),
+            // The VAT rates are on the lines: read them for the estimate, when the list gave only the total.
+            lines: this.orderLines ? of(this.orderLines)
+              : this.orders.get(order.id).pipe(map(full => full.items), catchError(() => of(null)))
+          });
         })
-      ).subscribe(invoice => {
+      ).subscribe(({ invoice, lines }) => {
         this.checkingOrder = false;
         this.existingInvoice = invoice;
+        this.orderLines = lines;
       })
     );
   }

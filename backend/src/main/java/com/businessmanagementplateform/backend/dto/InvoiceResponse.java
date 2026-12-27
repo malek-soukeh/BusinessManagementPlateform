@@ -21,8 +21,10 @@ public record InvoiceResponse(
         BigDecimal subtotal,
         BigDecimal taxAmount,
         BigDecimal discount,
-        @Schema(description = "Taux de TVA en % appliqué à la facture.", example = "19.00")
+        @Schema(description = "Taux de TVA en % quand toutes les lignes ont le même ; null sinon.", example = "19.00", nullable = true)
         BigDecimal taxRate,
+        @Schema(description = "TVA par taux, du plus fort au plus faible.")
+        List<TaxLineResponse> taxes,
         @Schema(description = "Timbre fiscal compris dans le total TTC (0 pour les factures antérieures).", example = "1.000")
         BigDecimal stampDuty,
         BigDecimal totalAmount,

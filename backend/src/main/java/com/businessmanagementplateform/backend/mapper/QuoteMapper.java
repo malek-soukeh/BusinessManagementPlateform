@@ -7,17 +7,19 @@ import com.businessmanagementplateform.backend.entity.Customer;
 import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.Quote;
 import com.businessmanagementplateform.backend.entity.QuoteItem;
+import com.businessmanagementplateform.backend.dto.TaxLineResponse;
+import com.businessmanagementplateform.backend.service.Vat;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 @Component
 public class QuoteMapper {
 
     public QuoteResponse toResponse(Quote quote) {
         Order order = quote.getOrder();
-        BigDecimal tax = taxAmount(quote);
+        Vat.Breakdown vat = vat(quote);
+        BigDecimal tax = vat.tax();
         return new QuoteResponse(
                 quote.getId(),
                 quote.getQuoteNumber(),
@@ -27,7 +29,8 @@ public class QuoteMapper {
                 quote.getValidUntil(),
                 quote.getStatus().name(),
                 quote.getTotalAmount(),
-                quote.getTaxRate(),
+                vat.singleRate(),
+                TaxLineResponse.of(vat.lines()),
                 tax,
                 quote.getTotalAmount().add(tax),
                 quote.getNotes(),
@@ -56,10 +59,13 @@ public class QuoteMapper {
                 quote.getCreatedBy().getEmail());
     }
 
-    /** VAT of the quote: total excluding tax times its rate, rounded to the millime. */
+    /** VAT of the quote, by rate (no discount on a quote). */
+    public static Vat.Breakdown vat(Quote quote) {
+        return Vat.of(quote.getItems().stream().map(item -> new Vat.Base(item.getTaxRate(), item.getSubtotal())).toList(), null);
+    }
+
     public static BigDecimal taxAmount(Quote quote) {
-        return quote.getTotalAmount().multiply(quote.getTaxRate())
-                .divide(BigDecimal.valueOf(100), 3, RoundingMode.HALF_UP);
+        return vat(quote).tax();
     }
 
     private OrderItemResponse toItemResponse(QuoteItem item) {
@@ -70,7 +76,7 @@ public class QuoteMapper {
                 item.getProduct().getName(),
                 item.getQuantity(),
                 item.getUnitPrice(),
-                item.getSubtotal(), 0);
+                item.getSubtotal(), 0, item.getTaxRate());
     }
 
     private String customerName(Customer customer) {

@@ -65,7 +65,6 @@ public class QuoteService {
     private final OrderService orderService;
     private final QuoteMapper quoteMapper;
     private final Clock clock;
-    private final BigDecimal taxRatePercent;
     private final int validityDays;
 
     public QuoteService(QuoteRepository quoteRepository,
@@ -75,7 +74,6 @@ public class QuoteService {
                         OrderService orderService,
                         QuoteMapper quoteMapper,
                         Clock clock,
-                        @Value("${app.invoice.tax-rate:19}") BigDecimal taxRatePercent,
                         @Value("${app.quote.validity-days:30}") int validityDays) {
         this.quoteRepository = quoteRepository;
         this.customerRepository = customerRepository;
@@ -84,7 +82,6 @@ public class QuoteService {
         this.orderService = orderService;
         this.quoteMapper = quoteMapper;
         this.clock = clock;
-        this.taxRatePercent = taxRatePercent;
         this.validityDays = validityDays;
     }
 
@@ -99,7 +96,6 @@ public class QuoteService {
                 .issueDate(today)
                 .validUntil(validUntil(request.validUntil(), today, today.plusDays(validityDays)))
                 .status(QuoteStatus.DRAFT)
-                .taxRate(taxRatePercent)
                 .notes(clean(request.notes()))
                 .createdBy(user)
                 .build();
@@ -186,7 +182,8 @@ public class QuoteService {
         }
 
         List<PricedLine> lines = quote.getItems().stream()
-                .map(item -> new PricedLine(item.getProduct().getId(), item.getQuantity(), item.getUnitPrice()))
+                .map(item -> new PricedLine(item.getProduct().getId(), item.getQuantity(), item.getUnitPrice(), null,
+                        item.getTaxRate()))
                 .toList();
         Order order = orderService.createWithPrices(
                 quote.getCustomer().getId(), lines, quote.getCreatedBy().getEmail());
@@ -261,6 +258,7 @@ public class QuoteService {
                     .quantity(item.quantity())
                     .unitPrice(unitPrice)
                     .subtotal(subtotal)
+                    .taxRate(product.getTaxRate())
                     .build());
             total = total.add(subtotal);
         }

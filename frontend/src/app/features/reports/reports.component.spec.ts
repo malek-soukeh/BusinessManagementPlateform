@@ -41,11 +41,18 @@ describe('ReportsComponent', () => {
 
   function create(): ComponentFixture<ReportsComponent> {
     reports = jasmine.createSpyObj<ReportService>('ReportService', [
-      'sales', 'salesByProduct', 'salesByCustomer', 'bestSellers', 'leastSold', 'stockAlerts', 'ordersByStatus'
+      'sales', 'salesByProduct', 'salesByCustomer', 'vat', 'bestSellers', 'leastSold', 'stockAlerts', 'ordersByStatus'
     ]);
     reports.sales.and.returnValue(of(salesReport));
     reports.salesByProduct.and.returnValue(of([product(1, 'Laptop Dell', 4)]));
     reports.salesByCustomer.and.returnValue(of(customers));
+    reports.vat.and.returnValue(of({
+      from: '2026-10-02', to: '2026-10-31', taxable: 300, taxAmount: 31.5,
+      rates: [
+        { rate: 19, invoicedTaxable: 150, invoicedTax: 28.5, creditedTaxable: 0, creditedTax: 0, taxable: 150, taxAmount: 28.5 },
+        { rate: 7, invoicedTaxable: 200, invoicedTax: 14, creditedTaxable: 50, creditedTax: 3.5, taxable: 150, taxAmount: 10.5 }
+      ]
+    }));
     reports.bestSellers.and.returnValue(of([product(1, 'Laptop Dell', 4), product(2, 'Souris', 3)]));
     reports.leastSold.and.returnValue(of([product(3, 'Câble HDMI', 0)]));
     reports.stockAlerts.and.returnValue(of(alerts));
@@ -114,6 +121,16 @@ describe('ReportsComponent', () => {
     expect(text(fixture, '#product-sales')).toContain('REF-1');
     expect(text(fixture, '#customer-sales')).toContain('Ahmed Ben Ali');
     expect(text(fixture, '#customer-sales')).toContain('Ben Ali SARL');
+  });
+
+  it('shows the VAT to declare by rate, less the credit notes', () => {
+    const fixture = create();
+    const vat = text(fixture, '#vat-report');
+
+    expect(reports.vat).toHaveBeenCalled();
+    for (const part of ['19 %', '28.500', '7 %', '−3.500', '10.500', 'Total', '31.500']) {
+      expect(vat).toContain(part);
+    }
   });
 
   it('ranks the best and the least sold products', () => {

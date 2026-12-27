@@ -50,8 +50,7 @@ public class DeliveryPaymentService {
         if (invoice.isPresent()) {
             return remaining(invoice.get());
         }
-        return invoiceService.totals(order.getTotalAmount().setScale(3, RoundingMode.HALF_UP),
-                invoiceService.stampDuty()).total();
+        return invoiceService.totals(order, null, invoiceService.stampDuty()).total();
     }
 
     /** Records the payment of all that is left on the invoice of the order. Nothing without invoice. */

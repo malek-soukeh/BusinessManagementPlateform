@@ -41,7 +41,7 @@ class QuotePdfServiceTest {
                 .issueDate(LocalDate.of(2026, 11, 20)).validUntil(LocalDate.of(2026, 12, 20)).status(status)
                 .totalAmount(new BigDecimal("1000.000")).taxRate(new BigDecimal("19.00")).notes(notes)
                 .createdBy(User.builder().id(1L).email("employee@techdistrib.tn").build()).build();
-        quote.addItem(QuoteItem.builder().product(Product.builder().reference("PC001").name("Laptop Dell").build())
+        quote.addItem(QuoteItem.builder().taxRate(new BigDecimal("19.00")).product(Product.builder().taxRate(new BigDecimal("19.00")).reference("PC001").name("Laptop Dell").build())
                 .quantity(2).unitPrice(new BigDecimal("500.000")).subtotal(new BigDecimal("1000.000")).build());
         return quote;
     }

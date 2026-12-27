@@ -58,18 +58,29 @@ export class PosCart {
 
   totals(settings: Pick<SaleSettings, 'taxRate' | 'stampDuty'>): SaleTotals {
     return saleTotals(
-      this.lines.map(line => ({ unitPrice: line.product.sellingPrice, quantity: line.quantity, discountRate: line.discountRate })),
+      this.lines.map(line => ({
+        unitPrice: line.product.sellingPrice, quantity: line.quantity, discountRate: line.discountRate, taxRate: line.product.taxRate
+      })),
       settings, this.discountRate);
   }
 
-  /** The unit price charged, with tax, after the discount of the line. */
-  unitPrice(line: CartLine, taxRate: number): number {
-    return withTax(discountedPrice(line.product.sellingPrice, line.discountRate), taxRate);
+  /** The unit price charged, with the VAT of the product, after the discount of the line. */
+  unitPrice(line: CartLine, defaultRate: number): number {
+    return withTax(discountedPrice(line.product.sellingPrice, line.discountRate), line.product.taxRate ?? defaultRate);
   }
 
   /** The line with tax, after its discount; shown only, the VAT is computed on the whole ticket. */
-  lineTotal(line: CartLine, taxRate: number): number {
-    return withTax(discountedPrice(line.product.sellingPrice, line.discountRate) * line.quantity, taxRate);
+  lineTotal(line: CartLine, defaultRate: number): number {
+    return withTax(discountedPrice(line.product.sellingPrice, line.discountRate) * line.quantity,
+      line.product.taxRate ?? defaultRate);
+  }
+
+  /** The articles with tax before the discount of the ticket (the stamp duty is never discounted). */
+  beforeTicketDiscount(settings: Pick<SaleSettings, 'taxRate' | 'stampDuty'>): number {
+    const totals = saleTotals(this.lines.map(line => ({
+      unitPrice: line.product.sellingPrice, quantity: line.quantity, discountRate: line.discountRate, taxRate: line.product.taxRate
+    })), { taxRate: settings.taxRate, stampDuty: 0 });
+    return totals.total;
   }
 
   /** The lines as the API wants them. */

@@ -64,8 +64,8 @@ public class Quote extends BaseEntity {
     @Builder.Default
     private BigDecimal totalAmount = BigDecimal.ZERO;
 
-    /** VAT rate in percent, kept as it was when the quote was made. */
-    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    /** VAT rate of the quotes made before the VAT by product (V27); the rates are now on the lines. */
+    @Column(name = "tax_rate", precision = 5, scale = 2)
     private BigDecimal taxRate;
 
     /** Conditions or remarks printed on the quote. */

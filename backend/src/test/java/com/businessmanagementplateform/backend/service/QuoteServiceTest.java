@@ -71,7 +71,7 @@ class QuoteServiceTest {
     @BeforeEach
     void setUp() {
         service = new QuoteService(quoteRepository, customerRepository, productRepository, userRepository,
-                orderService, new QuoteMapper(), CLOCK, new BigDecimal("19"), 30);
+                orderService, new QuoteMapper(), CLOCK, 30);
     }
 
     // ---------- fixtures ----------
@@ -81,7 +81,7 @@ class QuoteServiceTest {
     }
 
     private Product product(long id, String price, ProductStatus status, int stock) {
-        return Product.builder().id(id).reference("REF-" + id).name("Produit " + id)
+        return Product.builder().taxRate(new BigDecimal("19.00")).id(id).reference("REF-" + id).name("Produit " + id)
                 .sellingPrice(new BigDecimal(price)).quantity(stock).status(status).build();
     }
 
@@ -90,9 +90,9 @@ class QuoteServiceTest {
                 .issueDate(TODAY.minusDays(5)).validUntil(validUntil).status(status)
                 .totalAmount(new BigDecimal("900.000")).taxRate(new BigDecimal("19.00"))
                 .createdBy(User.builder().id(1L).email(AUTHOR).build()).build();
-        quote.addItem(QuoteItem.builder().product(product(7L, "450.000", ProductStatus.ACTIVE, 0))
+        quote.addItem(QuoteItem.builder().taxRate(new BigDecimal("19.00")).product(product(7L, "450.000", ProductStatus.ACTIVE, 0))
                 .quantity(2).unitPrice(new BigDecimal("300.000")).subtotal(new BigDecimal("600.000")).build());
-        quote.addItem(QuoteItem.builder().product(product(8L, "150.000", ProductStatus.ACTIVE, 10))
+        quote.addItem(QuoteItem.builder().taxRate(new BigDecimal("19.00")).product(product(8L, "150.000", ProductStatus.ACTIVE, 10))
                 .quantity(2).unitPrice(new BigDecimal("150.000")).subtotal(new BigDecimal("300.000")).build());
         return quote;
     }
@@ -312,8 +312,8 @@ class QuoteServiceTest {
         givenLocked(quote);
         Order order = Order.builder().id(12L).orderNumber("ORD-2026-00012").build();
         when(orderService.createWithPrices(3L, List.of(
-                new PricedLine(7L, 2, new BigDecimal("300.000")),
-                new PricedLine(8L, 2, new BigDecimal("150.000"))), AUTHOR)).thenReturn(order);
+                new PricedLine(7L, 2, new BigDecimal("300.000"), null, new BigDecimal("19.00")),
+                new PricedLine(8L, 2, new BigDecimal("150.000"), null, new BigDecimal("19.00"))), AUTHOR)).thenReturn(order);
         givenSaveReturnsTheQuote();
 
         // Converted by a manager (no owner filter): the order still belongs to the employee who made the quote.

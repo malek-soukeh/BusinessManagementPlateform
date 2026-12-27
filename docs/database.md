@@ -261,6 +261,7 @@ Contrainte : `CHECK (parent_id <> id)`.
 | id | BIGINT | NN | PK | |
 | reference | VARCHAR(50) | NN | UQ | ex. PC001 (RG-04) |
 | barcode | VARCHAR(50) | | UQ si renseigné | code-barres lu par le scanner de la caisse (D47) |
+| tax_rate | NUMERIC(5,2) | NN | CHECK 0–100 | taux de TVA du produit (D50) |
 | name | VARCHAR(200) | NN | | |
 | description | TEXT | | | |
 | purchase_price | NUMERIC(14,3) | NN | CHECK > 0 | |
@@ -319,6 +320,7 @@ valeur courante, cette table explique **pourquoi** elle a changé.
 | unit_price | NUMERIC(14,3) | NN | CHECK > 0 | prix figé à la création (D8) |
 | subtotal | NUMERIC(14,3) | NN | CHECK = quantity × unit_price | RG-05 |
 | discount_rate | NUMERIC(5,2) | NN | DEFAULT 0, CHECK 0–100 | remise de la ligne en %, déjà déduite de `unit_price` (D48) |
+| tax_rate | NUMERIC(5,2) | NN | CHECK 0–100 | taux de TVA du produit à la création de la ligne (D50) |
 
 Contrainte unique `(order_id, product_id)` : une seule ligne par produit dans une commande (D12).
 
@@ -334,7 +336,7 @@ Contrainte unique `(order_id, product_id)` : une seule ligne par produit dans un
 | subtotal | NUMERIC(14,3) | NN | CHECK >= 0 | |
 | tax_amount | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | taux de TVA à définir (point ouvert) |
 | discount | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | |
-| tax_rate | NUMERIC(5,2) | NN | CHECK 0 à 100 | taux de TVA de la facture, figé à l'émission (V13) |
+| tax_rate | NUMERIC(5,2) | | CHECK 0 à 100 | taux unique de la facture ; null si elle en a plusieurs (V27, détail dans `invoice_taxes`) |
 | stamp_duty | NUMERIC(14,3) | NN | défaut 0, CHECK >= 0 | timbre fiscal ; 0 sur les factures antérieures à V13 |
 | total_amount | NUMERIC(14,3) | NN | CHECK = subtotal − discount + tax_amount + stamp_duty | |
 | status | VARCHAR(20) | NN | défaut `DRAFT`, CHECK (voir 4) | |
@@ -394,7 +396,7 @@ utilisateur et garder aussi les connexions échouées d'un e-mail inconnu.
 | valid_until | DATE | NN | CHECK >= issue_date | 30 jours par défaut (`QUOTE_VALIDITY_DAYS`) |
 | status | VARCHAR(20) | NN | défaut `DRAFT`, CHECK (voir 4) | |
 | total_amount | NUMERIC(14,3) | NN | CHECK >= 0 | total HT |
-| tax_rate | NUMERIC(5,2) | NN | CHECK 0 à 100 | taux de TVA retenu à la création |
+| tax_rate | NUMERIC(5,2) | | CHECK 0 à 100 | taux des devis antérieurs à V27 ; les taux sont désormais sur les lignes |
 | notes | VARCHAR(1000) | | | conditions imprimées sur le PDF |
 | order_id | BIGINT | | FK → orders.id, RESTRICT, UQ | commande issue du devis ; CHECK : présente si et seulement si `status = CONVERTED` |
 | created_by | BIGINT | NN | FK → users.id, RESTRICT | |
@@ -596,6 +598,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V17 | rôle `COURIER` (livreur) et table `deliveries` |
 | V19 | échecs de livraison (`deliveries.failed_at`, `failure_reason`, `failure_note`, `failed_attempts`) |
 | V20 | remboursements (`payments.refunded_at`, `refunded_by`, `refund_reason`) et table `cash_sessions`, retirée en V21 |
+| V27 | TVA par produit : `products.tax_rate`, `order_items.tax_rate`, `quote_items.tax_rate` ; tables `invoice_taxes` et `credit_note_taxes` (TVA par taux) |
 | V26 | `products.barcode` (unique si renseigné), `order_items.discount_rate` |
 | V25 | paiement comptant : les factures `OVERDUE` redeviennent `ISSUED` |
 | V24 | table `cash_handovers` ; `payments.handover_id`, `credit_notes.handover_id` ; motif de stock `DELIVERY_REFUSED` |
@@ -605,4 +608,4 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V18 | rôle `CASHIER` (caissier), `orders.sale_type` et `client_request_id`, `customers.walk_in`, `payments.cash_received` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V27, V28…).
+nouvelle migration (V28, V29…).

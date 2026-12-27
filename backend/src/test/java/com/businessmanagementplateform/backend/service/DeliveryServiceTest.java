@@ -102,8 +102,8 @@ class DeliveryServiceTest {
                 .customer(Customer.builder().id(3L).firstName("Sami").lastName("Trabelsi").company("Acme")
                         .address(address).phone("98765432").build())
                 .build();
-        order.addItem(OrderItem.builder().id(1L).quantity(2).unitPrice(new BigDecimal("100.000"))
-                .product(Product.builder().id(7L).reference("PC001").name("Portable").build()).build());
+        order.addItem(OrderItem.builder().taxRate(new BigDecimal("19.00")).id(1L).quantity(2).unitPrice(new BigDecimal("100.000"))
+                .product(Product.builder().taxRate(new BigDecimal("19.00")).id(7L).reference("PC001").name("Portable").build()).build());
         return order;
     }
 

@@ -59,3 +59,48 @@ export interface OrdersByStatus {
   counts: Record<string, number>;
   total: number;
 }
+
+/** One rate of GET /api/reports/vat. */
+export interface VatReportRate {
+  rate: number;
+  invoicedTaxable: number;
+  invoicedTax: number;
+  creditedTaxable: number;
+  creditedTax: number;
+  /** Invoiced less credited, excluding tax. */
+  taxable: number;
+  /** VAT to declare at this rate. */
+  taxAmount: number;
+}
+
+/** Response of GET /api/reports/vat: the invoices of the period less its credit notes. */
+export interface VatReport {
+  from: string;
+  to: string;
+  rates: VatReportRate[];
+  taxable: number;
+  taxAmount: number;
+}
+
+
+/** One rate of GET /api/reports/vat. */
+export interface VatReportRate {
+  rate: number;
+  invoicedTaxable: number;
+  invoicedTax: number;
+  creditedTaxable: number;
+  creditedTax: number;
+  /** Invoiced less credited, excluding tax. */
+  taxable: number;
+  /** VAT to declare at this rate. */
+  taxAmount: number;
+}
+
+/** Response of GET /api/reports/vat: the invoices of the period less its credit notes. */
+export interface VatReport {
+  from: string;
+  to: string;
+  rates: VatReportRate[];
+  taxable: number;
+  taxAmount: number;
+}

@@ -53,6 +53,9 @@ class ProductServiceTest {
     @Mock
     private CurrentUser currentUser;
 
+    @Mock
+    private VatRates vatRates;
+
     @InjectMocks
     private ProductService productService;
 
@@ -61,7 +64,7 @@ class ProductServiceTest {
     }
 
     private Product product(Long id, String reference, long version, int quantity, int minimumStock) {
-        return Product.builder()
+        return Product.builder().taxRate(new BigDecimal("19.00"))
                 .id(id)
                 .reference(reference)
                 .name("Laptop Dell")
@@ -87,6 +90,7 @@ class ProductServiceTest {
         CreateProductRequest request = new CreateProductRequest("pc001", "  Laptop  ", null,
                 new BigDecimal("2000"), new BigDecimal("2500.5"), 15, null, 7L);
         when(productRepository.existsByReference("PC001")).thenReturn(false);
+        when(vatRates.defaultRate()).thenReturn(new BigDecimal("19.00"));
         when(categoryRepository.findById(7L)).thenReturn(Optional.of(category()));
         when(productRepository.saveAndFlush(any(Product.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -103,6 +107,8 @@ class ProductServiceTest {
         assertThat(saved.getQuantity()).isEqualTo(15);
         assertThat(saved.getMinimumStock()).isZero();
         assertThat(saved.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+        // No rate chosen: the default one.
+        assertThat(saved.getTaxRate()).isEqualTo(new BigDecimal("19.00"));
         verify(stockService).recordInitialStock(saved, EMAIL);
     }
 
@@ -121,7 +127,7 @@ class ProductServiceTest {
     @Test
     void create_throwsConflict_whenBarcodeAlreadyUsed() {
         CreateProductRequest request = new CreateProductRequest("PC002", "Doublon", null,
-                BigDecimal.ONE, BigDecimal.TEN, 1, 0, 7L, " 6191234567890 ");
+                BigDecimal.ONE, BigDecimal.TEN, 1, 0, 7L, " 6191234567890 ", null);
         when(productRepository.existsByBarcode("6191234567890")).thenReturn(true);
 
         assertThatThrownBy(() -> productService.create(request, EMAIL))

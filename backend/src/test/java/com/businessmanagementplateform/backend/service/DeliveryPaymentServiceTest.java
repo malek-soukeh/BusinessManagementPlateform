@@ -75,8 +75,8 @@ class DeliveryPaymentServiceTest {
 
         when(invoiceRepository.findFirstByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.empty());
         when(invoiceService.stampDuty()).thenReturn(new BigDecimal("1.000"));
-        when(invoiceService.totals(new BigDecimal("200.000"), new BigDecimal("1.000"))).thenReturn(
-                new InvoiceService.Totals(null, null, null, new BigDecimal("239.000")));
+        when(invoiceService.totals(order, null, new BigDecimal("1.000"))).thenReturn(
+                new InvoiceService.Totals(null, null, null, new BigDecimal("239.000"), null));
         assertThat(service.amountDue(order)).isEqualByComparingTo("239.000");
     }
 

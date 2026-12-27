@@ -30,6 +30,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -64,22 +65,25 @@ public class InvoiceService {
         this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
     }
 
-    /** The amounts of an invoice, all with 3 decimals. */
-    public record Totals(BigDecimal taxable, BigDecimal tax, BigDecimal stampDuty, BigDecimal total) {
+    /** The amounts of an invoice, all with 3 decimals, and its VAT by rate. */
+    public record Totals(BigDecimal taxable, BigDecimal tax, BigDecimal stampDuty, BigDecimal total, Vat.Breakdown vat) {
     }
 
-    /** VAT and total of an amount excluding tax, at the rate of the new invoices. */
-    public Totals totals(BigDecimal taxable, BigDecimal stamp) {
-        BigDecimal tax = taxable.multiply(taxRatePercent)
-                .divide(BigDecimal.valueOf(100), 3, RoundingMode.HALF_UP);
+    /** VAT by rate and total of the lines of an order, less a discount on the whole (D50). */
+    public Totals totals(Order order, BigDecimal discount, BigDecimal stamp) {
+        Vat.Breakdown vat = Vat.of(order.getItems().stream()
+                .map(item -> new Vat.Base(item.getTaxRate(), item.getSubtotal())).toList(), discount);
+        BigDecimal taxable = vat.taxable();
+        BigDecimal tax = vat.tax();
         BigDecimal stampAmount = stamp.setScale(3, RoundingMode.HALF_UP);
-        return new Totals(taxable, tax, stampAmount, taxable.add(tax).add(stampAmount));
+        return new Totals(taxable, tax, stampAmount, taxable.add(tax).add(stampAmount), vat);
     }
 
     public BigDecimal stampDuty() {
         return stampDuty;
     }
 
+    /** The rate a new product gets unless another one is chosen. */
     public BigDecimal taxRate() {
         return taxRatePercent;
     }
@@ -129,7 +133,7 @@ public class InvoiceService {
         // Paid at once: nothing is ever due later.
         LocalDate dueDate = issueDate;
 
-        Totals totals = totals(subtotal.subtract(discount), stamp);
+        Totals totals = totals(order, discount, stamp);
         BigDecimal total = totals.total();
         // A zero-amount invoice (100 % discount) can never receive a payment: it is settled at creation.
         boolean settled = total.signum() == 0;
@@ -142,7 +146,8 @@ public class InvoiceService {
                 .subtotal(subtotal)
                 .taxAmount(totals.tax())
                 .discount(discount)
-                .taxRate(taxRatePercent)
+                .taxRate(totals.vat().singleRate())
+                .taxes(new ArrayList<>(totals.vat().lines()))
                 .stampDuty(totals.stampDuty())
                 .totalAmount(total)
                 .status(settled ? InvoiceStatus.PAID : InvoiceStatus.ISSUED)

@@ -17,8 +17,10 @@ public record QuoteResponse(
         String status,
         @Schema(description = "Total hors taxes.", example = "4500.000")
         BigDecimal totalAmount,
-        @Schema(description = "Taux de TVA en % retenu à la création du devis.", example = "19.00")
+        @Schema(description = "Taux de TVA en % quand toutes les lignes ont le même ; null sinon.", example = "19.00", nullable = true)
         BigDecimal taxRate,
+        @Schema(description = "TVA par taux, du plus fort au plus faible.")
+        List<TaxLineResponse> taxes,
         BigDecimal taxAmount,
         @Schema(description = "Total TTC, hors timbre fiscal (ajouté sur la facture).", example = "5355.000")
         BigDecimal totalWithTax,

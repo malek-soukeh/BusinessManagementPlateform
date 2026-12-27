@@ -48,7 +48,7 @@ public class InvoicePdfService {
             document.add(PdfBlocks.customerBox("FACTURÉ À", invoice.getOrder().getCustomer()));
             document.add(PdfBlocks.lines(invoice.getOrder().getItems().stream()
                     .map(item -> new Line(item.getProduct().getReference(), item.getProduct().getName(),
-                            item.getQuantity(), item.getUnitPrice(), item.getSubtotal()))
+                            item.getQuantity(), item.getUnitPrice(), item.getSubtotal(), item.getTaxRate()))
                     .toList()));
             document.add(totals(invoice, paid));
             document.add(PdfBlocks.amountInWords("Arrêtée la présente facture à la somme de", invoice.getTotalAmount()));
@@ -65,7 +65,7 @@ public class InvoicePdfService {
             totalRow(table, "Remise", "- " + dinars(discount));
             totalRow(table, "Net HT", dinars(invoice.getSubtotal().subtract(discount)));
         }
-        totalRow(table, "TVA (" + percent(invoice.getTaxRate()) + ")", dinars(invoice.getTaxAmount()));
+        PdfBlocks.taxRows(table, invoice.getTaxes());
         if (invoice.getStampDuty().signum() > 0) {
             totalRow(table, "Timbre fiscal", dinars(invoice.getStampDuty()));
         }

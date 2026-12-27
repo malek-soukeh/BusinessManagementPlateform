@@ -35,6 +35,10 @@ public class OrderItem {
     @Column(nullable = false, precision = 14, scale = 3)
     private BigDecimal subtotal;
 
+    /** VAT rate of the product when the line was made, kept like the price (D50). */
+    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    private BigDecimal taxRate;
+
     /** Units credited after the delivery (V22). */
     /** Percent taken off the catalogue price at the counter (V26); the unit price is the one charged. */
     @Column(name = "discount_rate", nullable = false, precision = 5, scale = 2)

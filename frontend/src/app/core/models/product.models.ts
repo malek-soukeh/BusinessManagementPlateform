@@ -1,3 +1,5 @@
+import { DEFAULT_VAT_RATE } from './vat.models';
+
 export type ProductStatus = 'ACTIVE' | 'INACTIVE';
 
 export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
@@ -16,6 +18,8 @@ export interface Product {
   /** Cost data: the API only sends it to ADMIN and MANAGER, it is absent for an EMPLOYEE. */
   purchasePrice?: number;
   sellingPrice: number;
+  /** VAT rate in percent, copied on each new order or quote line. */
+  taxRate?: number;
   quantity: number;
   minimumStock: number;
   /** quantity <= minimumStock, computed by the API. */
@@ -33,6 +37,7 @@ export interface Product {
 export interface ProductCreatePayload {
   reference: string;
   barcode: string | null;
+  taxRate: number;
   name: string;
   description: string | null;
   purchasePrice: number;
@@ -49,6 +54,7 @@ export interface ProductCreatePayload {
 export interface ProductUpdatePayload {
   reference: string;
   barcode: string | null;
+  taxRate: number;
   name: string;
   description: string | null;
   purchasePrice: number;
@@ -73,6 +79,7 @@ export function productToUpdatePayload(product: Product): ProductUpdatePayload {
   return {
     reference: product.reference,
     barcode: product.barcode ?? null,
+    taxRate: product.taxRate ?? DEFAULT_VAT_RATE,
     name: product.name,
     description: product.description,
     // Only ADMIN and MANAGER modify a product, and the API always gives them the purchase price.

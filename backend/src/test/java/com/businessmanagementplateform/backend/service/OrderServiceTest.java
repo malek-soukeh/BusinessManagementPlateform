@@ -103,7 +103,7 @@ class OrderServiceTest {
     }
 
     private Product product(Long id, String reference, int quantity, String price, ProductStatus status) {
-        return Product.builder().id(id).reference(reference).name("Produit " + reference)
+        return Product.builder().taxRate(new BigDecimal("19.00")).id(id).reference(reference).name("Produit " + reference)
                 .quantity(quantity).sellingPrice(new BigDecimal(price)).status(status).build();
     }
 
@@ -296,7 +296,7 @@ class OrderServiceTest {
     // ---------- changeStatus ----------
 
     private OrderItem item(Product product, int quantity) {
-        return OrderItem.builder().product(product).quantity(quantity)
+        return OrderItem.builder().taxRate(new BigDecimal("19.00")).product(product).quantity(quantity)
                 .unitPrice(product.getSellingPrice())
                 .subtotal(product.getSellingPrice().multiply(BigDecimal.valueOf(quantity))).build();
     }
@@ -516,7 +516,7 @@ class OrderServiceTest {
         // Sold at 2300.000 (a quote), while the catalogue now says 2500.000.
         Product product = product(7L, "PC001", 15, "2500.000", ProductStatus.ACTIVE);
         Order order = existingOrder();
-        order.addItem(OrderItem.builder().product(product).quantity(1)
+        order.addItem(OrderItem.builder().taxRate(new BigDecimal("19.00")).product(product).quantity(1)
                 .unitPrice(new BigDecimal("2300.000")).subtotal(new BigDecimal("2300.000")).build());
         when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
         when(customerRepository.findById(3L)).thenReturn(Optional.of(customer(CustomerStatus.ACTIVE)));

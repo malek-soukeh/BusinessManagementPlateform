@@ -50,4 +50,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     @Override
     @EntityGraph(attributePaths = {"order", "order.customer", "order.createdBy"})
     Page<Invoice> findAll(Specification<Invoice> spec, Pageable pageable);
+
+    /** VAT invoiced by rate over a period; the cancelled invoices do not count. */
+    @Query("select t.rate as rate, sum(t.taxable) as taxable, sum(t.taxAmount) as taxAmount from Invoice i join i.taxes t "
+            + "where i.status <> com.businessmanagementplateform.backend.enums.InvoiceStatus.CANCELLED "
+            + "and i.issueDate between :from and :to group by t.rate")
+    java.util.List<VatRow> sumVatByRate(@org.springframework.data.repository.query.Param("from") java.time.LocalDate from,
+                                        @org.springframework.data.repository.query.Param("to") java.time.LocalDate to);
+
 }

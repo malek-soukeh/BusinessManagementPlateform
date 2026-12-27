@@ -160,6 +160,52 @@
     </mat-card>
   </section>
 
+  <!-- VAT collected -->
+  <mat-card class="panel" id="vat-report">
+    <h2 class="panel-title">TVA collectée</h2>
+    <p class="panel-sub">Factures de la période moins ses avoirs, par taux : le montant à déclarer.</p>
+
+    <ng-container
+      [ngTemplateOutlet]="listState"
+      [ngTemplateOutletContext]="{ $implicit: vat, empty: 'Aucune facture sur cette période.' }"
+    ></ng-container>
+
+    <ng-container *ngIf="vat.data as report">
+      <div class="table-scroll" *ngIf="report.rates.length">
+        <table mat-table [dataSource]="report.rates" class="data-table">
+          <ng-container matColumnDef="rate">
+            <th mat-header-cell *matHeaderCellDef>Taux</th>
+            <td mat-cell *matCellDef="let row">{{ row.rate | number: '1.0-2' }} %</td>
+            <td mat-footer-cell *matFooterCellDef><strong>Total</strong></td>
+          </ng-container>
+          <ng-container matColumnDef="invoiced">
+            <th mat-header-cell *matHeaderCellDef class="num">TVA facturée</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.invoicedTax | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+          <ng-container matColumnDef="credited">
+            <th mat-header-cell *matHeaderCellDef class="num">TVA des avoirs</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.creditedTax ? '−' : '' }}{{ row.creditedTax | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+          <ng-container matColumnDef="taxable">
+            <th mat-header-cell *matHeaderCellDef class="num">Base HT</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.taxable | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num tabular"><strong>{{ report.taxable | number: '1.3-3' }}</strong></td>
+          </ng-container>
+          <ng-container matColumnDef="tax">
+            <th mat-header-cell *matHeaderCellDef class="num">TVA à déclarer</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.taxAmount | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num tabular"><strong>{{ report.taxAmount | number: '1.3-3' }}</strong></td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="vatColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: vatColumns"></tr>
+          <tr mat-footer-row *matFooterRowDef="vatColumns"></tr>
+        </table>
+      </div>
+    </ng-container>
+  </mat-card>
+
   <!-- Best and least sold products -->
   <section class="grid-2">
     <mat-card class="panel" id="best-sellers">
@@ -292,6 +338,52 @@
       </ng-container>
     </mat-card>
   </section>
+
+  <!-- VAT collected -->
+  <mat-card class="panel" id="vat-report">
+    <h2 class="panel-title">TVA collectée</h2>
+    <p class="panel-sub">Factures de la période moins ses avoirs, par taux : le montant à déclarer.</p>
+
+    <ng-container
+      [ngTemplateOutlet]="listState"
+      [ngTemplateOutletContext]="{ $implicit: vat, empty: 'Aucune facture sur cette période.' }"
+    ></ng-container>
+
+    <ng-container *ngIf="vat.data as report">
+      <div class="table-scroll" *ngIf="report.rates.length">
+        <table mat-table [dataSource]="report.rates" class="data-table">
+          <ng-container matColumnDef="rate">
+            <th mat-header-cell *matHeaderCellDef>Taux</th>
+            <td mat-cell *matCellDef="let row">{{ row.rate | number: '1.0-2' }} %</td>
+            <td mat-footer-cell *matFooterCellDef><strong>Total</strong></td>
+          </ng-container>
+          <ng-container matColumnDef="invoiced">
+            <th mat-header-cell *matHeaderCellDef class="num">TVA facturée</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.invoicedTax | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+          <ng-container matColumnDef="credited">
+            <th mat-header-cell *matHeaderCellDef class="num">TVA des avoirs</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.creditedTax ? '−' : '' }}{{ row.creditedTax | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+          <ng-container matColumnDef="taxable">
+            <th mat-header-cell *matHeaderCellDef class="num">Base HT</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.taxable | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num tabular"><strong>{{ report.taxable | number: '1.3-3' }}</strong></td>
+          </ng-container>
+          <ng-container matColumnDef="tax">
+            <th mat-header-cell *matHeaderCellDef class="num">TVA à déclarer</th>
+            <td mat-cell *matCellDef="let row" class="num tabular">{{ row.taxAmount | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num tabular"><strong>{{ report.taxAmount | number: '1.3-3' }}</strong></td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="vatColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: vatColumns"></tr>
+          <tr mat-footer-row *matFooterRowDef="vatColumns"></tr>
+        </table>
+      </div>
+    </ng-container>
+  </mat-card>
 
   <!-- Loading, error and empty states shared by the lists -->
   <ng-template #listState let-section let-empty="empty">

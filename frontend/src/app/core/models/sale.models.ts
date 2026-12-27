@@ -1,4 +1,5 @@
 import { PaymentMethod, toMillimes } from './payment.models';
+import { VatLine, vatBreakdown } from './vat.models';
 
 /** The payments a cashier holds when the customer leaves (the API refuses a bank transfer). */
 export const SALE_METHODS: PaymentMethod[] = ['CASH', 'CARD', 'CHECK'];
@@ -8,7 +9,7 @@ export const MAX_TENDERS = 3;
 
 /** Response of GET /api/sales/settings. */
 export interface SaleSettings {
-  /** VAT rate in percent. */
+  /** VAT rate of a product without one (the default rate of new products). */
   taxRate: number;
   stampDuty: number;
   /** Highest discount the connected user may give, in percent (a cashier is capped, a manager is not). */
@@ -63,6 +64,7 @@ export interface SaleItem {
   unitPrice: number;
   discountRate: number;
   subtotal: number;
+  taxRate?: number;
 }
 
 export interface SalePayment {
@@ -86,7 +88,9 @@ export interface Sale {
   subtotal: number;
   /** Before tax, on the whole ticket. */
   discount: number;
-  taxRate: number;
+  /** null when the lines have several rates. */
+  taxRate: number | null;
+  taxes?: VatLine[];
   taxAmount: number;
   stampDuty: number;
   totalAmount: number;
@@ -105,6 +109,8 @@ export interface SaleTotals {
   /** Discount on the whole ticket, before tax. */
   discount: number;
   tax: number;
+  /** VAT by rate, highest first. */
+  taxes: VatLine[];
   stampDuty: number;
   total: number;
 }
@@ -124,23 +130,27 @@ export function withTax(amount: number, taxRate: number): number {
 
 /**
  * The totals of a sale, rounded like the API (in whole millimes, never with decimals of TND).
- * @param lines the unit price is the catalogue price; the discount of each line is taken off here
- * @param discountRate percent off the whole ticket, before tax
+ * @param lines the unit price is the catalogue price; the discount of each line is taken off here; a line
+ *   without rate takes the one of the settings
+ * @param discountRate percent off the whole ticket, before tax, shared between the VAT rates
  */
 export function saleTotals(
-  lines: { unitPrice: number; quantity: number; discountRate?: number | null }[],
+  lines: { unitPrice: number; quantity: number; discountRate?: number | null; taxRate?: number }[],
   settings: Pick<SaleSettings, 'taxRate' | 'stampDuty'>,
   discountRate: number | null = null
 ): SaleTotals {
-  const subtotal = lines.reduce(
-    (sum, line) => sum + toMillimes(discountedPrice(line.unitPrice, line.discountRate)) * line.quantity, 0);
+  const amounts = lines.map(line => ({
+    rate: line.taxRate ?? settings.taxRate,
+    millimes: toMillimes(discountedPrice(line.unitPrice, line.discountRate)) * line.quantity
+  }));
+  const subtotal = amounts.reduce((sum, line) => sum + line.millimes, 0);
   const discount = Math.round(subtotal * hundredths(discountRate) / 10_000);
-  const net = subtotal - discount;
-  const tax = Math.round(net * hundredths(settings.taxRate) / 10_000);
+  const taxes = vatBreakdown(amounts, discount);
+  const tax = taxes.reduce((sum, line) => sum + toMillimes(line.taxAmount), 0);
   const stampDuty = toMillimes(settings.stampDuty);
   return {
-    subtotal: subtotal / 1000, discount: discount / 1000, tax: tax / 1000, stampDuty: stampDuty / 1000,
-    total: (net + tax + stampDuty) / 1000
+    subtotal: subtotal / 1000, discount: discount / 1000, tax: tax / 1000, taxes, stampDuty: stampDuty / 1000,
+    total: (subtotal - discount + tax + stampDuty) / 1000
   };
 }
 

@@ -1,4 +1,5 @@
 import { OrderItem } from './order.models';
+import { VatLine } from './vat.models';
 
 /**
  * Life of a quote (QuoteService): DRAFT → SENT → ACCEPTED or REJECTED; DRAFT and SENT become EXPIRED
@@ -61,8 +62,10 @@ export interface QuoteSummary {
 
 /** Response of GET /api/quotes/{id}, POST, PUT, PATCH status and convert. */
 export interface Quote extends QuoteSummary {
-  /** VAT rate in percent, kept as it was when the quote was made. */
-  taxRate: number;
+  /** VAT rate in percent when all the lines have the same one; null otherwise (see the taxes). */
+  taxRate: number | null;
+  /** VAT by rate, highest first. */
+  taxes?: VatLine[];
   taxAmount: number;
   notes: string | null;
   items: OrderItem[];

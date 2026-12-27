@@ -1,4 +1,5 @@
 import { DOCUMENT, formatNumber } from '@angular/common';
+import { VatLine, vatLines } from '../../../core/models/vat.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, LOCALE_ID, OnInit, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -96,8 +97,8 @@ export class InvoiceDetailComponent implements OnInit {
   }
 
   /** VAT rate the invoice was issued with (kept by the API on each invoice). */
-  get taxRate(): number | null {
-    return this.invoice?.taxRate ?? null;
+  get taxes(): VatLine[] {
+    return this.invoice ? vatLines(this.invoice) : [];
   }
 
   ngOnInit(): void {

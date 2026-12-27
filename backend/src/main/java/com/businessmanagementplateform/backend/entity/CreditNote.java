@@ -2,6 +2,8 @@ package com.businessmanagementplateform.backend.entity;
 
 import com.businessmanagementplateform.backend.enums.PaymentMethod;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -95,6 +97,13 @@ public class CreditNote extends BaseEntity {
     @OrderBy("id ASC")
     @Builder.Default
     private List<CreditNoteItem> items = new ArrayList<>();
+
+    /** VAT given back, by rate, from the highest (D50). */
+    @ElementCollection
+    @CollectionTable(name = "credit_note_taxes", joinColumns = @JoinColumn(name = "credit_note_id"))
+    @OrderBy("rate DESC")
+    @Builder.Default
+    private List<TaxLine> taxes = new ArrayList<>();
 
     public void addItem(CreditNoteItem item) {
         items.add(item);

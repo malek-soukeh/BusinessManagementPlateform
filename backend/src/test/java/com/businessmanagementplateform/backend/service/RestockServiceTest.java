@@ -45,7 +45,7 @@ class RestockServiceTest {
     }
 
     private static Product product(long id, String name, int stock, int minimum, String purchasePrice) {
-        return Product.builder().id(id).reference("REF-" + id).name(name).quantity(stock).minimumStock(minimum)
+        return Product.builder().taxRate(new BigDecimal("19.00")).id(id).reference("REF-" + id).name(name).quantity(stock).minimumStock(minimum)
                 .purchasePrice(new BigDecimal(purchasePrice)).category(Category.builder().name("Informatique").build())
                 .status(ProductStatus.ACTIVE).build();
     }

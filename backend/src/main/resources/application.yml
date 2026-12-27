@@ -5,6 +5,11 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
+  flyway:
+    placeholders:
+      # Rate of the products that existed before the VAT by product (V27).
+      default_tax_rate: ${INVOICE_TAX_RATE:19}
+
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:business_management}
     username: ${DB_USERNAME:postgres}
@@ -45,6 +50,7 @@ app:
     secret: ${JWT_SECRET}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
   invoice:
+    # VAT rate given to a new product unless another is chosen, in percent.
     tax-rate: ${INVOICE_TAX_RATE:19}
     # Stamp duty (timbre fiscal) added to each new invoice; 0 turns it off.
     stamp-duty: ${INVOICE_STAMP_DUTY:1.000}

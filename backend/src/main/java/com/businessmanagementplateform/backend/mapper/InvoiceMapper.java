@@ -1,6 +1,7 @@
 package com.businessmanagementplateform.backend.mapper;
 
 import com.businessmanagementplateform.backend.dto.InvoiceResponse;
+import com.businessmanagementplateform.backend.dto.TaxLineResponse;
 import com.businessmanagementplateform.backend.dto.InvoiceSummaryResponse;
 import com.businessmanagementplateform.backend.dto.OrderItemResponse;
 import com.businessmanagementplateform.backend.entity.Customer;
@@ -34,6 +35,7 @@ public class InvoiceMapper {
                 invoice.getTaxAmount(),
                 invoice.getDiscount(),
                 invoice.getTaxRate(),
+                TaxLineResponse.of(invoice.getTaxes()),
                 invoice.getStampDuty(),
                 invoice.getTotalAmount(),
                 invoice.getCreditedAmount(),
@@ -76,7 +78,7 @@ public class InvoiceMapper {
                 item.getProduct().getName(),
                 item.getQuantity(),
                 item.getUnitPrice(),
-                item.getSubtotal(), item.getReturnedQuantity());
+                item.getSubtotal(), item.getReturnedQuantity(), item.getTaxRate());
     }
 
     /** Total minus the credit notes and the payments, never negative; nothing is left to pay on a cancelled invoice. */

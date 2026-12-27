@@ -8,11 +8,11 @@ import { ProductService } from './product.service';
 describe('ProductService', () => {
   const url = `${environment.apiUrl}/products`;
   const create: ProductCreatePayload = {
-    reference: 'LAP-001', barcode: null, name: 'Portable', description: null, purchasePrice: 1500, sellingPrice: 2100,
+    reference: 'LAP-001', barcode: null, taxRate: 19, name: 'Portable', description: null, purchasePrice: 1500, sellingPrice: 2100,
     quantity: 4, minimumStock: 2, categoryId: 1
   };
   const update: ProductUpdatePayload = {
-    reference: 'LAP-001', barcode: null, name: 'Portable', description: null, purchasePrice: 1500, sellingPrice: 2100,
+    reference: 'LAP-001', barcode: null, taxRate: 19, name: 'Portable', description: null, purchasePrice: 1500, sellingPrice: 2100,
     minimumStock: 2, categoryId: 1, version: 3
   };
 

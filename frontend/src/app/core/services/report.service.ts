@@ -11,7 +11,8 @@ import {
   ReportPeriod,
   SalesGranularity,
   SalesReport,
-  StockAlerts
+  StockAlerts,
+  VatReport
 } from '../models/report.models';
 
 /** Reports of the management (administrators and managers only: the API answers 403 to the others). */
@@ -43,6 +44,11 @@ export class ReportService {
   leastSold(period: ReportPeriod, limit = 5): Observable<ProductSales[]> {
     const params = this.periodParams(period).set('limit', limit);
     return this.http.get<ProductSales[]>(`${this.url}/products/least-sold`, { params });
+  }
+
+  /** VAT collected over the period, by rate. */
+  vat(period: ReportPeriod): Observable<VatReport> {
+    return this.http.get<VatReport>(`${this.url}/vat`, { params: this.periodParams(period) });
   }
 
   stockAlerts(): Observable<StockAlerts> {

@@ -165,6 +165,17 @@ describe('CashRegisterComponent', () => {
     }));
   });
 
+  it('applies the VAT rate of each product', () => {
+    component.add(product({ taxRate: 7 }));
+    component.add(product({ id: 9, reference: 'PAIN', name: 'Pain', sellingPrice: 10, taxRate: 19 }));
+    fixture.detectChanges();
+
+    expect(text()).toContain('TVA 19 %1,900');
+    expect(text()).toContain('TVA 7 %0,700');
+    // 10.700 + 11.900 + 1.000 of stamp duty.
+    expect(component.totals.total).toBe(23.6);
+  });
+
   it('removes a line from its editor', () => {
     click('.tile');
     closesWith = 'remove';

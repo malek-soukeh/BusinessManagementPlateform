@@ -10,7 +10,8 @@ import {
   ReportPeriod,
   SalesGranularity,
   SalesReport,
-  StockAlerts
+  StockAlerts,
+  VatReport
 } from '../../core/models/report.models';
 import { ReportService } from '../../core/services/report.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -50,6 +51,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   ];
   readonly productColumns = ['product', 'quantity', 'amount'];
   readonly customerColumns = ['customer', 'invoices', 'total'];
+  readonly vatColumns = ['rate', 'invoiced', 'credited', 'taxable', 'tax'];
   readonly skeletonRows = [0, 1, 2];
 
   readonly form = new FormGroup({
@@ -70,6 +72,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   leastSold: Section<ProductSales[]> = idle();
   productSales: Section<ProductSales[]> = idle();
   customerSales: Section<CustomerSales[]> = idle();
+  vat: Section<VatReport> = idle();
   stock: Section<StockAlerts> = idle();
   orders: Section<OrdersByStatus> = idle();
 
@@ -77,7 +80,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   ordersChart: BarChart | null = null;
 
   get refreshing(): boolean {
-    return [this.sales, this.bestSellers, this.leastSold, this.productSales, this.customerSales, this.stock, this.orders]
+    return [this.sales, this.bestSellers, this.leastSold, this.productSales, this.customerSales, this.vat, this.stock, this.orders]
       .some(section => section.loading);
   }
 
@@ -105,6 +108,8 @@ export class ReportsComponent implements OnInit, OnDestroy {
       'Impossible de charger les ventes par produit.', () => this.productSales, section => (this.productSales = section));
     this.bind(() => this.reports.salesByCustomer(this.current.period),
       'Impossible de charger les ventes par client.', () => this.customerSales, section => (this.customerSales = section));
+    this.bind(() => this.reports.vat(this.current.period),
+      'Impossible de charger la TVA collectée.', () => this.vat, section => (this.vat = section));
     this.bind(() => this.reports.stockAlerts(),
       'Impossible de charger les alertes de stock.', () => this.stock, section => (this.stock = section));
     this.bind(() => this.reports.ordersByStatus(),

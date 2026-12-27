@@ -1,4 +1,5 @@
 import { OrderItem, OrderStatus } from './order.models';
+import { DEFAULT_VAT_RATE, VatLine, vatLines } from './vat.models';
 import { PaymentMethod, toMillimes } from './payment.models';
 
 /** DRAFT exists in the database but the API never creates a draft: an invoice is ISSUED at once. */
@@ -73,8 +74,10 @@ export interface Invoice extends InvoiceSummary {
   subtotal: number;
   taxAmount: number;
   discount: number;
-  /** VAT rate in percent the invoice was issued with. */
-  taxRate: number;
+  /** VAT rate in percent when all the lines have the same one; null otherwise (see the taxes). */
+  taxRate: number | null;
+  /** VAT by rate, highest first. */
+  taxes?: VatLine[];
   /** Stamp duty (timbre fiscal) included in the total; 0 on the invoices issued before it existed. */
   stampDuty: number;
   /** Sum of the credit notes: the customer owes the total less this. */
@@ -128,7 +131,15 @@ export function returnAmounts(invoice: Invoice, quantities: Record<number, numbe
     const returned = invoice.items.reduce(
       (sum, item) => sum + millimes(item.unitPrice) * BigInt(quantities[item.id] ?? 0), 0n);
     const share = (amount: number) => (subtotal === 0n ? 0n : (millimes(amount) * returned) / subtotal);
-    credit = returned - share(invoice.discount) + share(invoice.taxAmount);
+    // Each rate gives back its VAT in proportion of what comes back at that rate, rounded down.
+    const rateOf = (item: OrderItem) => Math.round((item.taxRate ?? invoice.taxRate ?? DEFAULT_VAT_RATE) * 100);
+    const tax = vatLines(invoice).reduce((sum, line) => {
+      const atRate = invoice.items.filter(item => rateOf(item) === Math.round(line.rate * 100));
+      const whole = atRate.reduce((total, item) => total + millimes(item.subtotal ?? item.unitPrice * item.quantity), 0n);
+      const back = atRate.reduce((total, item) => total + millimes(item.unitPrice) * BigInt(quantities[item.id] ?? 0), 0n);
+      return whole === 0n ? sum : sum + (millimes(line.taxAmount) * back) / whole;
+    }, 0n);
+    credit = returned - share(invoice.discount) + tax;
   }
   const refund = millimes(invoice.paidAmount) - millimes(invoice.refundedAmount) - (net - credit);
   return { credit: Number(credit) / 1000, refund: refund > 0n ? Number(refund) / 1000 : 0 };

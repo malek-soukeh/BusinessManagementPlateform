@@ -33,6 +33,7 @@ public class ProductService {
     private final ProductMapper productMapper;
     private final StockService stockService;
     private final CurrentUser currentUser;
+    private final VatRates vatRates;
     @Transactional
     public ProductResponse create(CreateProductRequest request, String userEmail) {
         String reference = normalizeReference(request.reference());
@@ -51,6 +52,7 @@ public class ProductService {
                 .description(clean(request.description()))
                 .purchasePrice(money(request.purchasePrice()))
                 .sellingPrice(money(request.sellingPrice()))
+                .taxRate(request.taxRate() != null ? rate(request.taxRate()) : vatRates.defaultRate())
                 .quantity(request.quantity())
                 .minimumStock(request.minimumStock() == null ? 0 : request.minimumStock())
                 .category(getCategory(request.categoryId()))
@@ -98,6 +100,9 @@ public class ProductService {
         product.setDescription(clean(request.description()));
         product.setPurchasePrice(money(request.purchasePrice()));
         product.setSellingPrice(money(request.sellingPrice()));
+        if (request.taxRate() != null) {
+            product.setTaxRate(rate(request.taxRate()));
+        }
         product.setMinimumStock(request.minimumStock());
         product.setCategory(getCategory(request.categoryId()));
         if (request.status() != null) {
@@ -131,6 +136,10 @@ public class ProductService {
 
     private String normalizeReference(String reference) {
         return reference.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static BigDecimal rate(BigDecimal rate) {
+        return rate.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     private BigDecimal money(BigDecimal value) {

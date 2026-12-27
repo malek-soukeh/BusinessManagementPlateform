@@ -140,7 +140,7 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
   }
 
   priceWithTax(product: Product): number {
-    return withTax(product.sellingPrice, this.settings?.taxRate ?? 0);
+    return withTax(product.sellingPrice, product.taxRate ?? this.settings?.taxRate ?? 0);
   }
 
   unitPrice(line: CartLine): number {
@@ -253,7 +253,7 @@ export class CashRegisterComponent implements OnInit, OnDestroy {
     }
     // The articles with tax, before the discount of the ticket (the stamp duty is never discounted).
     this.openEditor({
-      title: 'Remise sur le ticket', price: withTax(this.totals.subtotal, this.settings.taxRate),
+      title: 'Remise sur le ticket', price: this.cart.beforeTicketDiscount(this.settings),
       quantity: null, maxQuantity: 1, discountRate: this.cart.discountRate, maxDiscount: this.settings.maxDiscountRate
     }).subscribe(result => {
       if (result !== 'remove') {

@@ -25,4 +25,11 @@ public interface CreditNoteRepository extends JpaRepository<CreditNote, Long> {
                                               @Param("methods") Collection<PaymentMethod> methods);
 
     Optional<CreditNote> findByIdAndInvoiceId(Long id, Long invoiceId);
+
+    /** VAT given back by the credit notes of a period, by rate. */
+    @Query("select t.rate as rate, sum(t.taxable) as taxable, sum(t.taxAmount) as taxAmount from CreditNote c join c.taxes t "
+            + "where c.issueDate between :from and :to group by t.rate")
+    java.util.List<VatRow> sumVatByRate(@org.springframework.data.repository.query.Param("from") java.time.LocalDate from,
+                                        @org.springframework.data.repository.query.Param("to") java.time.LocalDate to);
+
 }

@@ -119,8 +119,8 @@ class SaleServiceTest {
     private void givenOrderCreated() {
         when(customerRepository.findByWalkInTrue()).thenReturn(Optional.of(walkIn));
         when(orderService.createCounterSale(REQUEST, 3L, LINES, CASHIER)).thenReturn(order);
-        when(invoiceService.totals(order.getTotalAmount(), STAMP)).thenReturn(
-                new InvoiceService.Totals(order.getTotalAmount(), new BigDecimal("19.000"), STAMP, TOTAL));
+        when(invoiceService.totals(order, BigDecimal.ZERO.setScale(3), STAMP)).thenReturn(
+                new InvoiceService.Totals(order.getTotalAmount(), new BigDecimal("19.000"), STAMP, TOTAL, null));
     }
 
     private Payment givenInvoicedAndPaid(PaymentMethod method, String cashReceived) {
@@ -160,8 +160,8 @@ class SaleServiceTest {
         when(customerRepository.findByWalkInTrue()).thenReturn(Optional.of(walkIn));
         when(orderService.createCounterSale(REQUEST, 3L, LINES, CASHIER)).thenReturn(order);
         // 5 % of 100.000 before tax.
-        when(invoiceService.totals(new BigDecimal("95.000"), STAMP)).thenReturn(
-                new InvoiceService.Totals(new BigDecimal("95.000"), new BigDecimal("18.050"), STAMP, new BigDecimal("114.050")));
+        when(invoiceService.totals(order, new BigDecimal("5.000"), STAMP)).thenReturn(
+                new InvoiceService.Totals(new BigDecimal("95.000"), new BigDecimal("18.050"), STAMP, new BigDecimal("114.050"), null));
         givenInvoicedAndPaid(PaymentMethod.CARD, null);
 
         service.sell(request(ITEMS, "5", List.of(new SaleTenderRequest(PaymentMethod.CARD, new BigDecimal("100"), null),

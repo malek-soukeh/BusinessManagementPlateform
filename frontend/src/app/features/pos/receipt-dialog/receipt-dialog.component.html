@@ -34,7 +34,10 @@
       <div class="amounts">
         <p class="row"><span>Total HT</span><span>{{ sale.subtotal | number: '1.3-3' }}</span></p>
         <p class="row" *ngIf="sale.discount"><span>Remise</span><span>−{{ sale.discount | number: '1.3-3' }}</span></p>
-        <p class="row"><span>TVA {{ sale.taxRate | number: '1.0-2' }} %</span><span>{{ sale.taxAmount | number: '1.3-3' }}</span></p>
+        <p class="row" *ngFor="let tax of taxes">
+          <span>TVA {{ tax.rate | number: '1.0-2' }} %<ng-container *ngIf="taxes.length > 1"> sur {{ tax.taxable | number: '1.3-3' }}</ng-container></span>
+          <span>{{ tax.taxAmount | number: '1.3-3' }}</span>
+        </p>
         <p class="row" *ngIf="sale.stampDuty"><span>Timbre fiscal</span><span>{{ sale.stampDuty | number: '1.3-3' }}</span></p>
         <p class="row total"><span>Total TTC</span><span>{{ sale.totalAmount | number: '1.3-3' }} TND</span></p>
         <p class="row" *ngFor="let payment of sale.payments">

@@ -135,6 +135,21 @@ describe('invoice rules', () => {
     expect(returnAmounts(started, { 1: 2 })).toEqual({ credit: 24.007, refund: 0 });
   });
 
+  it('gives back the VAT of the rate of the lines returned only', () => {
+    // 2 x 10.000 at 19 % and 1 x 20.000 at 7 %, 4.000 off; same case as the API test.
+    const mixed = {
+      ...invoice, subtotal: 40, discount: 4, taxRate: null, taxAmount: 4.68, stampDuty: 1, totalAmount: 41.68,
+      creditedAmount: 0, paidAmount: 41.68, refundedAmount: 0,
+      taxes: [{ rate: 19, taxable: 18, taxAmount: 3.42 }, { rate: 7, taxable: 18, taxAmount: 1.26 }],
+      items: [
+        { ...invoice.items[0], id: 1, quantity: 2, unitPrice: 10, subtotal: 20, taxRate: 19, returnedQuantity: 0 },
+        { ...invoice.items[0], id: 2, quantity: 1, unitPrice: 20, subtotal: 20, taxRate: 7, returnedQuantity: 0 }
+      ]
+    } as Invoice;
+
+    expect(returnAmounts(mixed, { 2: 1 })).toEqual({ credit: 19.26, refund: 19.26 });
+  });
+
   it('does not cancel an invoice that has a credit note', () => {
     expect(canCancelInvoice({ status: 'ISSUED', paymentStatus: 'UNPAID', creditedAmount: 5 })).toBeFalse();
   });

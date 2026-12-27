@@ -3,6 +3,7 @@ package com.businessmanagementplateform.backend.mapper;
 import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
 import com.businessmanagementplateform.backend.dto.SaleItemResponse;
 import com.businessmanagementplateform.backend.dto.SalePaymentResponse;
+import com.businessmanagementplateform.backend.dto.TaxLineResponse;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.entity.Customer;
 import com.businessmanagementplateform.backend.entity.Invoice;
@@ -41,6 +42,7 @@ public class SaleMapper {
                 invoice.getSubtotal(),
                 invoice.getDiscount() == null ? BigDecimal.ZERO : invoice.getDiscount(),
                 invoice.getTaxRate(),
+                TaxLineResponse.of(invoice.getTaxes()),
                 invoice.getTaxAmount(),
                 invoice.getStampDuty(),
                 invoice.getTotalAmount(),
@@ -58,7 +60,8 @@ public class SaleMapper {
     private static SaleItemResponse toItem(OrderItem item) {
         return new SaleItemResponse(item.getProduct().getId(), item.getProduct().getReference(),
                 item.getProduct().getName(), item.getQuantity(), item.getUnitPrice(),
-                item.getDiscountRate() == null ? BigDecimal.ZERO : item.getDiscountRate(), item.getSubtotal());
+                item.getDiscountRate() == null ? BigDecimal.ZERO : item.getDiscountRate(), item.getSubtotal(),
+                item.getTaxRate());
     }
 
     private static SalePaymentResponse toPayment(Payment payment) {

@@ -55,6 +55,21 @@ describe('ReceiptDialogComponent', () => {
     expect(shown).not.toContain('Client :');
   });
 
+  it('shows the VAT of each rate, and each price with its own rate', () => {
+    const shown = text(create({
+      taxRate: null, taxAmount: 2.6,
+      taxes: [{ rate: 19, taxable: 10, taxAmount: 1.9 }, { rate: 7, taxable: 10, taxAmount: 0.7 }],
+      items: [
+        { productId: 4, productReference: 'A', productName: 'Huile', quantity: 1, unitPrice: 10, discountRate: 0, subtotal: 10, taxRate: 19 },
+        { productId: 5, productReference: 'B', productName: 'Pain', quantity: 1, unitPrice: 10, discountRate: 0, subtotal: 10, taxRate: 7 }
+      ]
+    }));
+
+    for (const part of ['1 × 11,900', '1 × 10,700', 'TVA 19 % sur 10,000', '1,900', 'TVA 7 % sur 10,000', '0,700']) {
+      expect(shown).toContain(part);
+    }
+  });
+
   it('offers the invoice of a named customer', () => {
     const fixture = create({ walkIn: false, customerName: 'Sami Trabelsi' }, false);
     invoices.downloadPdf.and.returnValue(throwError(() => new Error('down')));

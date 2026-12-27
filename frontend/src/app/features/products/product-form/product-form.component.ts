@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DEFAULT_VAT_RATE, VAT_RATES } from '../../../core/models/vat.models';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -22,6 +23,8 @@ const STOCK_VALIDATORS = [Validators.required, Validators.min(0), Validators.max
   styleUrls: ['./product-form.component.scss']
 })
 export class ProductFormComponent implements OnInit {
+  readonly vatRates = VAT_RATES;
+
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -42,6 +45,7 @@ export class ProductFormComponent implements OnInit {
 
   readonly form = this.fb.group({
     reference: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(50)]),
+    taxRate: this.fb.nonNullable.control(DEFAULT_VAT_RATE, [Validators.required]),
     barcode: this.fb.nonNullable.control('', [Validators.maxLength(50), Validators.pattern(/^[0-9A-Za-z.\-]*$/)]),
     name: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
     description: this.fb.nonNullable.control('', [Validators.maxLength(2000)]),
@@ -98,6 +102,7 @@ export class ProductFormComponent implements OnInit {
           this.form.patchValue({
             reference: product.reference,
             barcode: product.barcode ?? '',
+            taxRate: product.taxRate ?? DEFAULT_VAT_RATE,
             name: product.name,
             description: product.description ?? '',
             categoryId: product.categoryId,
@@ -132,6 +137,7 @@ export class ProductFormComponent implements OnInit {
     const common = {
       reference: value.reference.trim().toUpperCase(),
       barcode: value.barcode.trim() || null,
+      taxRate: Number(value.taxRate),
       name: value.name.trim(),
       description: description === '' ? null : description,
       purchasePrice: Number(value.purchasePrice),

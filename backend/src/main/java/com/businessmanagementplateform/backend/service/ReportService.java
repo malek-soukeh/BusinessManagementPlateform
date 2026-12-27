@@ -16,6 +16,10 @@ import com.businessmanagementplateform.backend.enums.SalesGranularity;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.InvalidRequestException;
 import com.businessmanagementplateform.backend.repository.OrderRepository;
+import com.businessmanagementplateform.backend.dto.VatReportResponse;
+import com.businessmanagementplateform.backend.repository.VatRow;
+import com.businessmanagementplateform.backend.repository.CreditNoteRepository;
+import com.businessmanagementplateform.backend.repository.InvoiceRepository;
 import com.businessmanagementplateform.backend.repository.SalesReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -59,6 +63,8 @@ public class ReportService {
 
     private final SalesReportRepository salesReports;
     private final OrderRepository orders;
+    private final InvoiceRepository invoices;
+    private final CreditNoteRepository creditNotes;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -128,6 +134,40 @@ public class ReportService {
         return salesReports.customerSales(SALES_STATUSES, start, end).stream()
                 .sorted(Comparator.comparing(CustomerSalesResponse::total, Comparator.reverseOrder()))
                 .toList();
+    }
+
+    /** VAT of the invoices of the period less the one of its credit notes, by rate (the current month by default). */
+    @Transactional(readOnly = true)
+    public VatReportResponse vat(LocalDate from, LocalDate to) {
+        LocalDate end = endOf(to);
+        LocalDate start = from != null ? from : end.withDayOfMonth(1);
+        checkPeriod(start, end, SalesGranularity.MONTH);
+        Map<BigDecimal, VatRow> invoiced = byRate(invoices.sumVatByRate(start, end));
+        Map<BigDecimal, VatRow> credited = byRate(creditNotes.sumVatByRate(start, end));
+        java.util.TreeSet<BigDecimal> rates = new java.util.TreeSet<>(java.util.Comparator.reverseOrder());
+        rates.addAll(invoiced.keySet());
+        rates.addAll(credited.keySet());
+        List<VatReportResponse.Rate> rows = rates.stream().map(rate -> {
+            BigDecimal invoicedTaxable = amount(invoiced.get(rate), VatRow::getTaxable);
+            BigDecimal invoicedTax = amount(invoiced.get(rate), VatRow::getTaxAmount);
+            BigDecimal creditedTaxable = amount(credited.get(rate), VatRow::getTaxable);
+            BigDecimal creditedTax = amount(credited.get(rate), VatRow::getTaxAmount);
+            return new VatReportResponse.Rate(rate, invoicedTaxable, invoicedTax, creditedTaxable, creditedTax,
+                    invoicedTaxable.subtract(creditedTaxable), invoicedTax.subtract(creditedTax));
+        }).toList();
+        return new VatReportResponse(start, end, rows,
+                rows.stream().map(VatReportResponse.Rate::taxable).reduce(BigDecimal.ZERO.setScale(3), BigDecimal::add),
+                rows.stream().map(VatReportResponse.Rate::taxAmount).reduce(BigDecimal.ZERO.setScale(3), BigDecimal::add));
+    }
+
+    private static Map<BigDecimal, VatRow> byRate(List<VatRow> rows) {
+        return rows.stream().collect(java.util.stream.Collectors.toMap(
+                row -> row.getRate().setScale(2, java.math.RoundingMode.HALF_UP), row -> row));
+    }
+
+    private static BigDecimal amount(VatRow row, java.util.function.Function<VatRow, BigDecimal> field) {
+        return row == null || field.apply(row) == null ? BigDecimal.ZERO.setScale(3)
+                : field.apply(row).setScale(3, java.math.RoundingMode.HALF_UP);
     }
 
     /** Active products out of stock, and active products at or under their minimum stock. */

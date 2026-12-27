@@ -39,7 +39,7 @@ public class CreditNotePdfService {
             document.add(PdfBlocks.lines(note.getItems().stream()
                     .map(item -> new Line(item.getOrderItem().getProduct().getReference(),
                             item.getOrderItem().getProduct().getName(), item.getQuantity(),
-                            item.getOrderItem().getUnitPrice(), item.getSubtotal()))
+                            item.getOrderItem().getUnitPrice(), item.getSubtotal(), item.getOrderItem().getTaxRate()))
                     .toList()));
             document.add(totals(note));
             document.add(PdfBlocks.amountInWords("Arrêté le présent avoir à la somme de", note.getTotalAmount()));
@@ -54,7 +54,9 @@ public class CreditNotePdfService {
         if (note.getDiscount().signum() > 0) {
             totalRow(table, "Remise", "- " + dinars(note.getDiscount()));
         }
-        totalRow(table, "TVA (" + percent(note.getInvoice().getTaxRate()) + ")", dinars(note.getTaxAmount()));
+        if (!note.getTaxes().isEmpty()) {
+            PdfBlocks.taxRows(table, note.getTaxes());
+        }
         if (note.getStampDuty().signum() > 0) {
             totalRow(table, "Timbre fiscal", dinars(note.getStampDuty()));
         }

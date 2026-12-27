@@ -38,6 +38,10 @@ public class Product extends BaseEntity {
     @Column(name = "selling_price", nullable = false, precision = 14, scale = 3)
     private BigDecimal sellingPrice;
 
+    /** VAT rate in percent, copied on each new line of an order or a quote (D50). */
+    @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
+    private BigDecimal taxRate;
+
     @Column(nullable = false)
     @Builder.Default
     private Integer quantity = 0;

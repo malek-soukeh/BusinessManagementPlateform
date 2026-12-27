@@ -8,6 +8,7 @@ import com.businessmanagementplateform.backend.dto.CreateOrderRequest;
 import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.CreditNoteResponse;
 import com.businessmanagementplateform.backend.dto.InvoiceResponse;
+import com.businessmanagementplateform.backend.dto.VatReportResponse;
 import com.businessmanagementplateform.backend.dto.OrderItemRequest;
 import com.businessmanagementplateform.backend.entity.Category;
 import com.businessmanagementplateform.backend.entity.Customer;
@@ -24,6 +25,7 @@ import com.businessmanagementplateform.backend.repository.PaymentRepository;
 import com.businessmanagementplateform.backend.repository.RoleRepository;
 import com.businessmanagementplateform.backend.repository.SalesReportRepository;
 import com.businessmanagementplateform.backend.service.CreditNoteService;
+import com.businessmanagementplateform.backend.service.ReportService;
 import com.businessmanagementplateform.backend.service.InvoiceService;
 import com.businessmanagementplateform.backend.service.OrderService;
 import com.businessmanagementplateform.backend.service.PaymentService;
@@ -41,6 +43,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Returns and payment corrections against the real database (V22, constraints, totals). Rolled back. */
@@ -70,6 +73,8 @@ class CreditNoteFlowTest {
     private RoleRepository roles;
     @Autowired
     private EntityManager em;
+    @Autowired
+    private ReportService reportService;
 
     private final String run = UUID.randomUUID().toString().substring(0, 8);
     private User manager;
@@ -89,7 +94,7 @@ class CreditNoteFlowTest {
         em.persist(customer);
         Category category = Category.builder().name("Test " + run).build();
         em.persist(category);
-        product = Product.builder().reference("T-" + run).name("Produit").category(category)
+        product = Product.builder().taxRate(new BigDecimal("19.00")).reference("T-" + run).name("Produit").category(category)
                 .purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("10.000"))
                 .quantity(10).minimumStock(0).build();
         em.persist(product);
@@ -172,6 +177,56 @@ class CreditNoteFlowTest {
                 .singleElement().satisfies(row -> assertThat(row.toString()).contains("=0"));
         assertThat(reports.customerSales(List.of(InvoiceStatus.PAID), today.minusDays(1), today.plusDays(1)))
                 .filteredOn(row -> row.customerId().equals(customer.getId())).hasSize(1);
+    }
+
+    @Test
+    void eachRateKeepsItsVat_onTheInvoice_theCreditNotesAndTheReport() {
+        Product reduced = Product.builder().taxRate(new BigDecimal("7.00")).reference("R-" + run).name("Taux réduit")
+                .category(product.getCategory()).purchasePrice(new BigDecimal("5.000")).sellingPrice(new BigDecimal("20.000"))
+                .quantity(10).minimumStock(0).build();
+        em.persist(reduced);
+        em.flush();
+        LocalDate today = LocalDate.now();
+        BigDecimal reducedVatBefore = vatAt("7.00", today);
+
+        // 2 x 10.000 at 19 % and 1 x 20.000 at 7 %, 4.000 off: 2.000 on each rate.
+        Long order = orders.create(new CreateOrderRequest(customer.getId(), List.of(new OrderItemRequest(product.getId(), 2),
+                new OrderItemRequest(reduced.getId(), 1))), manager.getEmail()).id();
+        orders.changeStatus(order, OrderStatus.CONFIRMED, manager.getEmail());
+        orders.changeStatus(order, OrderStatus.SHIPPED, manager.getEmail());
+        InvoiceResponse invoice = invoices.generate(new CreateInvoiceRequest(order, new BigDecimal("4"), null));
+        assertThat(invoice.taxRate()).isNull();
+        assertThat(invoice.taxes()).extracting(tax -> tax.rate().toPlainString(), tax -> tax.taxable().toPlainString(),
+                tax -> tax.taxAmount().toPlainString())
+                .containsExactly(tuple("19.00", "18.000", "3.420"), tuple("7.00", "18.000", "1.260"));
+        assertThat(invoice.taxAmount()).isEqualByComparingTo("4.680");
+        assertThat(invoice.totalAmount()).isEqualByComparingTo("41.680");
+        assertThat(vatAt("7.00", today).subtract(reducedVatBefore)).isEqualByComparingTo("1.260");
+        orders.changeStatus(order, OrderStatus.DELIVERED, manager.getEmail());
+        reload();
+
+        Long reducedLine = invoices.findById(invoice.id(), null).items().stream()
+                .filter(item -> item.productId().equals(reduced.getId())).findFirst().orElseThrow().id();
+        Long normalLine = invoices.findById(invoice.id(), null).items().stream()
+                .filter(item -> item.productId().equals(product.getId())).findFirst().orElseThrow().id();
+        CreditNoteResponse first = creditNotes.create(invoice.id(), new CreateCreditNoteRequest("Retour", true,
+                PaymentMethod.CASH, List.of(new CreateCreditNoteRequest.Item(reducedLine, 1))), manager.getEmail());
+        reload();
+        // 20.000 back, 2.000 of discount (rounded down) and the VAT at 7 % only.
+        assertThat(first.totalAmount()).isEqualByComparingTo("19.260");
+        assertThat(vatAt("7.00", today)).isEqualByComparingTo(reducedVatBefore);
+
+        CreditNoteResponse last = creditNotes.create(invoice.id(), new CreateCreditNoteRequest("Retour", true,
+                PaymentMethod.CASH, List.of(new CreateCreditNoteRequest.Item(normalLine, 2))), manager.getEmail());
+        reload();
+        assertThat(first.totalAmount().add(last.totalAmount())).isEqualByComparingTo(invoice.totalAmount());
+        assertThat(pdfs.render(invoice.id(), last.id(), null).content()).isNotEmpty();
+        assertThat(invoicePdfs.render(invoice.id(), null).content()).isNotEmpty();
+    }
+
+    private BigDecimal vatAt(String rate, LocalDate day) {
+        return reportService.vat(day, day).rates().stream().filter(row -> row.rate().compareTo(new BigDecimal(rate)) == 0)
+                .map(VatReportResponse.Rate::taxAmount).findFirst().orElse(BigDecimal.ZERO);
     }
 
     @Test

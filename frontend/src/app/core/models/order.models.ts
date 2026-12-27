@@ -58,6 +58,8 @@ export interface OrderItem {
   /** Selling price of the product when the order was saved. */
   unitPrice: number;
   subtotal: number;
+  /** VAT rate of the line in percent, kept like the price. */
+  taxRate?: number;
   /** Units brought back by the customer after the delivery. */
   returnedQuantity?: number;
 }

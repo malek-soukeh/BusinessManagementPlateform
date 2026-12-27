@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,7 +59,7 @@ class StockServiceTest {
     private StockService stockService;
 
     private Product product(int quantity) {
-        return Product.builder()
+        return Product.builder().taxRate(new BigDecimal("19.00"))
                 .id(7L)
                 .reference("PC001")
                 .name("Laptop Dell")

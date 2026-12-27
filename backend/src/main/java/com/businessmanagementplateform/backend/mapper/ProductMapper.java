@@ -20,6 +20,7 @@ public class ProductMapper {
                 product.getDescription(),
                 includeCost ? product.getPurchasePrice() : null,
                 product.getSellingPrice(),
+                product.getTaxRate(),
                 product.getQuantity(),
                 product.getMinimumStock(),
                 product.getQuantity() <= product.getMinimumStock(),
