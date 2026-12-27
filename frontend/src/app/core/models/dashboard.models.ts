@@ -10,7 +10,6 @@ export interface DashboardStats {
   /** One entry per status, zero included. */
   ordersByStatus: Record<OrderStatus, number>;
   unpaidInvoices: number;
-  overdueInvoices: number;
   totalRevenue: number | null;
   totalCollected: number | null;
   totalOutstanding: number | null;

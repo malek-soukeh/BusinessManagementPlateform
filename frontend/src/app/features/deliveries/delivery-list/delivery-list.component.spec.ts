@@ -11,6 +11,8 @@ import { of, throwError } from 'rxjs';
 
 import { Role } from '../../../core/models/auth.models';
 import { Delivery } from '../../../core/models/delivery.models';
+import { Invoice } from '../../../core/models/invoice.models';
+import { CourierCashService } from '../../../core/services/courier-cash.service';
 import { Page } from '../../../core/models/page.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { DeliveryService } from '../../../core/services/delivery.service';
@@ -31,6 +33,7 @@ describe('DeliveryListComponent', () => {
 
   let service: jasmine.SpyObj<DeliveryService>;
   let dialog: { open: jasmine.Spy };
+  let cashService: jasmine.SpyObj<CourierCashService>;
   let snackBar: { open: jasmine.Spy };
 
   function create(role: Role = 'COURIER'): ComponentFixture<DeliveryListComponent> {
@@ -39,6 +42,7 @@ describe('DeliveryListComponent', () => {
       imports: [SharedModule, NoopAnimationsModule, RouterTestingModule],
       providers: [
         { provide: DeliveryService, useValue: service },
+        { provide: CourierCashService, useValue: cashService },
         { provide: AuthService, useValue: { hasAnyRole: (roles: Role[]) => roles.includes(role) } },
         { provide: MatDialog, useValue: dialog },
         { provide: MatSnackBar, useValue: snackBar },
@@ -56,9 +60,11 @@ describe('DeliveryListComponent', () => {
     fixture.nativeElement.querySelector(selector) as HTMLElement | null;
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<DeliveryService>('DeliveryService', ['list', 'start', 'complete']);
+    service = jasmine.createSpyObj<DeliveryService>('DeliveryService', ['list', 'start', 'complete', 'invoice', 'createCreditNote', 'refuse']);
     service.list.and.returnValue(of(page([delivery()])));
     service.start.and.returnValue(of(delivery({ status: 'SHIPPED' })));
+    cashService = jasmine.createSpyObj<CourierCashService>('CourierCashService', ['mine']);
+    cashService.mine.and.returnValue(of({ courierId: 6, courierName: 'Nabil', cashAmount: 0, checkCount: 0, checkAmount: 0, items: [] }));
     dialog = { open: jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(true) }) };
     snackBar = { open: jasmine.createSpy('open') };
   });
@@ -99,13 +105,73 @@ describe('DeliveryListComponent', () => {
 
   it('offers to mark delivered once on the way only', () => {
     service.list.and.returnValue(of(page([delivery({ status: 'SHIPPED' })])));
-    dialog.open.and.returnValue({ afterClosed: () => of(delivery({ status: 'DELIVERED' })) });
+    service.list.and.returnValue(of(page([delivery({ status: 'SHIPPED', amountDue: 239 })])));
+    dialog.open.and.returnValue({ afterClosed: () => of(true) });
     const fixture = create();
 
     expect(query(fixture, '.start')).toBeNull();
+    expect(query(fixture, '.due')?.textContent).toContain('239,000 TND');
     query(fixture, '.complete')?.click();
+    const data = dialog.open.calls.mostRecent().args[1].data;
+    expect(data.collect).toBeTrue();
+    data.send('Sami', 'CASH');
+    expect(service.complete).toHaveBeenCalledWith(9, 'Sami', 'CASH');
 
     expect(snackBar.open).toHaveBeenCalledWith('Commande ORD-2026-00007 : livrée.', 'OK', jasmine.anything());
+  });
+
+  it('lets the courier record a return on a delivered order', () => {
+    service.list.and.returnValue(of(page([delivery({ status: 'DELIVERED' })])));
+    service.invoice.and.returnValue(of({ id: 4 } as Invoice));
+    dialog.open.and.returnValue({ afterClosed: () => of({ creditNoteNumber: 'AV-2026-00001' }) });
+    const fixture = create();
+
+    query(fixture, '.return')?.click();
+    dialog.open.calls.mostRecent().args[1].data.send({ reason: 'Abîmé', restock: true, refundMethod: null, items: [] });
+
+    expect(service.invoice).toHaveBeenCalledWith(9);
+    expect(service.createCreditNote).toHaveBeenCalledWith(9, jasmine.objectContaining({ reason: 'Abîmé' }));
+    expect(snackBar.open).toHaveBeenCalledWith('Retour enregistré : avoir AV-2026-00001.', 'OK', jasmine.anything());
+  });
+
+  it('says why the invoice of a delivery cannot be read', () => {
+    service.list.and.returnValue(of(page([delivery({ status: 'DELIVERED' })])));
+    service.invoice.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { code: 'DELIVERY_NOT_INVOICED', message: 'The order ORD-2026-00007 has no invoice' }
+    })));
+    const fixture = create();
+
+    query(fixture, '.return')?.click();
+    fixture.detectChanges();
+
+    expect(query(fixture, '.action-error')?.textContent).toContain('demandez au responsable');
+    expect(dialog.open).not.toHaveBeenCalled();
+  });
+
+  it('shows the courier what he must hand over', () => {
+    cashService.mine.and.returnValue(of({ courierId: 6, courierName: 'Nabil', cashAmount: 80, checkCount: 1, checkAmount: 50,
+      items: [{ kind: 'PAYMENT', id: 1, date: null, orderNumber: 'ORD-1', invoiceNumber: 'INV-1', customerName: 'Sami',
+        method: 'CASH', amount: 80 }] }));
+
+    expect(query(create(), '.held')?.textContent).toContain('80,000 TND en espèces · 1 chèque(s) de 50,000 TND');
+  });
+
+  it('lets a manager open the cash of the couriers', () => {
+    const fixture = create('MANAGER');
+
+    expect(query(fixture, '#cash-link')?.getAttribute('href')).toBe('/deliveries/cash');
+    expect(cashService.mine).not.toHaveBeenCalled();
+  });
+
+  it('records a partial refusal on the way', () => {
+    service.list.and.returnValue(of(page([delivery({ status: 'SHIPPED' })])));
+    dialog.open.and.returnValue({ afterClosed: () => of(delivery({ status: 'SHIPPED' })) });
+    const fixture = create();
+
+    query(fixture, '.refuse')?.click();
+
+    expect(snackBar.open).toHaveBeenCalledWith(
+      'Commande ORD-2026-00007 : refus enregistré, rapportez les articles refusés.', 'OK', jasmine.anything());
   });
 
   it('reports a failed delivery, then shows why it waits', () => {

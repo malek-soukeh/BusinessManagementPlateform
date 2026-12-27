@@ -41,7 +41,6 @@ public class InvoicePdfService {
             document.add(PdfBlocks.header(company, "FACTURE", List.of(
                     "N° " + invoice.getInvoiceNumber(),
                     "Date : " + date(invoice.getIssueDate()),
-                    "Échéance : " + date(invoice.getDueDate()),
                     "Commande : " + invoice.getOrder().getOrderNumber())));
             if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
                 document.add(PdfBlocks.warning("FACTURE ANNULÉE"));
@@ -85,7 +84,7 @@ public class InvoicePdfService {
 
     private Paragraph footer(Invoice invoice) {
         Paragraph footer = new Paragraph();
-        footer.add(small("Conditions de paiement : à régler au plus tard le " + date(invoice.getDueDate()) + "."));
+        footer.add(small("Conditions de paiement : comptant."));
         if (!blank(company.bankAccount())) {
             footer.add(small("Règlement par virement : RIB " + company.bankAccount()));
         }

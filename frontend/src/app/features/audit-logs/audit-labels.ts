@@ -27,7 +27,8 @@ const ACTION_DETAILS: Record<string, string> = {
   fail: 'Échec de livraison',
   cancel: 'Annulation',
   extend: 'Validité prolongée',
-  'delivery-failure': 'Échec de livraison'
+  'delivery-failure': 'Échec de livraison',
+  refusal: 'Refus partiel'
 };
 
 /**
@@ -56,6 +57,7 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'INVOICE', label: 'Facture' },
   { value: 'PAYMENT', label: 'Paiement' },
   { value: 'CREDIT_NOTE', label: 'Avoir' },
+  { value: 'HANDOVER', label: 'Remise d\'encaissements' },
   { value: 'USER', label: 'Utilisateur' }
 ];
 
@@ -70,6 +72,7 @@ const ENTITY_PHRASES: Record<string, string> = {
   INVOICE: 'de facture',
   PAYMENT: 'de paiement',
   CREDIT_NOTE: 'd\'avoir',
+  HANDOVER: 'de remise d\'encaissements',
   USER: 'd\'utilisateur'
 };
 

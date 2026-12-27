@@ -1,7 +1,8 @@
 package com.businessmanagementplateform.backend;
 
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
-import com.businessmanagementplateform.backend.dto.OrderItemRequest;
+import com.businessmanagementplateform.backend.dto.SaleItemRequest;
+import com.businessmanagementplateform.backend.dto.SaleTenderRequest;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.entity.Category;
 import com.businessmanagementplateform.backend.entity.Product;
@@ -92,8 +93,8 @@ class SaleFlowTest {
     }
 
     private CreateSaleRequest request(UUID id, int quantity, BigDecimal total) {
-        return new CreateSaleRequest(id, null, List.of(new OrderItemRequest(product.getId(), quantity)),
-                PaymentMethod.CASH, total, total.add(BigDecimal.TEN));
+        return new CreateSaleRequest(id, null, List.of(new SaleItemRequest(product.getId(), quantity)), null,
+                List.of(new SaleTenderRequest(PaymentMethod.CASH, total, total.add(BigDecimal.TEN))), total);
     }
 
     private int count(String table) {
@@ -131,7 +132,7 @@ class SaleFlowTest {
         assertThat(sales.findAll(cashier.getEmail(), PageRequest.of(0, 20)).content())
                 .singleElement().satisfies(listed -> {
                     assertThat(listed.items()).hasSize(1);
-                    assertThat(listed.method()).isEqualTo("CASH");
+                    assertThat(listed.payments()).extracting(p -> p.method()).containsExactly("CASH");
                 });
         assertThat(sales.findAll("nobody@test.tn", PageRequest.of(0, 20)).content()).isEmpty();
     }
@@ -154,8 +155,39 @@ class SaleFlowTest {
     }
 
     @Test
+    @Transactional
+    void aDiscountedSaleIsPaidPartlyInCashAndPartlyByCard() {
+        // 2 units at 10, 10 % off the line, then 5 % off the ticket: 18.000 - 0.900 = 17.100 before tax.
+        var settings = sales.settings();
+        BigDecimal net = new BigDecimal("17.100");
+        BigDecimal total = net.add(net.multiply(settings.taxRate()).movePointLeft(2).setScale(3, java.math.RoundingMode.HALF_UP))
+                .add(settings.stampDuty());
+        BigDecimal card = new BigDecimal("10.000");
+        BigDecimal cash = total.subtract(card);
+
+        SaleResponse sale = sales.sell(new CreateSaleRequest(UUID.randomUUID(), null,
+                List.of(new SaleItemRequest(product.getId(), 2, BigDecimal.TEN)), new BigDecimal("5"),
+                List.of(new SaleTenderRequest(PaymentMethod.CASH, cash, cash.add(new BigDecimal("2"))),
+                        new SaleTenderRequest(PaymentMethod.CARD, card, null)), total), cashier.getEmail());
+
+        assertThat(sale.items().get(0).unitPrice()).isEqualByComparingTo("9.000");
+        assertThat(sale.items().get(0).discountRate()).isEqualByComparingTo("10");
+        assertThat(sale.discount()).isEqualByComparingTo("0.900");
+        assertThat(sale.totalAmount()).isEqualByComparingTo(total);
+        assertThat(sale.payments()).extracting(p -> p.method()).containsExactly("CASH", "CARD");
+        assertThat(sale.changeDue()).isEqualByComparingTo("2");
+        assertThat(invoices.paidAmount(sale.invoiceId())).isEqualByComparingTo(total);
+
+        // A cashier gives at most 10 %.
+        assertThatThrownBy(() -> sales.sell(new CreateSaleRequest(UUID.randomUUID(), null,
+                List.of(new SaleItemRequest(product.getId(), 1, new BigDecimal("15"))), null,
+                List.of(new SaleTenderRequest(PaymentMethod.CARD, BigDecimal.ONE, null)), BigDecimal.ONE),
+                cashier.getEmail())).hasMessageContaining("needs a manager");
+    }
+
+    @Test
     void aFailedPaymentLeavesNothingBehind() {
-        doThrow(new IllegalStateException("payment down")).when(payments).record(any(), any(), any());
+        doThrow(new IllegalStateException("payment down")).when(payments).settle(any(), any(), any());
 
         assertThatThrownBy(() -> sales.sell(request(UUID.randomUUID(), 3, total(3)), cashier.getEmail()))
                 .hasMessage("payment down");

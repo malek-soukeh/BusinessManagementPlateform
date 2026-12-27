@@ -1,5 +1,9 @@
 package com.businessmanagementplateform.backend.controller;
 
+import com.businessmanagementplateform.backend.dto.RefuseDeliveryRequest;
+import com.businessmanagementplateform.backend.dto.CreateCreditNoteRequest;
+import com.businessmanagementplateform.backend.dto.CreditNoteResponse;
+import com.businessmanagementplateform.backend.dto.InvoiceResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
@@ -94,8 +98,32 @@ public class DeliveryController {
 
     @PostMapping("/deliveries/{id}/complete")
     @PreAuthorize("hasRole('COURIER')")
-    @Operation(summary = "Marquer livrée", description = "La commande passe à DELIVERED, avec le nom du réceptionnaire.")
+    @Operation(summary = "Marquer livrée",
+            description = "La commande passe à DELIVERED, avec le nom du réceptionnaire ; la facture est encaissée en totalité.")
     public DeliveryResponse complete(@PathVariable Long id, @Valid @RequestBody CompleteDeliveryRequest request) {
-        return deliveryService.complete(id, request.recipientName(), currentUser.email());
+        return deliveryService.complete(id, request.recipientName(), request.paidWith(), currentUser.email());
+    }
+
+    @PostMapping("/deliveries/{id}/refusal")
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Refus partiel à la livraison",
+            description = "Le client garde le reste : la commande et son total baissent, les articles refusés reviennent en stock.")
+    public DeliveryResponse refuse(@PathVariable Long id, @Valid @RequestBody RefuseDeliveryRequest request) {
+        return deliveryService.refuse(id, request, currentUser.email());
+    }
+
+    @GetMapping("/deliveries/{id}/invoice")
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Facture d'une livraison faite", description = "Pour enregistrer un retour du client.")
+    public InvoiceResponse invoice(@PathVariable Long id) {
+        return deliveryService.invoice(id, currentUser.email());
+    }
+
+    @PostMapping("/deliveries/{id}/credit-notes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('COURIER')")
+    @Operation(summary = "Retour client reçu par le livreur", description = "Crée l'avoir, comme sur la facture.")
+    public CreditNoteResponse recordReturn(@PathVariable Long id, @Valid @RequestBody CreateCreditNoteRequest request) {
+        return deliveryService.recordReturn(id, request, currentUser.email());
     }
 }

@@ -43,10 +43,11 @@ describe('OrderService', () => {
     service.create(payload).subscribe();
     service.update(5, payload).subscribe();
     service.changeStatus(5, 'CONFIRMED').subscribe();
+    service.changeStatus(5, 'DELIVERED', null).subscribe();
 
     const requests = http.match(req => req.url.startsWith(url));
     expect(requests.map(req => `${req.request.method} ${req.request.url}`)).toEqual([
-      `GET ${url}/5`, `POST ${url}`, `PUT ${url}/5`, `PATCH ${url}/5/status`
+      `GET ${url}/5`, `POST ${url}`, `PUT ${url}/5`, `PATCH ${url}/5/status`, `PATCH ${url}/5/status`
     ]);
     expect(requests[1].request.body).toEqual(payload);
     expect(requests[3].request.body).toEqual({ status: 'CONFIRMED' });

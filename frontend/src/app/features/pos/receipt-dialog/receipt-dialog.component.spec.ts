@@ -16,13 +16,13 @@ registerLocaleData(localeFr);
 
 describe('ReceiptDialogComponent', () => {
   const settings: SaleSettings = {
-    taxRate: 19, stampDuty: 1, companyName: 'TechDistrib', companyAddress: 'Tunis', companyPhone: null, companyTaxNumber: '123'
+    taxRate: 19, stampDuty: 1, maxDiscountRate: 10, companyName: 'TechDistrib', companyAddress: 'Tunis', companyPhone: null, companyTaxNumber: '123'
   };
   const sale: Sale = {
     id: 7, orderNumber: 'ORD-1', invoiceId: 9, invoiceNumber: 'INV-2026-00009', soldAt: '2026-12-19T10:00:00Z',
-    cashierName: 'Rim Sassi', customerName: 'Client comptoir', walkIn: true, subtotal: 20, taxRate: 19, taxAmount: 3.8,
-    stampDuty: 1, totalAmount: 24.8, method: 'CASH', cashReceived: 30, changeDue: 5.2, cancelled: false, cancelledAt: null, cancelReason: null,
-    items: [{ id: 1, productId: 4, productReference: 'A', productName: '<b>Huile</b>', quantity: 2, unitPrice: 10, subtotal: 20 }]
+    cashierName: 'Rim Sassi', customerName: 'Client comptoir', walkIn: true, subtotal: 20, discount: 0, taxRate: 19, taxAmount: 3.8,
+    stampDuty: 1, totalAmount: 24.8, payments: [{ method: 'CASH', amount: 24.8, cashReceived: 30, changeDue: 5.2 }], changeDue: 5.2, cancelled: false, cancelledAt: null, cancelReason: null,
+    items: [{ productId: 4, productReference: 'A', productName: '<b>Huile</b>', quantity: 2, unitPrice: 10, discountRate: 0, subtotal: 20 }]
   };
   let invoices: jasmine.SpyObj<InvoiceService>;
 

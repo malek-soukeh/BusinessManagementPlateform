@@ -16,6 +16,9 @@ import { InvoiceService } from '../../../core/services/invoice.service';
 import { OrderService } from '../../../core/services/order.service';
 import { extractErrorMessage } from '../../../core/utils/http-error.util';
 import {
+  CompleteDeliveryData, CompleteDeliveryDialogComponent
+} from '../../../shared/components/complete-delivery-dialog/complete-delivery-dialog.component';
+import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 
@@ -158,6 +161,10 @@ export class OrderDetailComponent implements OnInit {
     if (!order) {
       return;
     }
+    if (target === 'DELIVERED') {
+      this.deliver(order);
+      return;
+    }
 
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
@@ -184,6 +191,30 @@ export class OrderDetailComponent implements OnInit {
           this.busy = false;
           this.actionError = extractErrorMessage(error, 'Changement de statut impossible.');
         }
+      });
+  }
+
+  /** Delivered: the customer pays all that is left at once. */
+  private deliver(order: Order): void {
+    const invoice = this.invoice ?? null;
+    this.actionError = null;
+    this.dialog
+      .open<CompleteDeliveryDialogComponent, CompleteDeliveryData, boolean>(CompleteDeliveryDialogComponent, {
+        data: {
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          amountDue: invoice ? invoice.remainingAmount : null,
+          collect: !invoice || invoice.remainingAmount > 0,
+          askRecipient: false,
+          send: (_recipient, method) => this.orders.changeStatus(order.id, 'DELIVERED', method)
+        },
+        width: '440px', maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter(done => done === true))
+      .subscribe(() => {
+        this.snackBar.open(`Commande ${order.orderNumber} : livrée.`, 'OK', { duration: 4000 });
+        this.load();
       });
   }
 

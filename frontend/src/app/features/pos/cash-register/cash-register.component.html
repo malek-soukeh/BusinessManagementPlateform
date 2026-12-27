@@ -1,140 +1,130 @@
-<div class="page">
-  <app-page-header title="Caisse" subtitle="Vente au comptoir, payée et emportée.">
-    <a mat-stroked-button id="sales-link" routerLink="/pos/sales"><mat-icon>receipt_long</mat-icon>Ventes</a>
-  </app-page-header>
+<div class="panel error-panel" role="alert" *ngIf="loadError">
+  <mat-icon aria-hidden="true">error_outline</mat-icon>
+  <span class="error-message">{{ loadError }}</span>
+  <button mat-stroked-button type="button" (click)="loadSettings()">Réessayer</button>
+</div>
 
-  <div class="panel error-panel" role="alert" *ngIf="loadError">
-    <mat-icon aria-hidden="true">error_outline</mat-icon>
-    <span class="error-message">{{ loadError }}</span>
-    <button mat-stroked-button type="button" (click)="loadSettings()">Réessayer</button>
-  </div>
-
-  <div class="register" *ngIf="settings">
-    <section class="panel catalog" aria-label="Produits">
+<div class="pos" *ngIf="settings">
+  <section class="catalog" aria-label="Produits">
+    <div class="catalog-head">
+      <h1 class="title">Caisse</h1>
       <app-search-field
-        class="search" placeholder="Nom ou référence, puis Entrée" label="Chercher un produit"
+        class="search" placeholder="Scanner, ou nom, référence puis Entrée" label="Chercher un produit"
         [formControl]="search" (keydown.enter)="onEnter()"
       ></app-search-field>
-      <p class="note" role="status" *ngIf="searchNote">{{ searchNote }}</p>
-      <p class="action-error" role="alert" *ngIf="searchError">
-        {{ searchError }} <button mat-button type="button" (click)="reloadResults()">Réessayer</button>
+      <a mat-stroked-button id="sales-link" routerLink="/pos/sales"><mat-icon>receipt_long</mat-icon>Ventes</a>
+    </div>
+
+    <nav class="categories" aria-label="Catégories" *ngIf="categories.length">
+      <button type="button" class="category" [class.active]="categoryId === null" [attr.aria-pressed]="categoryId === null"
+        (click)="pickCategory(null)">Tous</button>
+      <button type="button" class="category" *ngFor="let category of categories" [class.active]="categoryId === category.id"
+        [attr.aria-pressed]="categoryId === category.id" (click)="pickCategory(category.id)">{{ category.name }}</button>
+    </nav>
+
+    <p class="note" role="status" *ngIf="searchNote">{{ searchNote }}</p>
+    <p class="action-error" role="alert" *ngIf="searchError">
+      {{ searchError }} <button mat-button type="button" (click)="reloadResults()">Réessayer</button>
+    </p>
+
+    <div class="grid" *ngIf="searching" aria-busy="true" aria-label="Chargement des produits">
+      <app-skeleton *ngFor="let i of [0, 1, 2, 3, 4, 5, 6, 7]" height="112px"></app-skeleton>
+    </div>
+    <div class="grid" *ngIf="!searching">
+      <button
+        type="button" class="tile" *ngFor="let product of results; trackBy: trackProduct"
+        [class.low]="product.lowStock" [disabled]="product.quantity === 0 || locked" (click)="add(product)"
+        [attr.aria-label]="product.name + ', ' + (priceWithTax(product) | number: '1.3-3') + ' TND'"
+      >
+        <span class="badge" *ngIf="inCart(product)" aria-hidden="true">{{ inCart(product) }}</span>
+        <span class="tile-name">{{ product.name }}</span>
+        <span class="tile-ref">{{ product.reference }}</span>
+        <span class="tile-foot">
+          <strong class="tile-price">{{ priceWithTax(product) | number: '1.3-3' }}</strong>
+          <span class="stock">{{ product.quantity === 0 ? 'Rupture' : (product.quantity | number) + ' en stock' }}</span>
+        </span>
+      </button>
+    </div>
+    <p class="notice" *ngIf="!searching && !searchError && !results.length">Aucun produit trouvé.</p>
+  </section>
+
+  <aside class="ticket" aria-label="Vente en cours">
+    <header class="ticket-head">
+      <h2 class="panel-title">Vente en cours <span class="count" *ngIf="!cart.isEmpty">· {{ cart.count }} article(s)</span></h2>
+      <button mat-button type="button" id="clear-cart" *ngIf="!cart.isEmpty" [disabled]="locked" (click)="clear()">Vider</button>
+    </header>
+
+    <mat-form-field appearance="outline" class="customer" subscriptSizing="dynamic">
+      <mat-icon matPrefix>person</mat-icon>
+      <mat-label>Client</mat-label>
+      <input matInput [formControl]="customer" [matAutocomplete]="customerAuto" placeholder="Client comptoir" autocomplete="off" />
+      <mat-autocomplete #customerAuto="matAutocomplete" [displayWith]="displayCustomer">
+        <mat-option *ngFor="let option of customerOptions" [value]="option">
+          {{ option.name }}<span class="muted" *ngIf="option.company"> · {{ option.company }}</span>
+        </mat-option>
+      </mat-autocomplete>
+      <mat-hint *ngIf="customerNotPicked" class="warn">Choisissez un client dans la liste, ou videz ce champ.</mat-hint>
+    </mat-form-field>
+
+    <div class="lines">
+      <p class="empty-cart" *ngIf="cart.isEmpty">
+        <mat-icon aria-hidden="true">shopping_basket</mat-icon>
+        Touchez un produit ou scannez son code-barres.
       </p>
-
-      <div class="products" *ngIf="searching" aria-busy="true" aria-label="Chargement des produits">
-        <app-skeleton *ngFor="let i of [0, 1, 2, 3, 4, 5]" height="92px"></app-skeleton>
-      </div>
-      <div class="products" *ngIf="!searching">
-        <button
-          type="button" class="product" *ngFor="let product of results"
-          [disabled]="product.quantity === 0 || uncertain || selling" (click)="add(product)"
-        >
-          <span class="product-name">{{ product.name }}</span>
-          <span class="product-ref">{{ product.reference }}</span>
-          <span class="product-foot">
-            <strong>{{ priceWithTax(product) | number: '1.3-3' }}</strong>
-            <span class="stock" [class.low]="product.lowStock">
-              {{ product.quantity === 0 ? 'Rupture' : (product.quantity | number) + ' en stock' }}
+      <ul class="cart" *ngIf="!cart.isEmpty">
+        <li *ngFor="let line of cart.lines; trackBy: trackLine">
+          <button type="button" class="line" [disabled]="locked" (click)="editLine(line)"
+            [attr.aria-label]="'Modifier ' + line.product.name">
+            <span class="line-name">{{ line.product.name }}</span>
+            <span class="line-detail">
+              {{ line.quantity | number }} × {{ unitPrice(line) | number: '1.3-3' }}
+              <span class="discount" *ngIf="line.discountRate">−{{ line.discountRate | number: '1.0-2' }} %</span>
             </span>
-          </span>
-        </button>
-      </div>
-      <p class="notice" *ngIf="!searching && !searchError && !results.length">Aucun produit trouvé.</p>
-    </section>
-
-    <section class="panel ticket" aria-label="Vente en cours">
-      <div class="panel-head">
-        <h2 class="panel-title">Vente en cours</h2>
-        <button mat-button type="button" id="clear-cart" *ngIf="cart.length" [disabled]="uncertain || selling" (click)="clear()">Vider</button>
-      </div>
-
-      <p class="notice empty-cart" *ngIf="!cart.length">Choisissez un produit pour commencer.</p>
-
-      <ul class="cart" *ngIf="cart.length">
-        <li *ngFor="let line of cart; trackBy: trackLine">
-          <div class="line-text">
-            <span class="product-name">{{ line.product.name }}</span>
-            <span class="product-ref">{{ priceWithTax(line.product) | number: '1.3-3' }} TND TTC</span>
-          </div>
-          <strong class="line-total">{{ lineTotal(line) | number: '1.3-3' }}</strong>
+            <strong class="line-total">{{ lineTotal(line) | number: '1.3-3' }}</strong>
+          </button>
           <div class="quantity">
-            <button
-              mat-icon-button type="button" class="less" [attr.aria-label]="'Un de moins : ' + line.product.name"
-              [disabled]="line.quantity === 1 || uncertain || selling" (click)="setQuantity(line, line.quantity - 1)"
-            ><mat-icon>remove</mat-icon></button>
-            <input
-              #quantity type="number" min="1" step="1" inputmode="numeric" [attr.aria-label]="'Quantité : ' + line.product.name"
-              [value]="line.quantity" [disabled]="uncertain || selling" (change)="setQuantity(line, quantity.value, quantity)"
-            />
-            <button
-              mat-icon-button type="button" class="more" [attr.aria-label]="'Un de plus : ' + line.product.name"
-              [disabled]="line.quantity >= line.product.quantity || uncertain || selling" (click)="setQuantity(line, line.quantity + 1)"
-            ><mat-icon>add</mat-icon></button>
-            <button
-              mat-icon-button type="button" class="remove" [attr.aria-label]="'Retirer ' + line.product.name"
-              [disabled]="uncertain || selling" (click)="remove(line)"
-            ><mat-icon>delete</mat-icon></button>
+            <button mat-icon-button type="button" class="less" [attr.aria-label]="'Un de moins : ' + line.product.name"
+              [disabled]="line.quantity === 1 || locked" (click)="step(line, -1)"><mat-icon>remove</mat-icon></button>
+            <button mat-icon-button type="button" class="more" [attr.aria-label]="'Un de plus : ' + line.product.name"
+              [disabled]="line.quantity >= line.product.quantity || locked" (click)="step(line, 1)"><mat-icon>add</mat-icon></button>
+            <button mat-icon-button type="button" class="remove" [attr.aria-label]="'Retirer ' + line.product.name"
+              [disabled]="locked" (click)="remove(line)"><mat-icon>close</mat-icon></button>
           </div>
         </li>
       </ul>
+    </div>
 
-      <ng-container *ngIf="cart.length">
-        <dl class="totals">
-          <div><dt>Total HT</dt><dd>{{ totals.subtotal | number: '1.3-3' }}</dd></div>
-          <div><dt>TVA {{ settings.taxRate | number: '1.0-2' }} %</dt><dd>{{ totals.tax | number: '1.3-3' }}</dd></div>
-          <div *ngIf="totals.stampDuty"><dt>Timbre fiscal</dt><dd>{{ totals.stampDuty | number: '1.3-3' }}</dd></div>
-          <div class="grand-total"><dt>À payer</dt><dd>{{ totals.total | number: '1.3-3' }} TND</dd></div>
-        </dl>
-
-        <mat-form-field appearance="outline" class="full">
-          <mat-label>Client (facultatif)</mat-label>
-          <input matInput [formControl]="customer" [matAutocomplete]="customerAuto" placeholder="Pour une facture à son nom" autocomplete="off" />
-          <mat-autocomplete #customerAuto="matAutocomplete" [displayWith]="displayCustomer">
-            <mat-option *ngFor="let option of customerOptions" [value]="option">
-              {{ option.name }}<span class="product-ref" *ngIf="option.company"> · {{ option.company }}</span>
-            </mat-option>
-          </mat-autocomplete>
-          <mat-hint *ngIf="customerNotPicked; else walkInHint" class="warn">Choisissez un client dans la liste, ou videz ce champ.</mat-hint>
-          <ng-template #walkInHint><mat-hint>{{ selectedCustomer ? '' : 'Vide : client comptoir.' }}</mat-hint></ng-template>
-        </mat-form-field>
-
-        <div class="methods" role="group" aria-label="Mode de paiement">
-          <button
-            *ngFor="let option of methods" mat-stroked-button type="button" [id]="'method-' + option"
-            [class.active]="method === option" [attr.aria-pressed]="method === option"
-            [disabled]="uncertain || selling" (click)="setMethod(option)"
-          ><mat-icon>{{ methodIcons[option] }}</mat-icon>{{ option === 'CARD' ? 'Carte' : methodLabels[option] }}</button>
+    <footer class="ticket-foot">
+      <dl class="totals" *ngIf="!cart.isEmpty">
+        <div><dt>Total HT</dt><dd>{{ totals.subtotal | number: '1.3-3' }}</dd></div>
+        <div class="ticket-discount" *ngIf="totals.discount">
+          <dt>Remise {{ cart.discountRate | number: '1.0-2' }} %</dt><dd>−{{ totals.discount | number: '1.3-3' }}</dd>
         </div>
+        <div><dt>TVA {{ settings.taxRate | number: '1.0-2' }} %</dt><dd>{{ totals.tax | number: '1.3-3' }}</dd></div>
+        <div *ngIf="totals.stampDuty"><dt>Timbre fiscal</dt><dd>{{ totals.stampDuty | number: '1.3-3' }}</dd></div>
+      </dl>
+      <p class="grand-total"><span>Total</span><strong>{{ (cart.isEmpty ? 0 : totals.total) | number: '1.3-3' }} TND</strong></p>
 
-        <ng-container *ngIf="method === 'CASH'">
-          <mat-form-field appearance="outline" class="full">
-            <mat-label>Montant reçu</mat-label>
-            <input matInput type="number" min="0" step="0.001" inputmode="decimal" [formControl]="cash" (keydown.enter)="sell()" />
-            <span matTextSuffix>TND</span>
-            <mat-hint>Vide : le compte exact.</mat-hint>
-            <mat-error>Montant positif, 3 décimales au plus.</mat-error>
-          </mat-form-field>
-          <p class="change" role="status" *ngIf="cash.value !== null && change !== null" [class.short]="change < 0">
-            <span>{{ change < 0 ? 'Il manque' : 'Monnaie à rendre' }}</span>
-            <strong>{{ (change < 0 ? -change : change) | number: '1.3-3' }} TND</strong>
-          </p>
-        </ng-container>
+      <p class="action-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
 
-        <p class="action-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
+      <div class="uncertain" role="alert" *ngIf="uncertain">
+        <p>
+          <strong>Connexion perdue : la vente est peut-être déjà enregistrée.</strong>
+          Réessayez telle quelle, elle ne sera jamais enregistrée deux fois.
+        </p>
+        <p>Pour modifier le panier, vérifiez d'abord dans <a routerLink="/pos/sales" target="_blank">les ventes</a> qu'elle n'y est pas.</p>
+        <button mat-button type="button" id="unlock" (click)="unlock()">Elle n'y est pas : modifier le panier</button>
+      </div>
 
-        <div class="uncertain" role="alert" *ngIf="uncertain">
-          <p>
-            <strong>Connexion perdue : la vente est peut-être déjà enregistrée.</strong>
-            Réessayez telle quelle, elle ne sera jamais enregistrée deux fois.
-          </p>
-          <p>Pour modifier le panier, vérifiez d'abord dans <a routerLink="/pos/sales" target="_blank">les ventes</a> qu'elle n'y est pas.</p>
-          <button mat-button type="button" id="unlock" (click)="unlock()">Elle n'y est pas : modifier le panier</button>
-        </div>
-
-        <button mat-flat-button color="primary" type="button" id="sell" class="sell" [disabled]="!canSell" (click)="sell()">
+      <div class="actions">
+        <button mat-stroked-button type="button" id="ticket-discount" [disabled]="cart.isEmpty || locked"
+          (click)="editTicketDiscount()"><mat-icon>percent</mat-icon>Remise <kbd>F4</kbd></button>
+        <button mat-flat-button color="primary" type="button" id="checkout" class="checkout"
+          [disabled]="!(canCheckout || uncertain) || selling" (click)="checkout()">
           <mat-spinner *ngIf="selling" diameter="20"></mat-spinner>
-          {{ uncertain ? 'Réessayer' : 'Encaisser' }} {{ totals.total | number: '1.3-3' }} TND
+          {{ uncertain ? 'Réessayer' : 'Encaisser' }} <kbd>F9</kbd>
         </button>
-      </ng-container>
-    </section>
-  </div>
+      </div>
+    </footer>
+  </aside>
 </div>

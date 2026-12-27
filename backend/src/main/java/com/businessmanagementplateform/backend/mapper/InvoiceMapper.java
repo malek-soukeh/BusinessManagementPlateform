@@ -42,6 +42,7 @@ public class InvoiceMapper {
                 remaining(invoice, paid),
                 invoice.getStatus().name(),
                 invoice.getPaymentStatus().name(),
+                invoice.getEmailedAt(),
                 order.getItems().stream().map(this::toItemResponse).toList(),
                 invoice.getCreatedAt(),
                 invoice.getUpdatedAt());

@@ -9,6 +9,8 @@ export const PRODUCT_STATUS_LABELS: Record<ProductStatus, string> = {
 export interface Product {
   id: number;
   reference: string;
+  /** EAN or any code a scanner reads; unique, null when the product has none. */
+  barcode?: string | null;
   name: string;
   description: string | null;
   /** Cost data: the API only sends it to ADMIN and MANAGER, it is absent for an EMPLOYEE. */
@@ -30,6 +32,7 @@ export interface Product {
 /** Body of POST /api/products: the initial quantity is only given at creation. */
 export interface ProductCreatePayload {
   reference: string;
+  barcode: string | null;
   name: string;
   description: string | null;
   purchasePrice: number;
@@ -45,6 +48,7 @@ export interface ProductCreatePayload {
  */
 export interface ProductUpdatePayload {
   reference: string;
+  barcode: string | null;
   name: string;
   description: string | null;
   purchasePrice: number;
@@ -68,6 +72,7 @@ export interface ProductQuery {
 export function productToUpdatePayload(product: Product): ProductUpdatePayload {
   return {
     reference: product.reference,
+    barcode: product.barcode ?? null,
     name: product.name,
     description: product.description,
     // Only ADMIN and MANAGER modify a product, and the API always gives them the purchase price.

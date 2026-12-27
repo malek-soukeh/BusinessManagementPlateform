@@ -1,5 +1,16 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.dto.RefuseDeliveryRequest;
+import java.util.Map;
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.event.DeliveryFailedEvent;
+import com.businessmanagementplateform.backend.entity.Invoice;
+import com.businessmanagementplateform.backend.dto.CreateCreditNoteRequest;
+import org.springframework.context.ApplicationEventPublisher;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
 import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.DeliveryResponse;
 import com.businessmanagementplateform.backend.dto.FailDeliveryRequest;
@@ -55,13 +66,28 @@ class DeliveryServiceTest {
     private UserRepository userRepository;
     @Mock
     private OrderService orderService;
+    @Mock
+    private DeliveryPaymentService deliveryPayments;
+    @Mock
+    private InvoiceService invoiceService;
+    @Mock
+    private CreditNoteService creditNoteService;
+    @Mock
+    private ApplicationEventPublisher events;
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-20T10:00:00Z"), ZoneId.of("Africa/Tunis"));
 
     private DeliveryService service;
 
     @BeforeEach
     void setUp() {
-        service = new DeliveryService(deliveryRepository, orderRepository, userRepository, orderService,
-                new DeliveryMapper());
+        service = service(24);
+    }
+
+    private DeliveryService service(int cancelAfterHours) {
+        return new DeliveryService(deliveryRepository, orderRepository, userRepository, orderService,
+                new DeliveryMapper(), new DeliveryRules(cancelAfterHours), deliveryPayments, invoiceService,
+                creditNoteService, events, CLOCK);
     }
 
     private User user(RoleType role, UserStatus status) {
@@ -188,9 +214,9 @@ class DeliveryServiceTest {
         givenLockedDelivery();
         when(deliveryRepository.saveAndFlush(any(Delivery.class))).thenAnswer(call -> call.getArgument(0));
 
-        DeliveryResponse response = service.complete(9L, " Mme Trabelsi ", COURIER);
+        DeliveryResponse response = service.complete(9L, " Mme Trabelsi ", PaymentMethod.CARD, COURIER);
 
-        verify(orderService).changeStatus(5L, OrderStatus.DELIVERED, COURIER);
+        verify(orderService).changeStatus(5L, OrderStatus.DELIVERED, COURIER, PaymentMethod.CARD);
         assertThat(response.recipientName()).isEqualTo("Mme Trabelsi");
     }
 
@@ -203,6 +229,7 @@ class DeliveryServiceTest {
                 new FailDeliveryRequest(DeliveryFailureReason.CUSTOMER_ABSENT, " Personne "), COURIER);
 
         verify(orderService).returnToConfirmed(5L);
+        verify(events).publishEvent(new DeliveryFailedEvent(5L));
         assertThat(response.failedAttempts()).isEqualTo(1);
         assertThat(response.failureReason()).isEqualTo("CUSTOMER_ABSENT");
         assertThat(response.failureNote()).isEqualTo("Personne");
@@ -216,8 +243,99 @@ class DeliveryServiceTest {
 
         assertThatThrownBy(() -> service.start(9L, "autre@techdistrib.tn"))
                 .isInstanceOf(ResourceNotFoundException.class);
-        assertThatThrownBy(() -> service.complete(9L, "X", "autre@techdistrib.tn"))
+        assertThatThrownBy(() -> service.complete(9L, "X", null, "autre@techdistrib.tn"))
                 .isInstanceOf(ResourceNotFoundException.class);
         verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void anOpenDeliveryShowsWhatToCollectAndWhenItIsCancelledByItself() {
+        Delivery delivery = delivery();
+        delivery.setFailedAt(Instant.parse("2026-12-20T08:00:00Z"));
+        delivery.setFailureReason(DeliveryFailureReason.CUSTOMER_ABSENT);
+        when(deliveryRepository.findByOrderId(5L)).thenReturn(Optional.of(delivery));
+        when(deliveryPayments.amountDue(delivery.getOrder())).thenReturn(new BigDecimal("239.000"));
+
+        DeliveryResponse response = service.findByOrder(5L, null).orElseThrow();
+
+        assertThat(response.autoCancelAt()).isEqualTo(Instant.parse("2026-12-21T08:00:00Z"));
+        assertThat(response.amountDue()).isEqualByComparingTo("239.000");
+    }
+
+    @Test
+    void cancelExpiredFailures_cancelsEachOrderOnItsOwn() {
+        Instant limit = Instant.parse("2026-12-19T10:00:00Z");
+        when(deliveryRepository.findOrderIdsFailedBefore(limit, OrderStatus.CONFIRMED)).thenReturn(List.of(1L, 2L, 3L));
+        when(orderService.cancelAfterFailedDelivery(1L, limit)).thenReturn(true);
+        when(orderService.cancelAfterFailedDelivery(2L, limit)).thenThrow(new IllegalStateException("Verrou"));
+        when(orderService.cancelAfterFailedDelivery(3L, limit)).thenReturn(false);
+
+        assertThat(service.cancelExpiredFailures()).isEqualTo(1);
+    }
+
+    @Test
+    void cancelExpiredFailures_doesNothing_whenTurnedOff() {
+        assertThat(service(0).cancelExpiredFailures()).isZero();
+        verifyNoInteractions(deliveryRepository, orderService);
+    }
+
+    @Test
+    void aCourierRecordsAReturnOnTheInvoiceOfHisDeliveredOrder() {
+        Delivery delivery = delivery();
+        delivery.getOrder().setStatus(OrderStatus.DELIVERED);
+        when(deliveryRepository.findById(9L)).thenReturn(Optional.of(delivery));
+        when(deliveryPayments.activeInvoice(5L)).thenReturn(Optional.of(Invoice.builder().id(4L).build()));
+        CreateCreditNoteRequest request = new CreateCreditNoteRequest("Abîmé", true, PaymentMethod.CASH,
+                List.of(new CreateCreditNoteRequest.Item(1L, 1)));
+
+        service.recordReturn(9L, request, COURIER);
+        service.invoice(9L, COURIER);
+
+        verify(creditNoteService).create(4L, request, COURIER);
+        verify(invoiceService).findById(4L, null);
+        assertThatThrownBy(() -> service.recordReturn(9L, request, "autre@techdistrib.tn"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void aReturnNeedsADeliveredAndInvoicedOrder() {
+        Delivery delivery = delivery();
+        when(deliveryRepository.findById(9L)).thenReturn(Optional.of(delivery));
+
+        assertThatThrownBy(() -> service.invoice(9L, COURIER))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("is not delivered");
+        delivery.getOrder().setStatus(OrderStatus.DELIVERED);
+        when(deliveryPayments.activeInvoice(5L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.invoice(9L, COURIER))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("has no invoice");
+        verifyNoInteractions(invoiceService, creditNoteService);
+    }
+    @Test
+    void refuse_needsADeliveryOnTheWay() {
+        givenLockedDelivery();
+
+        assertThatThrownBy(() -> service.refuse(9L,
+                new RefuseDeliveryRequest("Abîmé", List.of(new RefuseDeliveryRequest.Item(1L, 1))), COURIER))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("on the way");
+        verify(orderService, never()).refuseItems(any(), any(), any(), any());
+    }
+
+    @Test
+    void refuse_givesTheRefusedUnitsToTheOrder_untilItIsInvoiced() {
+        Delivery delivery = delivery();
+        delivery.getOrder().setStatus(OrderStatus.SHIPPED);
+        when(deliveryRepository.findOrderId(9L)).thenReturn(Optional.of(5L));
+        givenOrder(OrderStatus.SHIPPED, "Tunis");
+        when(deliveryRepository.findById(9L)).thenReturn(Optional.of(delivery));
+        when(deliveryPayments.activeInvoice(5L)).thenReturn(Optional.empty());
+        RefuseDeliveryRequest request = new RefuseDeliveryRequest("Abîmé",
+                List.of(new RefuseDeliveryRequest.Item(1L, 1), new RefuseDeliveryRequest.Item(1L, 1)));
+
+        service.refuse(9L, request, COURIER);
+
+        verify(orderService).refuseItems(delivery.getOrder(), Map.of(1L, 2), "Abîmé", COURIER);
+        when(deliveryPayments.activeInvoice(5L)).thenReturn(Optional.of(Invoice.builder().id(4L).build()));
+        assertThatThrownBy(() -> service.refuse(9L, request, COURIER))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("already invoiced");
     }
 }

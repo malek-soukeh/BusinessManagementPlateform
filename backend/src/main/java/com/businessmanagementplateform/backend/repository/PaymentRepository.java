@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.repository;
 
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
 import com.businessmanagementplateform.backend.entity.Payment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -34,13 +35,11 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByInvoiceIdOrderByPaymentDateDescIdDesc(Long invoiceId);
 
-    /** The paid invoices of several customers, each with the date of its last payment (when it was settled). */
-    @Query("select i.order.customer.id as customerId, i.dueDate as dueDate, max(p.paymentDate) as paidAt "
-            + "from Payment p join p.invoice i "
-            + "where i.status = com.businessmanagementplateform.backend.enums.InvoiceStatus.PAID "
-            + "and p.refundedAt is null and i.order.customer.id in :customerIds "
-            + "group by i.order.customer.id, i.id, i.dueDate")
-    List<PaidInvoiceRow> findPaidInvoicesByCustomers(@Param("customerIds") Collection<Long> customerIds);
+    /** The valid payments a user collected with these methods and did not hand over yet, oldest first. */
+    @Query("select p from Payment p join fetch p.invoice i join fetch i.order o join fetch o.customer "
+            + "where p.createdBy.id = :userId and p.handover is null and p.refundedAt is null and p.method in :methods "
+            + "order by p.paymentDate, p.id")
+    List<Payment> findNotHandedOver(@Param("userId") Long userId, @Param("methods") Collection<PaymentMethod> methods);
 
     /**
      * Sum of the payments of each of the given invoices, in one query (no query per invoice).

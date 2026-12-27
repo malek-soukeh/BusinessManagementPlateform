@@ -16,7 +16,6 @@
     <a mat-stroked-button routerLink="/customers">Retour à la liste</a>
   </div>
 
-  <app-customer-risk *ngIf="isEdit && !loading && !loadError" [customerId]="customerId" [detailed]="true"></app-customer-risk>
 
   <mat-card class="form-card" *ngIf="!loading && !loadError">
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -64,7 +63,7 @@
           <mat-form-field appearance="outline">
             <mat-label>Email (facultatif)</mat-label>
             <input matInput type="email" formControlName="email" autocomplete="off" />
-            <mat-hint>Sert aux relances.</mat-hint>
+            <mat-hint>Reçoit ses factures.</mat-hint>
             <mat-error *ngIf="form.controls.email.hasError('email')">Format d'email invalide.</mat-error>
             <mat-error *ngIf="form.controls.email.hasError('maxlength')">255 caractères maximum.</mat-error>
             <mat-error *ngIf="form.controls.email.hasError('taken')">Cet email est déjà utilisé.</mat-error>
@@ -96,25 +95,6 @@
               <mat-option value="ACTIVE">Actif</mat-option>
               <mat-option value="INACTIVE">Inactif</mat-option>
             </mat-select>
-          </mat-form-field>
-        </div>
-      </section>
-
-      <section class="form-section" *ngIf="canChangeStatus">
-        <div>
-          <h2 class="form-section-title">Crédit</h2>
-          <p class="form-section-text">
-            Le plus que le client peut devoir en même temps (factures impayées). Au-delà, il est signalé à risque.
-          </p>
-        </div>
-        <div class="form-grid">
-          <mat-form-field appearance="outline">
-            <mat-label>Plafond de crédit (TND)</mat-label>
-            <input matInput type="number" min="0" step="0.001" formControlName="creditLimit" />
-            <mat-hint>Laissez vide pour aucun plafond.</mat-hint>
-            <mat-error *ngIf="form.controls.creditLimit.hasError('min')">Le plafond ne peut pas être négatif.</mat-error>
-            <mat-error *ngIf="form.controls.creditLimit.hasError('max')">Montant trop élevé.</mat-error>
-            <mat-error *ngIf="form.controls.creditLimit.hasError('maxDecimals')">3 décimales au maximum.</mat-error>
           </mat-form-field>
         </div>
       </section>

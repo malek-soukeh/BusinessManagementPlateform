@@ -1,0 +1,75 @@
+<div class="page">
+  <app-page-header
+    title="Encaissements des livreurs"
+    subtitle="Les espèces et les chèques reçus à la livraison, à récupérer auprès des livreurs."
+    [breadcrumbs]="[{ label: 'Ventes' }, { label: 'Livraisons' }, { label: 'Encaissements' }]"
+  ></app-page-header>
+
+  <div class="panel error-panel" role="alert" *ngIf="error">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-message">{{ error }}</span>
+    <button mat-stroked-button type="button" (click)="load()">Réessayer</button>
+  </div>
+
+  <app-skeleton *ngIf="loading && !couriers.length" height="160px"></app-skeleton>
+
+  <ng-container *ngIf="!loading && !error">
+    <mat-card *ngIf="!couriers.length">
+      <app-empty-state icon="account_balance_wallet" title="Aucun encaissement à récupérer."
+        description="Les espèces et chèques reçus par les livreurs apparaîtront ici."></app-empty-state>
+    </mat-card>
+
+    <section class="panel courier" *ngFor="let cash of couriers; trackBy: trackByCourier" [attr.aria-label]="cash.courierName">
+      <header class="courier-head">
+        <div>
+          <h2 class="panel-title">{{ cash.courierName }}</h2>
+          <p class="totals">
+            <strong class="cash-amount">{{ cash.cashAmount | number: '1.3-3' }} TND</strong> en espèces
+            <ng-container *ngIf="cash.checkCount"> · {{ cash.checkCount }} chèque(s) de {{ cash.checkAmount | number: '1.3-3' }} TND</ng-container>
+          </p>
+        </div>
+        <button mat-flat-button color="primary" type="button" class="receive" (click)="receive(cash)">
+          <mat-icon>savings</mat-icon>Recevoir la remise
+        </button>
+      </header>
+      <table class="items">
+        <thead><tr><th>Date</th><th>Commande</th><th>Client</th><th>Mode</th><th class="number">Montant</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let item of cash.items" [class.refund]="item.kind === 'REFUND'">
+            <td>{{ item.date | date: 'dd/MM HH:mm' }}</td>
+            <td>{{ item.orderNumber }}</td>
+            <td>{{ item.customerName }}</td>
+            <td>{{ label(item) }}</td>
+            <td class="number">{{ item.amount | number: '1.3-3' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel history" aria-label="Remises reçues">
+      <h2 class="panel-title">Remises reçues</h2>
+      <p class="muted" *ngIf="!handovers.length">Aucune remise pour l'instant.</p>
+      <table class="items" *ngIf="handovers.length">
+        <thead>
+          <tr>
+            <th>Date</th><th>Livreur</th><th class="number">Attendu</th><th class="number">Compté</th>
+            <th class="number">Écart</th><th>Chèques</th><th>Reçue par</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let handover of handovers">
+            <td>{{ handover.handedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ handover.courierName }}</td>
+            <td class="number">{{ handover.expectedCash | number: '1.3-3' }}</td>
+            <td class="number">{{ handover.receivedCash | number: '1.3-3' }}</td>
+            <td class="number" [class.gap]="handover.difference !== 0" [attr.title]="handover.note">
+              {{ handover.difference | number: '1.3-3' }}<span class="note" *ngIf="handover.note"> · {{ handover.note }}</span>
+            </td>
+            <td>{{ handover.checkCount ? handover.checkCount + ' · ' + (handover.checkAmount | number: '1.3-3') : '—' }}</td>
+            <td>{{ handover.receivedBy }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </ng-container>
+</div>

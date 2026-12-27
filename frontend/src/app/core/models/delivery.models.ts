@@ -25,12 +25,20 @@ export const DELIVERY_FAILURE_LABELS: Record<DeliveryFailureReason, string> = {
 };
 
 export interface DeliveryItem {
+  /** The line of the order, for a partial refusal. */
+  orderItemId?: number;
   productReference: string;
   productName: string;
   quantity: number;
 }
 
-/** A delivery. The API never sends any price with it. */
+/** Body of POST /api/deliveries/{id}/refusal: the units the customer does not take. */
+export interface RefusalPayload {
+  reason: string;
+  items: { orderItemId: number; quantity: number }[];
+}
+
+/** A delivery. Its only amount is the one the courier collects. */
 export interface Delivery {
   id: number;
   orderId: number;
@@ -55,6 +63,10 @@ export interface Delivery {
   failedAt: string | null;
   failureReason: DeliveryFailureReason | null;
   failureNote: string | null;
+  /** The order is cancelled by itself at this moment unless the delivery is planned again. */
+  autoCancelAt?: string | null;
+  /** What the customer pays at the delivery, tax included; null when no invoice will be made by itself. */
+  amountDue?: number | null;
   items: DeliveryItem[];
 }
 

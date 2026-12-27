@@ -16,10 +16,8 @@ import { Payment } from '../../../core/models/payment.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { PaymentService } from '../../../core/services/payment.service';
-import { ReminderService } from '../../../core/services/reminder.service';
 import { SharedModule } from '../../../shared/shared.module';
 import { InvoiceCreditNotesComponent } from '../invoice-credit-notes/invoice-credit-notes.component';
-import { InvoiceRemindersComponent } from '../invoice-reminders/invoice-reminders.component';
 import { InvoiceDetailComponent } from './invoice-detail.component';
 
 registerLocaleData(localeFr);
@@ -42,18 +40,11 @@ describe('InvoiceDetailComponent', () => {
 
   function create(role: Role = 'MANAGER', id = '4', query: Record<string, string> = {}): ComponentFixture<InvoiceDetailComponent> {
     TestBed.configureTestingModule({
-      declarations: [InvoiceDetailComponent, InvoiceRemindersComponent, InvoiceCreditNotesComponent],
+      declarations: [InvoiceDetailComponent, InvoiceCreditNotesComponent],
       imports: [SharedModule, NoopAnimationsModule, RouterTestingModule],
       providers: [
         { provide: InvoiceService, useValue: service },
         { provide: PaymentService, useValue: payments },
-        {
-          provide: ReminderService,
-          useValue: {
-            history: () => of({ emailEnabled: true, remindable: false, nextLevel: 1, recipient: 'sami@mail.tn', reminders: [] }),
-            send: jasmine.createSpy('send')
-          }
-        },
         { provide: AuthService, useValue: { hasAnyRole: (roles: Role[]) => roles.includes(role) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id }), queryParamMap: convertToParamMap(query) } } },
         { provide: MatDialog, useValue: dialog },
@@ -100,13 +91,6 @@ describe('InvoiceDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('.order-link').textContent).toContain('ORD-2026-00007');
   });
 
-  it('warns about an overdue invoice', () => {
-    service.get.and.returnValue(of(invoice({ status: 'OVERDUE', dueDate: '2000-01-01' })));
-    const fixture = create();
-
-    expect(fixture.nativeElement.querySelector('.overdue').textContent).toContain('Échéance dépassée');
-  });
-
   it('lets a manager cancel an unpaid invoice after a destructive confirmation', () => {
     service.cancel.and.returnValue(of(invoice({ status: 'CANCELLED', remainingAmount: 0 })));
     const fixture = create('MANAGER');
@@ -125,7 +109,7 @@ describe('InvoiceDetailComponent', () => {
   it('does not offer to cancel a paid, partly paid or cancelled invoice', () => {
     for (const changes of [
       { status: 'PAID', paymentStatus: 'PAID' },
-      { status: 'OVERDUE', paymentStatus: 'PARTIALLY_PAID' },
+      { status: 'ISSUED', paymentStatus: 'PARTIALLY_PAID' },
       { status: 'CANCELLED', paymentStatus: 'UNPAID' }
     ] as Partial<Invoice>[]) {
       TestBed.resetTestingModule();
@@ -216,6 +200,12 @@ describe('InvoiceDetailComponent', () => {
 
     expect(snackBar.open).toHaveBeenCalledWith('Avoir AV-2026-00001 de 10,000 TND créé.', 'OK', jasmine.anything());
     expect(service.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('says when the invoice was e-mailed to the customer', () => {
+    service.get.and.returnValue(of(invoice({ emailedAt: '2026-12-20T09:30:00Z' })));
+
+    expect(create().nativeElement.querySelector('.emailed').textContent).toContain('20/12/2026');
   });
 
   it('opens the return at once when it comes from the order', () => {

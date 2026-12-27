@@ -65,10 +65,11 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>Échéance</mat-label>
-          <input matInput type="date" [min]="today" formControlName="dueDate" />
-          <mat-hint>Par défaut : 30 jours après l'émission.</mat-hint>
-          <mat-error *ngIf="form.controls.dueDate.hasError('past')">L'échéance ne peut pas être passée.</mat-error>
+          <mat-label>Payé par</mat-label>
+          <mat-select formControlName="paymentMethod">
+            <mat-option *ngFor="let method of methods" [value]="method">{{ methodLabels[method] }}</mat-option>
+          </mat-select>
+          <mat-hint>Le client paie la totalité à la création de la facture.</mat-hint>
         </mat-form-field>
       </div>
       <p class="field-error" role="alert" *ngIf="form.hasError('discountTooHigh')">

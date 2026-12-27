@@ -4,6 +4,9 @@
     [subtitle]="isCourier ? 'Les commandes qui vous sont confiées.' : 'Les commandes confiées aux livreurs.'"
     [breadcrumbs]="isCourier ? [] : [{ label: 'Ventes' }, { label: 'Livraisons' }]"
   >
+    <a mat-stroked-button *ngIf="!isCourier" id="cash-link" routerLink="/deliveries/cash">
+      <mat-icon>account_balance_wallet</mat-icon>Encaissements
+    </a>
     <div class="periods" role="group" aria-label="Livraisons affichées">
       <button
         mat-stroked-button type="button" class="period" id="show-open"
@@ -15,6 +18,16 @@
       >Livrées</button>
     </div>
   </app-page-header>
+
+  <section class="panel held" role="status" *ngIf="isCourier && cash && cash.items.length">
+    <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
+    <div>
+      <strong>À remettre au responsable</strong>
+      <span class="held-amounts">
+        {{ cash.cashAmount | number: '1.3-3' }} TND en espèces<ng-container *ngIf="cash.checkCount"> · {{ cash.checkCount }} chèque(s) de {{ cash.checkAmount | number: '1.3-3' }} TND</ng-container>
+      </span>
+    </div>
+  </section>
 
   <div class="panel error-panel" role="alert" *ngIf="error">
     <mat-icon aria-hidden="true">error_outline</mat-icon>
@@ -39,6 +52,9 @@
       <p class="failure" *ngIf="hasFailed(delivery)">
         <strong>À replanifier : {{ failureLabel(delivery) }}</strong>
         {{ delivery.failedAt | date: 'dd/MM/yyyy HH:mm' }} · {{ delivery.failedAttempts }} échec(s)<ng-container *ngIf="delivery.failureNote"> · {{ delivery.failureNote }}</ng-container>
+        <span class="auto-cancel" *ngIf="!isCourier && delivery.autoCancelAt">
+          Annulée automatiquement le {{ delivery.autoCancelAt | date: "dd/MM/yyyy 'à' HH:mm" }} sans nouvelle livraison planifiée.
+        </span>
       </p>
 
       <p class="customer">
@@ -55,6 +71,10 @@
         <mat-icon aria-hidden="true">person</mat-icon>{{ delivery.courierName }}
       </p>
       <p class="note" *ngIf="delivery.note && !delivered">{{ delivery.note }}</p>
+
+      <p class="line due" *ngIf="!delivered && delivery.amountDue">
+        <mat-icon aria-hidden="true">payments</mat-icon>À encaisser : <strong>{{ delivery.amountDue | number: '1.3-3' }} TND</strong>
+      </p>
 
       <ul class="items">
         <li *ngFor="let item of delivery.items"><strong>{{ item.quantity | number }} ×</strong> {{ item.productName }}</li>
@@ -78,6 +98,14 @@
           *ngIf="delivery.status === 'SHIPPED'" mat-button type="button" class="fail"
           [disabled]="busyId !== null" (click)="fail(delivery)"
         >Livraison impossible</button>
+        <button
+          *ngIf="delivery.status === 'SHIPPED'" mat-button type="button" class="refuse"
+          [disabled]="busyId !== null" (click)="refuse(delivery)"
+        >Refus partiel</button>
+        <button
+          *ngIf="delivery.status === 'DELIVERED'" mat-stroked-button type="button" class="return"
+          [disabled]="busyId !== null" (click)="recordReturn(delivery)"
+        ><mat-icon>assignment_return</mat-icon>Retour client</button>
       </ng-container>
     </article>
   </div>

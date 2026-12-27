@@ -11,7 +11,6 @@ public record DashboardStatsResponse(
         long pendingOrders,
         Map<String, Long> ordersByStatus,
         long unpaidInvoices,
-        long overdueInvoices,
         BigDecimal totalRevenue,
         BigDecimal totalCollected,
         BigDecimal totalOutstanding,

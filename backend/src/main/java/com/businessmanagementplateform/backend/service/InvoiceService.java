@@ -6,7 +6,6 @@ import com.businessmanagementplateform.backend.dto.InvoiceSummaryResponse;
 import com.businessmanagementplateform.backend.dto.PageResponse;
 import com.businessmanagementplateform.backend.entity.Invoice;
 import com.businessmanagementplateform.backend.entity.Order;
-import com.businessmanagementplateform.backend.enums.InvoiceAutomation;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
@@ -48,8 +47,6 @@ public class InvoiceService {
     private final Clock clock;
     private final BigDecimal taxRatePercent;
     private final BigDecimal stampDuty;
-    private final int paymentTermsDays;
-    private final InvoiceAutomation automation;
 
     public InvoiceService(InvoiceRepository invoiceRepository,
                           OrderRepository orderRepository,
@@ -57,9 +54,7 @@ public class InvoiceService {
                           InvoiceMapper invoiceMapper,
                           Clock clock,
                           @Value("${app.invoice.tax-rate:19}") BigDecimal taxRatePercent,
-                          @Value("${app.invoice.stamp-duty:1.000}") BigDecimal stampDuty,
-                          @Value("${app.invoice.payment-terms-days:30}") int paymentTermsDays,
-                          @Value("${app.invoice.automatic:DELIVERED}") InvoiceAutomation automation) {
+                          @Value("${app.invoice.stamp-duty:1.000}") BigDecimal stampDuty) {
         this.invoiceRepository = invoiceRepository;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
@@ -67,8 +62,6 @@ public class InvoiceService {
         this.clock = clock;
         this.taxRatePercent = taxRatePercent;
         this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
-        this.paymentTermsDays = paymentTermsDays;
-        this.automation = automation;
     }
 
     /** The amounts of an invoice, all with 3 decimals. */
@@ -83,6 +76,10 @@ public class InvoiceService {
         return new Totals(taxable, tax, stampAmount, taxable.add(tax).add(stampAmount));
     }
 
+    public BigDecimal stampDuty() {
+        return stampDuty;
+    }
+
     public BigDecimal taxRate() {
         return taxRatePercent;
     }
@@ -93,12 +90,12 @@ public class InvoiceService {
     }
 
     /**
-     * Creates the invoice of an order that has just reached the status chosen in the settings, with the usual
-     * due date and no discount. Nothing happens when a manager already invoiced the order.
+     * Creates the invoice of an order that has just been delivered, without discount, paid at the delivery.
+     * Nothing happens when a manager already invoiced the order (paid in advance).
      */
     @Transactional
     public void generateAutomatically(Order order) {
-        if (automation.name().equals(order.getStatus().name())
+        if (order.getStatus() == OrderStatus.DELIVERED
                 && !invoiceRepository.existsByOrderIdAndStatusNot(order.getId(), InvoiceStatus.CANCELLED)) {
             generate(new CreateInvoiceRequest(order.getId(), null, null));
         }
@@ -129,12 +126,8 @@ public class InvoiceService {
         }
 
         LocalDate issueDate = LocalDate.now(clock);
-        LocalDate dueDate = request.dueDate() != null
-                ? request.dueDate()
-                : issueDate.plusDays(paymentTermsDays);
-        if (dueDate.isBefore(issueDate)) {
-            throw new ConflictException(ErrorCode.DUE_DATE_BEFORE_ISSUE_DATE, "Due date cannot be before the issue date: " + issueDate);
-        }
+        // Paid at once: nothing is ever due later.
+        LocalDate dueDate = issueDate;
 
         Totals totals = totals(subtotal.subtract(discount), stamp);
         BigDecimal total = totals.total();
@@ -210,7 +203,7 @@ public class InvoiceService {
         Invoice invoice = invoiceRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Invoice not found with id " + id));
 
-        if (invoice.getStatus() != InvoiceStatus.ISSUED && invoice.getStatus() != InvoiceStatus.OVERDUE) {
+        if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new ConflictException(ErrorCode.INVOICE_NOT_CANCELLABLE, "Cannot cancel an invoice with status " + invoice.getStatus());
         }
         if (invoice.getPaymentStatus() != PaymentStatus.UNPAID) {
@@ -226,19 +219,6 @@ public class InvoiceService {
         invoice.setStatus(InvoiceStatus.CANCELLED);
         // Only an unpaid invoice can be cancelled, so there is nothing paid to report.
         return invoiceMapper.toResponse(invoiceRepository.saveAndFlush(invoice), BigDecimal.ZERO);
-    }
-
-    /** Flags the ISSUED invoices whose due date is past. Returns how many were flagged. */
-    @Transactional
-    public int markOverdue() {
-        List<Invoice> late = invoiceRepository.findByStatusAndDueDateBefore(
-                InvoiceStatus.ISSUED, LocalDate.now(clock));
-        if (late.isEmpty()) {
-            return 0;
-        }
-        late.forEach(invoice -> invoice.setStatus(InvoiceStatus.OVERDUE));
-        invoiceRepository.saveAll(late);
-        return late.size();
     }
 
     /** Sum of the payments per invoice id; an invoice without payment is absent from the map. */

@@ -37,6 +37,8 @@ public record InvoiceResponse(
         BigDecimal remainingAmount,
         String status,
         String paymentStatus,
+        @Schema(description = "Envoyée par e-mail au client à la livraison ; null sinon.", nullable = true)
+        Instant emailedAt,
         List<OrderItemResponse> items,
         Instant createdAt,
         Instant updatedAt

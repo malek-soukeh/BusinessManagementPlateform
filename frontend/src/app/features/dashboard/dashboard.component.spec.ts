@@ -39,7 +39,7 @@ describe('DashboardComponent', () => {
   const stats: DashboardStats = {
     totalCustomers: 4, totalProducts: 3, lowStockProducts: 1, totalOrders: 11, pendingOrders: 1,
     ordersByStatus: { PENDING: 1, CONFIRMED: 4, SHIPPED: 0, DELIVERED: 1, CANCELLED: 5 },
-    unpaidInvoices: 1, overdueInvoices: 1,
+    unpaidInvoices: 1,
     totalRevenue: 12378.38, totalCollected: 9303.785, totalOutstanding: 3074.595, openQuotes: 2, quoteConversionRate: 40
   };
   const employeeStats: DashboardStats = {
@@ -52,7 +52,7 @@ describe('DashboardComponent', () => {
   const invoice: InvoiceSummary = { paidAmount: 0, remainingAmount: 0,
     id: 3, invoiceNumber: 'INV-2026-00003', orderId: 7, orderNumber: 'ORD-2026-00007', customerId: 1,
     customerName: 'Sami Trabelsi', issueDate: isoDaysAgo(40), dueDate: isoDaysAgo(10), totalAmount: 1488.095,
-    status: 'OVERDUE', paymentStatus: 'UNPAID'
+    status: 'ISSUED', paymentStatus: 'UNPAID'
   };
   const product: Product = {
     id: 2, reference: 'LAP-001', name: 'Portable Pro 14', description: null, purchasePrice: 1500, sellingPrice: 2100,
@@ -92,10 +92,9 @@ describe('DashboardComponent', () => {
 
   beforeEach(() => {
     service = jasmine.createSpyObj<DashboardService>(
-      'DashboardService', ['getStats', 'recentOrders', 'overdueInvoices', 'lowStockProducts']);
+      'DashboardService', ['getStats', 'recentOrders', 'lowStockProducts']);
     service.getStats.and.returnValue(of(stats));
     service.recentOrders.and.returnValue(of(page([order])));
-    service.overdueInvoices.and.returnValue(of(page([invoice])));
     service.lowStockProducts.and.returnValue(of(page([product])));
   });
 
@@ -169,22 +168,21 @@ describe('DashboardComponent', () => {
     expect(query(fixture, '.charts .panel:first-child .empty')?.textContent).toContain('Aucune commande');
   });
 
-  it('lists the latest orders, the overdue invoices and the products in low stock', () => {
+  it('lists the latest orders and the products in low stock', () => {
     const fixture = create();
 
     expect(query(fixture, '#recent-orders .compact-title')?.textContent).toContain('ORD-2026-00007');
     expect(query(fixture, '#recent-orders .status-chip')?.textContent).toContain('Confirmée');
-    expect(query(fixture, '#overdue-invoices .status-chip')?.textContent).toContain('10 j de retard');
     expect(query(fixture, '#low-stock .compact-amount')?.textContent).toContain('0 / 5 min.');
     expect(query(fixture, '#low-stock .status-chip')?.textContent).toContain('Rupture');
   });
 
   it('says when a list is empty', () => {
-    service.overdueInvoices.and.returnValue(of(page<InvoiceSummary>([])));
+    service.lowStockProducts.and.returnValue(of(page<Product>([])));
 
     const fixture = create();
 
-    expect(query(fixture, '#overdue-invoices .empty')?.textContent).toContain('Aucune facture en retard');
+    expect(query(fixture, '#low-stock .empty')?.textContent).toBeTruthy();
   });
 
   it('shows the error and reloads on demand', () => {

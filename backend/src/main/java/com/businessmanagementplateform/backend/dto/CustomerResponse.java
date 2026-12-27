@@ -13,7 +13,6 @@ public record CustomerResponse(
         String company,
         String taxNumber,
         String status,
-        BigDecimal creditLimit,
         Instant createdAt,
         Instant updatedAt
 ) {

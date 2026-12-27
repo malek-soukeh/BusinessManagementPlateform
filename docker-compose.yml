@@ -39,12 +39,12 @@ services:
       INVOICE_TAX_RATE: ${INVOICE_TAX_RATE:-19}
       INVOICE_STAMP_DUTY: ${INVOICE_STAMP_DUTY:-1.000}
       POS_STAMP_DUTY: ${POS_STAMP_DUTY:-${INVOICE_STAMP_DUTY:-1.000}}
-      INVOICE_PAYMENT_TERMS_DAYS: ${INVOICE_PAYMENT_TERMS_DAYS:-30}
-      INVOICE_AUTOMATIC: ${INVOICE_AUTOMATIC:-DELIVERED}
+      POS_MAX_DISCOUNT_RATE: ${POS_MAX_DISCOUNT_RATE:-10}
+      DELIVERY_FAILURE_CANCEL_HOURS: ${DELIVERY_FAILURE_CANCEL_HOURS:-24}
       QUOTE_VALIDITY_DAYS: ${QUOTE_VALIDITY_DAYS:-30}
       RESTOCK_LEAD_DAYS: ${RESTOCK_LEAD_DAYS:-7}
       RESTOCK_COVERAGE_DAYS: ${RESTOCK_COVERAGE_DAYS:-30}
-      # E-mails (payment reminders): by default they go to Mailpit, a test mailbox
+      # E-mails to the customers (invoices, failed deliveries): by default they go to Mailpit, a test mailbox
       # (http://localhost:${MAILPIT_PORT:-8025}); set a real SMTP server in .env to send them for real.
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
@@ -53,8 +53,6 @@ services:
       MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
       MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
       MAIL_FROM: ${MAIL_FROM:-}
-      REMINDERS_AUTOMATIC: ${REMINDERS_AUTOMATIC:-true}
-      REMINDER_LEVEL_DAYS: ${REMINDER_LEVEL_DAYS:-1,15,30}
       COMPANY_NAME: ${COMPANY_NAME:-}
       COMPANY_ADDRESS: ${COMPANY_ADDRESS:-}
       COMPANY_TAX_NUMBER: ${COMPANY_TAX_NUMBER:-}

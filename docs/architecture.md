@@ -75,9 +75,7 @@ statut dans `details` (`status=CONFIRMED`). La table est en ajout seul.
 
 | Tâche | Fréquence |
 |---|---|
-| Passage en `OVERDUE` des factures échues et non payées | chaque jour à 00:05 (heure de Tunis) et au démarrage |
 | Passage en `EXPIRED` des devis brouillons ou envoyés dont la date de validité est dépassée | chaque jour à 00:10 (heure de Tunis) et au démarrage |
-| Relances des factures en retard (niveau dû selon les jours de retard, jamais deux fois le même) | chaque jour à 9:00 (heure de Tunis), pas au démarrage |
 | Purge des jetons révoqués expirés | toutes les heures |
 
 ## Déploiement et CI
@@ -108,6 +106,16 @@ statut dans `details` (`status=CONFIRMED`). La table est en ajout seul.
 | D37 | Un paiement saisi par erreur est annulé avec un motif, jamais supprimé ; refusé pour une vente en caisse ou après un remboursement | La facture redevient à payer, l'historique reste |
 | D38 | Les rapports déduisent les avoirs à la date de la facture d'origine | Le chiffre d'une période peut baisser après un retour |
 | D39 | Devis prolongeable (un devis expiré redevient envoyé) et duplicable aux prix actuels ; e-mail du client facultatif ; échec de livraison aussi signalable par un responsable | Aucune impasse dans les cas courants |
+| D40 | À la livraison, le reste de la facture est encaissé (espèces par défaut, ou le mode choisi) ; la facture part au client par e-mail | La facture passe à « Payée » sans saisie ; `invoices.emailed_at` (V23) |
+| D41 | Une commande dont la livraison a échoué attend `DELIVERY_FAILURE_CANCEL_HOURS` (24 h) d'être replanifiée, puis s'annule seule : paiements annulés, facture annulée, stock rendu ; le client est prévenu par e-mail dès l'échec | Tâche toutes les 15 min ; replanifier ou repartir arrête le compte à rebours |
+| D42 | Les modules se parlent par événements internes publiés dans la transaction et traités après sa validation (`OrderDeliveredEvent`, `DeliveryFailedEvent`), en arrière-plan | Un serveur de mail lent ou en panne ne bloque ni n'annule jamais une livraison |
+| D43 | Le livreur enregistre un retour sur les commandes qu'il a livrées, avec le même avoir que depuis la facture | Il voit le montant à encaisser et la facture de ses livraisons, pas le reste |
+| D44 | Paiement comptant uniquement : toute facture est réglée en une fois et en totalité, à la livraison ou dès sa création par un responsable ; plus d'échéance, de retard, de relance, de plafond de crédit, de score de risque ni de prévision de trésorerie (V25 remet les factures `OVERDUE` en `ISSUED`) | Les colonnes `credit_limit`, `due_date` et la table `payment_reminders` restent en base, inutilisées, pour l'historique |
+| D45 | Refus partiel à la porte avant la facture : la commande garde ce que le client accepte (lignes et total), les unités refusées reviennent en stock (`DELIVERY_REFUSED`) | Une fois la commande facturée, on livre puis on fait un retour |
+| D46 | Les espèces et chèques encaissés par un livreur (moins ses remboursements en espèces) lui restent attribués jusqu'à leur remise à un responsable, qui compte ; un écart exige une note (`cash_handovers`, V24) | Carte et virement vont directement à la banque : hors remise |
+| D47 | Code-barres facultatif et unique sur chaque produit ; la recherche de la caisse le trouve à l'identique, Entrée (ou le scanner) ajoute le produit | Un scanner de caisse tape le code puis Entrée : aucun matériel ni pilote à gérer |
+| D48 | Remise par ligne : `order_items.unit_price` reste le prix facturé (après remise), le taux est gardé dans `discount_rate` ; remise sur le ticket = remise HT de la facture. Un caissier est plafonné (`POS_MAX_DISCOUNT_RATE`, 10 % par défaut), un responsable non | Factures, avoirs et rapports restent justes sans changement ; la limite est vérifiée par le serveur |
+| D49 | Paiement en plusieurs modes à la caisse (3 au plus, une seule part en espèces) : les parts font exactement le total, enregistrées dans une transaction | Le paiement comptant (D44) est respecté : la facture est toujours réglée en entier à la vente |
 | D32 | Vente en caisse (`POST /api/sales`) : commande livrée, stock, facture et paiement en une transaction ; `client_request_id` unique ; total affiché comparé à celui du serveur | Aucune vente à moitié enregistrée, aucun doublon après un double clic ou une coupure, aucun prix différent de celui annoncé |
 | D31 | Rôle `COURIER` (livreur) et table `deliveries` (une par commande) ; l'avancement reste le statut de la commande | Une seule vérité pour le statut ; le livreur ne voit que ses livraisons, sans aucun montant |
 | D20 | Journal d'audit alimenté par un intercepteur HTTP | Aucune ligne d'audit à écrire dans chaque service, rien n'est oublié |
@@ -116,8 +124,8 @@ statut dans `details` (`status=CONFIRMED`). La table est en ajout seul.
 | D23 | nginx sert le frontend et transmet `/api` au backend | Une seule origine, pas de CORS, un seul port publié |
 | D24 | Devis séparés des commandes, transformés en commande aux prix du devis ; pas de contrôle de stock sur un devis | Un devis peut proposer un produit à commander au fournisseur ; le stock est vérifié à la transformation et pris à la confirmation |
 | D28 | Réapprovisionnement calculé à la demande depuis les mouvements de stock (confirmations − annulations), commandes en attente déduites ; formule dans `RestockCalculator` | Basé sur les ventes réelles, sans nouvelle donnée à saisir ; délai et couverture configurables |
-| D27 | Prévision de trésorerie calculée à la demande : échéance + retard moyen passé du client, semaines du lundi au dimanche | Une projection simple et explicable, qui s'améliore avec l'historique des paiements |
-| D26 | Score de risque client calculé à la demande (aucune table), par une fonction pure (`CustomerRiskCalculator`) ; trois requêtes groupées pour une page de clients | Toujours à jour, sans tâche planifiée ni donnée dupliquée ; formule testée et documentée dans le code |
+| D27 | Prévision de trésorerie calculée à la demande : échéance + retard moyen passé du client, semaines du lundi au dimanche | Une projection simple et explicable, qui s'améliore avec l'historique des paiements — retiré (D44) |
+| D26 | Score de risque client calculé à la demande (aucune table), par une fonction pure (`CustomerRiskCalculator`) ; trois requêtes groupées pour une page de clients | Toujours à jour, sans tâche planifiée ni donnée dupliquée ; formule testée et documentée dans le code — retiré (D44) |
 | D25 | PDF (factures, devis) générés côté serveur avec OpenPDF, mise en page commune (`PdfBlocks`) | Même document pour tous, montant en toutes lettres, aucune dépendance côté navigateur |
 
 ## Points tranchés
@@ -129,7 +137,7 @@ Les points ouverts au début du projet ont été réglés ainsi :
 - Annulation d'une commande confirmée : le stock **est restauré** ; refusée tant
   qu'une facture active existe (il faut d'abord annuler la facture).
 - `Invoice.status` et `paymentStatus` : le statut passe à `PAID` quand le paiement
-  est complet, et à `OVERDUE` par la tâche planifiée quand l'échéance est dépassée.
+  est complet ; le paiement règle toujours la totalité (comptant).
 - Droits de l'employé sur produits et stock : **lecture seule**, sans le prix d'achat.
 
 Hors du MVP : gestion des rôles personnalisés et page « Paramètres ».

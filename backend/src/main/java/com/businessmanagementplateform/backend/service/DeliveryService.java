@@ -1,5 +1,16 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.dto.RefuseDeliveryRequest;
+import com.businessmanagementplateform.backend.dto.CreateCreditNoteRequest;
+import com.businessmanagementplateform.backend.dto.CreditNoteResponse;
+import com.businessmanagementplateform.backend.dto.InvoiceResponse;
+import com.businessmanagementplateform.backend.entity.Invoice;
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.event.DeliveryFailedEvent;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import java.math.BigDecimal;
+import java.time.Clock;
 import com.businessmanagementplateform.backend.enums.DeliveryFailureReason;
 import com.businessmanagementplateform.backend.dto.AssignDeliveryRequest;
 import com.businessmanagementplateform.backend.dto.CourierResponse;
@@ -42,6 +53,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DeliveryService {
 
     /** An order can be given to a courier, or to another one, until it is delivered. */
@@ -52,6 +64,12 @@ public class DeliveryService {
     private final UserRepository userRepository;
     private final OrderService orderService;
     private final DeliveryMapper deliveryMapper;
+    private final DeliveryRules rules;
+    private final DeliveryPaymentService deliveryPayments;
+    private final InvoiceService invoiceService;
+    private final CreditNoteService creditNoteService;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
 
     /** Gives an order to a courier, or changes the delivery already planned. */
     @Transactional
@@ -109,7 +127,7 @@ public class DeliveryService {
                 : orderRepository.findItems(orderIds).stream()
                         .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
         return PageResponse.from(page.map(delivery ->
-                deliveryMapper.toResponse(delivery, items.getOrDefault(delivery.getOrder().getId(), List.of()))));
+                toResponse(delivery, items.getOrDefault(delivery.getOrder().getId(), List.of()))));
     }
 
     /** The courier leaves with the goods: the order becomes SHIPPED. */
@@ -121,13 +139,39 @@ public class DeliveryService {
         return toResponse(delivery);
     }
 
-    /** The goods were received: the order becomes DELIVERED, with the name of who received them. */
+    /**
+     * The goods were received: the order becomes DELIVERED, with the name of who received them.
+     *
+     * @param paidWith how the customer paid the courier, in full
+     */
     @Transactional
-    public DeliveryResponse complete(Long id, String recipientName, String courierEmail) {
+    public DeliveryResponse complete(Long id, String recipientName, PaymentMethod paidWith, String courierEmail) {
         Delivery delivery = lockOwn(id, courierEmail);
-        orderService.changeStatus(delivery.getOrder().getId(), OrderStatus.DELIVERED, courierEmail);
+        orderService.changeStatus(delivery.getOrder().getId(), OrderStatus.DELIVERED, courierEmail, paidWith);
         delivery.setRecipientName(recipientName.trim());
         return toResponse(deliveryRepository.saveAndFlush(delivery));
+    }
+
+    /**
+     * The customer refuses part of the goods at the door: the order keeps the rest, which is then delivered and
+     * invoiced as usual. Refused once the order is invoiced: the goods are then delivered, and a return made.
+     */
+    @Transactional
+    public DeliveryResponse refuse(Long id, RefuseDeliveryRequest request, String courierEmail) {
+        Delivery delivery = lockOwn(id, courierEmail);
+        Order order = delivery.getOrder();
+        if (order.getStatus() != OrderStatus.SHIPPED) {
+            throw new ConflictException(ErrorCode.DELIVERY_NOT_ON_THE_WAY,
+                    "Only a delivery on the way can be partly refused: " + order.getOrderNumber());
+        }
+        if (deliveryPayments.activeInvoice(order.getId()).isPresent()) {
+            throw new ConflictException(ErrorCode.REFUSAL_AFTER_INVOICE, "The order " + order.getOrderNumber()
+                    + " is already invoiced: deliver it, then record a return");
+        }
+        Map<Long, Integer> refused = request.items().stream().collect(Collectors.toMap(
+                RefuseDeliveryRequest.Item::orderItemId, RefuseDeliveryRequest.Item::quantity, Integer::sum));
+        orderService.refuseItems(order, refused, request.reason(), courierEmail);
+        return toResponse(delivery);
     }
 
     /** The goods could not be delivered: they come back, and the delivery waits to be planned again. */
@@ -155,7 +199,59 @@ public class DeliveryService {
         delivery.setFailedAt(Instant.now());
         delivery.setFailureReason(reason);
         delivery.setFailureNote(firstNonBlank(note, null));
-        return deliveryRepository.saveAndFlush(delivery);
+        Delivery saved = deliveryRepository.saveAndFlush(delivery);
+        events.publishEvent(new DeliveryFailedEvent(delivery.getOrder().getId()));
+        return saved;
+    }
+
+    /** The invoice of a delivery this courier made, for a return. */
+    @Transactional(readOnly = true)
+    public InvoiceResponse invoice(Long id, String courierEmail) {
+        return invoiceService.findById(deliveredInvoice(own(id, courierEmail)).getId(), null);
+    }
+
+    /** The customer gives goods back to the courier who delivered them: a credit note, as on the invoice. */
+    @Transactional
+    public CreditNoteResponse recordReturn(Long id, CreateCreditNoteRequest request, String courierEmail) {
+        return creditNoteService.create(deliveredInvoice(own(id, courierEmail)).getId(), request, courierEmail);
+    }
+
+    /**
+     * Cancels the orders whose delivery failed long enough ago and was not planned again, one by one: one that
+     * cannot be cancelled does not stop the others. Returns how many were cancelled.
+     */
+    public int cancelExpiredFailures() {
+        if (!rules.cancelsFailedOrders()) {
+            return 0;
+        }
+        Instant limit = rules.failedBefore(Instant.now(clock));
+        int cancelled = 0;
+        for (Long orderId : deliveryRepository.findOrderIdsFailedBefore(limit, OrderStatus.CONFIRMED)) {
+            try {
+                if (orderService.cancelAfterFailedDelivery(orderId, limit)) {
+                    cancelled++;
+                }
+            } catch (RuntimeException ex) {
+                log.warn("Order {} could not be cancelled after its failed delivery: {}", orderId, ex.getMessage());
+            }
+        }
+        return cancelled;
+    }
+
+    private Delivery own(Long id, String courierEmail) {
+        return deliveryRepository.findById(id)
+                .filter(delivery -> delivery.getCourier().getEmail().equalsIgnoreCase(courierEmail))
+                .orElseThrow(() -> notFound(id));
+    }
+
+    private Invoice deliveredInvoice(Delivery delivery) {
+        Order order = delivery.getOrder();
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new ConflictException(ErrorCode.ORDER_NOT_DELIVERED,
+                    "The order " + order.getOrderNumber() + " is not delivered");
+        }
+        return deliveryPayments.activeInvoice(order.getId()).orElseThrow(() -> new ConflictException(
+                ErrorCode.DELIVERY_NOT_INVOICED, "The order " + order.getOrderNumber() + " has no invoice"));
     }
 
     @Transactional(readOnly = true)
@@ -183,7 +279,14 @@ public class DeliveryService {
     }
 
     private DeliveryResponse toResponse(Delivery delivery) {
-        return deliveryMapper.toResponse(delivery, delivery.getOrder().getItems());
+        return toResponse(delivery, delivery.getOrder().getItems());
+    }
+
+    /** The amount to collect is only given while the goods are still to deliver. */
+    private DeliveryResponse toResponse(Delivery delivery, List<OrderItem> items) {
+        Order order = delivery.getOrder();
+        BigDecimal due = OPEN.contains(order.getStatus()) ? deliveryPayments.amountDue(order) : null;
+        return deliveryMapper.toResponse(delivery, items, rules.autoCancelAt(delivery), due);
     }
 
     private static String firstNonBlank(String value, String fallback) {

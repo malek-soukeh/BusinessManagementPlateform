@@ -14,7 +14,16 @@ import { extractErrorMessage } from '../../../core/utils/http-error.util';
 import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { CompleteDeliveryDialogComponent } from '../complete-delivery-dialog/complete-delivery-dialog.component';
+import {
+  CompleteDeliveryData, CompleteDeliveryDialogComponent
+} from '../../../shared/components/complete-delivery-dialog/complete-delivery-dialog.component';
+import {
+  ReturnDialogComponent, ReturnDialogData
+} from '../../../shared/components/return-dialog/return-dialog.component';
+import { CreditNote } from '../../../core/models/invoice.models';
+import { CourierCash } from '../../../core/models/courier-cash.models';
+import { CourierCashService } from '../../../core/services/courier-cash.service';
+import { RefusalDialogComponent } from '../refusal-dialog/refusal-dialog.component';
 import {
   FailDeliveryData, FailDeliveryDialogComponent
 } from '../../../shared/components/fail-delivery-dialog/fail-delivery-dialog.component';
@@ -33,6 +42,7 @@ export const REFRESH_MS = 30_000;
 })
 export class DeliveryListComponent implements OnInit, OnDestroy {
   private readonly service = inject(DeliveryService);
+  private readonly courierCash = inject(CourierCashService);
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -43,6 +53,8 @@ export class DeliveryListComponent implements OnInit, OnDestroy {
   readonly pageSize = 20;
 
   deliveries: Delivery[] = [];
+  /** What the connected courier must hand over. */
+  cash: CourierCash | null = null;
   delivered = false;
   page = 0;
   total = 0;
@@ -70,6 +82,9 @@ export class DeliveryListComponent implements OnInit, OnDestroy {
     if (!silent) {
       this.loading = true;
       this.error = null;
+    }
+    if (this.isCourier) {
+      this.courierCash.mine().subscribe({ next: cash => (this.cash = cash), error: () => undefined });
     }
     this.request = this.service.list(this.delivered, this.page, this.pageSize).subscribe({
       next: result => {
@@ -148,12 +163,55 @@ export class DeliveryListComponent implements OnInit, OnDestroy {
   complete(delivery: Delivery): void {
     this.actionError = null;
     this.dialog
-      .open<CompleteDeliveryDialogComponent, Delivery, Delivery>(CompleteDeliveryDialogComponent, {
-        data: delivery, width: '440px', maxWidth: '95vw'
+      .open<CompleteDeliveryDialogComponent, CompleteDeliveryData, boolean>(CompleteDeliveryDialogComponent, {
+        data: {
+          orderNumber: delivery.orderNumber,
+          customerName: delivery.customerName,
+          amountDue: delivery.amountDue ?? null,
+          collect: (delivery.amountDue ?? 0) > 0,
+          askRecipient: true,
+          send: (recipient, method) => this.service.complete(delivery.id, recipient ?? '', method)
+        },
+        width: '440px', maxWidth: '95vw'
       })
       .afterClosed()
-      .pipe(filter((done): done is Delivery => !!done))
+      .pipe(filter(done => done === true))
       .subscribe(() => this.done(`Commande ${delivery.orderNumber} : livrée.`));
+  }
+
+  /** The customer keeps only part of the goods at the door. */
+  refuse(delivery: Delivery): void {
+    this.actionError = null;
+    this.dialog
+      .open<RefusalDialogComponent, Delivery, Delivery>(RefusalDialogComponent, {
+        data: delivery, width: '480px', maxWidth: '95vw'
+      })
+      .afterClosed()
+      .pipe(filter((refused): refused is Delivery => !!refused))
+      .subscribe(() => this.done(`Commande ${delivery.orderNumber} : refus enregistré, rapportez les articles refusés.`));
+  }
+
+  /** The customer gives goods back to the courier: the return is recorded on the invoice of the delivery. */
+  recordReturn(delivery: Delivery): void {
+    this.actionError = null;
+    this.busyId = delivery.id;
+    this.service.invoice(delivery.id).subscribe({
+      next: invoice => {
+        this.busyId = null;
+        this.dialog
+          .open<ReturnDialogComponent, ReturnDialogData, CreditNote>(ReturnDialogComponent, {
+            data: { invoice, send: payload => this.service.createCreditNote(delivery.id, payload) },
+            width: '560px', maxWidth: '95vw'
+          })
+          .afterClosed()
+          .pipe(filter((note): note is CreditNote => !!note))
+          .subscribe(note => this.done(`Retour enregistré : avoir ${note.creditNoteNumber}.`));
+      },
+      error: (error: unknown) => {
+        this.busyId = null;
+        this.actionError = extractErrorMessage(error, 'La facture de cette livraison n\'a pas pu être lue. Réessayez.');
+      }
+    });
   }
 
   fail(delivery: Delivery): void {

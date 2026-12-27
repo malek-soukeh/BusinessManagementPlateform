@@ -22,6 +22,10 @@ public class Product extends BaseEntity {
     @Column(nullable = false, unique = true, length = 50)
     private String reference;
 
+    /** Optional (V26); unique when given. */
+    @Column(length = 50)
+    private String barcode;
+
     @Column(nullable = false, length = 200)
     private String name;
 

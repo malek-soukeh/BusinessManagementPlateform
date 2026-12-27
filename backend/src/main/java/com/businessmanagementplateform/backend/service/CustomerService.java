@@ -41,10 +41,6 @@ public class CustomerService {
             throw new ConflictException(ErrorCode.TAX_NUMBER_ALREADY_USED, "Tax number already in use: " + taxNumber);
         }
 
-        if (request.creditLimit() != null && !currentUser.canChangeCustomerStatus()) {
-            throw new AccessDeniedException("Only ADMIN and MANAGER can set the credit limit of a customer");
-        }
-
         Customer customer = Customer.builder()
                 .firstName(request.firstName().trim())
                 .lastName(request.lastName().trim())
@@ -54,7 +50,6 @@ public class CustomerService {
                 .company(clean(request.company()))
                 .taxNumber(taxNumber)
                 .status(CustomerStatus.ACTIVE)
-                .creditLimit(money(request.creditLimit()))
                 .build();
 
         return customerMapper.toResponse(customerRepository.saveAndFlush(customer));
@@ -81,11 +76,6 @@ public class CustomerService {
                 && !currentUser.canChangeCustomerStatus()) {
             throw new AccessDeniedException("Only ADMIN and MANAGER can change the status of a customer");
         }
-        // The credit limit too; resending the current one is harmless.
-        BigDecimal creditLimit = money(request.creditLimit());
-        if (!sameAmount(creditLimit, customer.getCreditLimit()) && !currentUser.canChangeCustomerStatus()) {
-            throw new AccessDeniedException("Only ADMIN and MANAGER can change the credit limit of a customer");
-        }
         String email = cleanEmail(request.email());
         String taxNumber = clean(request.taxNumber());
 
@@ -106,7 +96,6 @@ public class CustomerService {
         if (request.status() != null) {
             customer.setStatus(request.status());
         }
-        customer.setCreditLimit(creditLimit);
 
         return customerMapper.toResponse(customerRepository.saveAndFlush(customer));
     }

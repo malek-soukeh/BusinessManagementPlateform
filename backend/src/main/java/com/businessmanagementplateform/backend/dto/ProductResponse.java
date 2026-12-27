@@ -9,6 +9,8 @@ import java.time.Instant;
 public record ProductResponse(
         Long id,
         String reference,
+        @Schema(nullable = true)
+        String barcode,
         String name,
         String description,
         @Schema(description = "Prix d'achat HT (3 décimales). Donnée de coût : absente de la réponse "

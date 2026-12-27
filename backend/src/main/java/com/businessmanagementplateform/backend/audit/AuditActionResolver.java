@@ -30,7 +30,7 @@ public final class AuditActionResolver {
     private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     /** Sub-resources that are records of their own (the others, like "cancel", are actions on the parent). */
-    private static final Set<String> CHILD_RESOURCES = Set.of("payments", "movements", "items", "reminders", "credit-notes");
+    private static final Set<String> CHILD_RESOURCES = Set.of("payments", "movements", "items", "credit-notes", "handovers");
 
     private AuditActionResolver() {
     }

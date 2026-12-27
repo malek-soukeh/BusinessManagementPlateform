@@ -1,0 +1,19 @@
+.courier, .history { margin-bottom: 16px; overflow-x: auto; }
+.courier-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.panel-title { margin: 0; }
+.totals { margin: 4px 0 0; color: var(--app-text-2); }
+.cash-amount { color: var(--app-text); font-variant-numeric: tabular-nums; }
+.muted { margin: 8px 0 0; color: var(--app-muted); }
+
+.items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th { padding: 8px; text-align: left; font-size: 12px; font-weight: 600; color: var(--app-muted); text-transform: uppercase; }
+  td { padding: 8px; border-top: 1px solid var(--app-border); }
+  .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .refund td { color: var(--app-warning); }
+  .gap { color: var(--app-danger); font-weight: 600; }
+  .note { font-weight: 400; color: var(--app-muted); white-space: normal; }
+}

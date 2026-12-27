@@ -31,11 +31,6 @@ public record UpdateCustomerRequest(
         @Size(max = 50)
         String taxNumber,
 
-        CustomerStatus status,
-
-        @DecimalMin("0") @Digits(integer = 11, fraction = 3)
-        @Schema(description = "Plafond d'encours (factures impayées) ; vide : pas de plafond. Réservé à ADMIN et MANAGER.",
-                example = "5000.000")
-        BigDecimal creditLimit
-) {
+        CustomerStatus status
+)  {
 }

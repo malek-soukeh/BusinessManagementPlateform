@@ -49,7 +49,7 @@
     <mat-card class="kpi">
       <span class="kpi-label">Factures émises</span>
       <span class="kpi-value">{{ report.invoiceCount | number }}</span>
-      <span class="kpi-hint">Émises, en retard ou payées</span>
+      <span class="kpi-hint">Émises ou payées</span>
     </mat-card>
     <mat-card class="kpi">
       <span class="kpi-label">Facture moyenne</span>
@@ -60,7 +60,7 @@
 
   <mat-card class="panel" id="sales-panel">
     <h2 class="panel-title">Ventes {{ granularityLabel }}</h2>
-    <p class="panel-sub">Montants TTC des factures émises, en retard ou payées.</p>
+    <p class="panel-sub">Montants TTC des factures émises ou payées.</p>
 
     <div class="skeleton-rows" *ngIf="sales.loading && !sales.data" aria-busy="true">
       <app-skeleton width="100%" height="220px" radius="8px"></app-skeleton>

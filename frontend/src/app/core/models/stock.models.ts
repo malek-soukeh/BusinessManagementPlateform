@@ -1,12 +1,13 @@
 export type StockMovementReason = 'INITIAL_STOCK' | 'ORDER_CONFIRMED' | 'ORDER_CANCELLED' | 'MANUAL_ADJUSTMENT'
-  | 'CUSTOMER_RETURN';
+  | 'CUSTOMER_RETURN' | 'DELIVERY_REFUSED';
 
 export const STOCK_REASON_LABELS: Record<StockMovementReason, string> = {
   INITIAL_STOCK: 'Stock initial',
   ORDER_CONFIRMED: 'Commande confirmée',
   ORDER_CANCELLED: 'Commande annulée',
   MANUAL_ADJUSTMENT: 'Ajustement manuel',
-  CUSTOMER_RETURN: 'Retour client'
+  CUSTOMER_RETURN: 'Retour client',
+  DELIVERY_REFUSED: 'Refus à la livraison'
 };
 
 /** Color family of each reason (see .status-chip in styles.scss). */
@@ -15,7 +16,8 @@ export const STOCK_REASON_TONES: Record<StockMovementReason, string> = {
   ORDER_CONFIRMED: 'primary',
   ORDER_CANCELLED: 'warning',
   MANUAL_ADJUSTMENT: 'muted',
-  CUSTOMER_RETURN: 'success'
+  CUSTOMER_RETURN: 'success',
+  DELIVERY_REFUSED: 'warning'
 };
 
 /** Item of GET /api/products/{id}/stock-movements, the newest first. */

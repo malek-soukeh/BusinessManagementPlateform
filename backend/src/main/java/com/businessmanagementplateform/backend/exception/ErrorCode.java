@@ -26,6 +26,7 @@ public enum ErrorCode {
     EMAIL_ALREADY_USED,
     TAX_NUMBER_ALREADY_USED,
     REFERENCE_ALREADY_USED,
+    BARCODE_ALREADY_USED,
     CUSTOMER_INACTIVE,
     PRODUCT_INACTIVE,
     INSUFFICIENT_STOCK,
@@ -55,6 +56,10 @@ public enum ErrorCode {
     /** The total shown to the customer is not the one of the API (a price changed meanwhile). */
     SALE_TOTAL_CHANGED,
     CASH_RECEIVED_TOO_LOW,
+    /** A cashier gives at most POS_MAX_DISCOUNT_RATE % off; above, a manager must sell. */
+    DISCOUNT_ABOVE_LIMIT,
+    /** The payments of a sale must add up to its total. */
+    PAYMENTS_DO_NOT_MATCH_TOTAL,
     SALE_ALREADY_CANCELLED,
 
     // ----- Quotes -----
@@ -74,11 +79,9 @@ public enum ErrorCode {
     ORDER_NOT_INVOICEABLE,
     ORDER_ALREADY_INVOICED,
     DISCOUNT_EXCEEDS_TOTAL,
-    DUE_DATE_BEFORE_ISSUE_DATE,
     INVOICE_NOT_CANCELLABLE,
     INVOICE_HAS_PAYMENTS,
     INVOICE_NOT_PAYABLE,
-    PAYMENT_EXCEEDS_REMAINING,
     PAYMENT_BEFORE_INVOICE,
     PAYMENT_ALREADY_CANCELLED,
     /** The payment of a sale at the counter goes with the sale: the sale is cancelled instead. */
@@ -93,12 +96,16 @@ public enum ErrorCode {
     RETURN_QUANTITY_TOO_HIGH,
     REFUND_METHOD_REQUIRED,
 
-    // ----- Payment reminders -----
-    /** Only an issued or overdue invoice with something left to pay can be reminded. */
-    INVOICE_NOT_REMINDABLE,
-    CUSTOMER_WITHOUT_EMAIL,
-    /** No mail server is configured: no e-mail can be sent. */
-    MAIL_NOT_CONFIGURED,
+    ORDER_NOT_DELIVERED,
+    DELIVERY_NOT_INVOICED,
+    DELIVERY_NOT_ON_THE_WAY,
+    REFUSAL_AFTER_INVOICE,
+    REFUSAL_QUANTITY_TOO_HIGH,
+    REFUSAL_OF_EVERYTHING,
+    NOTHING_TO_HAND_OVER,
+    HANDOVER_OUTDATED,
+    HANDOVER_NOTE_REQUIRED,
+    PAYMENT_MUST_SETTLE,
 
     // ----- Users -----
     CANNOT_CHANGE_OWN_EMAIL,

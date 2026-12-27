@@ -8,7 +8,7 @@ import {
 
 import {
   INVOICE_STATUSES, INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES, InvoiceQuery, InvoiceStatus, InvoiceSummary,
-  PAYMENT_STATUSES, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES, PaymentStatus, daysOverdue
+  PAYMENT_STATUSES, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES, PaymentStatus
 } from '../../../core/models/invoice.models';
 import { Page } from '../../../core/models/page.models';
 import { AuthService } from '../../../core/services/auth.service';
@@ -29,7 +29,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
   private readonly subscriptions = new Subscription();
   private readonly query$ = new BehaviorSubject<InvoiceQuery>({
     q: '',
-    // The dashboard opens this page with ?status=OVERDUE.
+    // The dashboard opens this page with a status (?status=ISSUED).
     status: this.param('status', INVOICE_STATUSES),
     paymentStatus: this.param('paymentStatus', PAYMENT_STATUSES),
     page: 0,
@@ -38,7 +38,7 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
   /** Only administrators and managers create invoices (the API refuses the others). */
   readonly canCreate = this.auth.hasAnyRole(['ADMIN', 'MANAGER']);
-  readonly columns = ['number', 'customer', 'order', 'dueDate', 'amount', 'status', 'payment'];
+  readonly columns = ['number', 'customer', 'order', 'date', 'amount', 'status', 'payment'];
   readonly statuses = INVOICE_STATUSES;
   readonly paymentStatuses = PAYMENT_STATUSES;
   readonly search = new FormControl('', { nonNullable: true });
@@ -144,11 +144,6 @@ export class InvoiceListComponent implements OnInit, OnDestroy {
 
   paymentTone(status: PaymentStatus): string {
     return `tone-${PAYMENT_STATUS_TONES[status]}`;
-  }
-
-  /** Days of delay of an overdue invoice, shown under its due date. */
-  delay(invoice: InvoiceSummary): number {
-    return invoice.status === 'OVERDUE' ? daysOverdue(invoice.dueDate) : 0;
   }
 
   private param<T extends string>(name: string, allowed: T[]): T | '' {

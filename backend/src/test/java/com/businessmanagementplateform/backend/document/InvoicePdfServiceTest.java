@@ -86,7 +86,7 @@ class InvoicePdfServiceTest {
                 "TechDistrib SARL", "Matricule fiscal : 1234567/A/M/000",
                 "Info Plus", "À l'attention de Ahmed Ben Ali", "Matricule fiscal : 7654321/B",
                 // references and dates
-                "FACTURE", "N° INV-2026-00009", "Date : 12/11/2026", "Échéance : 12/12/2026", "ORD-2026-00005",
+                "FACTURE", "N° INV-2026-00009", "Date : 12/11/2026", "ORD-2026-00005",
                 // lines and totals
                 "Laptop Dell", "PC001", "500,000", "1 000,000",
                 "Remise", "Net HT", "900,000", "TVA (19 %)", "171,000", "Timbre fiscal", "1,000",

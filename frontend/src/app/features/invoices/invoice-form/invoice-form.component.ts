@@ -8,8 +8,9 @@ import {
 } from 'rxjs';
 
 import {
-  DEFAULT_STAMP_DUTY, DEFAULT_TAX_RATE, INVOICEABLE_ORDER_STATUSES, InvoiceSummary, todayIso
+  DEFAULT_STAMP_DUTY, DEFAULT_TAX_RATE, INVOICEABLE_ORDER_STATUSES, InvoiceSummary
 } from '../../../core/models/invoice.models';
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, PaymentMethod } from '../../../core/models/payment.models';
 import { ORDER_STATUS_LABELS, OrderStatus, OrderSummary } from '../../../core/models/order.models';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { OrderService } from '../../../core/services/order.service';
@@ -24,12 +25,6 @@ function isPicked(control: AbstractControl): ValidationErrors | null {
     return null;
   }
   return typeof value === 'object' && 'id' in value ? null : { notPicked: true };
-}
-
-/** The API refuses a due date before the issue date, which is today. */
-function notPast(control: AbstractControl): ValidationErrors | null {
-  const value = control.value as string;
-  return value && value < todayIso() ? { past: true } : null;
 }
 
 /** Invoice of an order (ADMIN and MANAGER): the API computes the tax and the total. */
@@ -49,7 +44,8 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
 
   readonly taxRate = DEFAULT_TAX_RATE;
   readonly stampDuty = DEFAULT_STAMP_DUTY;
-  readonly today = todayIso();
+  readonly methods = PAYMENT_METHODS;
+  readonly methodLabels = PAYMENT_METHOD_LABELS;
 
   orderOptions: OrderSummary[] = [];
   /** The invoice the chosen order already has: the API allows a single invoice per order. */
@@ -62,7 +58,7 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
   readonly form = this.fb.group({
     order: this.fb.control<OrderValue>(null, [Validators.required, isPicked]),
     discount: this.fb.control<number | null>(null, [Validators.min(0), maxDecimals(3)]),
-    dueDate: this.fb.nonNullable.control('', [notPast])
+    paymentMethod: this.fb.nonNullable.control<PaymentMethod>('CASH')
   }, { validators: group => this.checkDiscount(group) });
 
   get order(): OrderSummary | null {
@@ -143,7 +139,7 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
     this.invoices.create({
       orderId: order.id,
       discount: value.discount === null ? null : Number(value.discount),
-      dueDate: value.dueDate || null
+      paymentMethod: value.paymentMethod
     }).subscribe({
       next: invoice => {
         this.snackBar.open(`Facture ${invoice.invoiceNumber} créée.`, 'OK', { duration: 4000 });
@@ -203,11 +199,6 @@ export class InvoiceFormComponent implements OnInit, OnDestroy {
     if (code === 'DISCOUNT_EXCEEDS_TOTAL') {
       this.form.controls.discount.setErrors({ tooHigh: true });
       this.form.controls.discount.markAsTouched();
-      return;
-    }
-    if (code === 'DUE_DATE_BEFORE_ISSUE_DATE') {
-      this.form.controls.dueDate.setErrors({ past: true });
-      this.form.controls.dueDate.markAsTouched();
       return;
     }
     if (code === 'ORDER_NOT_INVOICEABLE') {

@@ -18,7 +18,7 @@ import { extractErrorMessage } from '../../../core/utils/http-error.util';
           Vente <strong>{{ sale.invoiceNumber }}</strong> de <strong>{{ sale.totalAmount | number: '1.3-3' }} TND</strong>.
           Le stock sera rendu et la facture annulée. Cette action est définitive.
         </p>
-        <p class="refund" *ngIf="sale.method">
+        <p class="refund" *ngIf="sale.payments.length">
           À rembourser au client : <strong>{{ sale.totalAmount | number: '1.3-3' }} TND</strong> ({{ methodLabel }}).
         </p>
         <mat-form-field appearance="outline" class="full">
@@ -57,7 +57,7 @@ export class CancelSaleDialogComponent {
   errorMessage: string | null = null;
 
   get methodLabel(): string {
-    return this.sale.method ? PAYMENT_METHOD_LABELS[this.sale.method].toLowerCase() : '';
+    return this.sale.payments.map(payment => PAYMENT_METHOD_LABELS[payment.method].toLowerCase()).join(' + ');
   }
 
   submit(): void {

@@ -3,7 +3,6 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { CashForecast } from '../models/cash-forecast.models';
 import { RestockReport } from '../models/restock.models';
 import {
   CustomerSales,
@@ -51,11 +50,6 @@ export class ReportService {
   }
 
   /** Number of orders per status, over all dates. */
-  /** When the unpaid invoices should be collected, week by week (ADMIN and MANAGER). */
-  cashForecast(weeks: number): Observable<CashForecast> {
-    return this.http.get<CashForecast>(`${this.url}/cash-forecast`, { params: { weeks } });
-  }
-
   /** The products to order from the suppliers, from the sales of the last `days` days (ADMIN and MANAGER). */
   restock(days: number): Observable<RestockReport> {
     return this.http.get<RestockReport>(`${this.url}/restock`, { params: { days } });

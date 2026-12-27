@@ -37,7 +37,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Business reports of the management. A sale is an invoice that was issued (ISSUED, OVERDUE or PAID):
+ * Business reports of the management. A sale is an invoice that was issued (ISSUED or PAID):
  * the same basis as the revenue of the dashboard. Cancelled and draft invoices are ignored.
  */
 @Service
@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 public class ReportService {
 
     static final List<InvoiceStatus> SALES_STATUSES =
-            List.of(InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE, InvoiceStatus.PAID);
+            List.of(InvoiceStatus.ISSUED, InvoiceStatus.PAID);
 
     /** Default period: today and the 29 days before, 30 days in all. */
     static final int DEFAULT_DAY_RANGE = 29;

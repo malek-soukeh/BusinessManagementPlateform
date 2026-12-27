@@ -1,5 +1,8 @@
 package com.businessmanagementplateform.backend.repository;
 
+import com.businessmanagementplateform.backend.enums.OrderStatus;
+import java.time.Instant;
+import java.util.List;
 import com.businessmanagementplateform.backend.entity.Delivery;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +22,10 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long>, JpaSp
     /** The order of a delivery, to lock the order before the delivery is read. */
     @Query("select d.order.id from Delivery d where d.id = :id")
     Optional<Long> findOrderId(@Param("id") Long id);
+
+    /** The orders, with the given status, whose delivery failed before the given moment. */
+    @Query("select d.order.id from Delivery d where d.failedAt < :limit and d.order.status = :status order by d.id")
+    List<Long> findOrderIdsFailedBefore(@Param("limit") Instant limit, @Param("status") OrderStatus status);
 
     @Override
     @EntityGraph(attributePaths = {"order", "order.customer", "courier"})

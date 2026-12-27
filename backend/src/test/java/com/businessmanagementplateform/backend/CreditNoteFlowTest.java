@@ -78,7 +78,7 @@ class CreditNoteFlowTest {
     private Long orderId;
     private Long invoiceId;
 
-    /** 3 units at 10, 1 of discount, delivered and invoiced by hand. */
+    /** 3 units at 10, 1 of discount, invoiced by hand before the delivery. */
     @BeforeEach
     void setUp() {
         manager = User.builder().firstName("Manager").lastName(run).email("m-" + run + "@test.tn").password("x")
@@ -138,24 +138,25 @@ class CreditNoteFlowTest {
     }
 
     @Test
-    void anUnpaidInvoiceIsLowered_thenFullyCredited() {
+    void theInvoicePaidAtTheDeliveryIsFullyCredited() {
         deliver();
-        BigDecimal total = invoices.findById(invoiceId, null).totalAmount();
+        InvoiceResponse paid = invoices.findById(invoiceId, null);
+        assertThat(paid.status()).isEqualTo("PAID");
+        assertThat(paid.paidAmount()).isEqualByComparingTo(paid.totalAmount());
+        BigDecimal total = paid.totalAmount();
 
-        CreditNoteResponse first = giveBack(1, true, null);
+        CreditNoteResponse first = giveBack(1, true, PaymentMethod.CASH);
         assertThat(first.creditNoteNumber()).matches("AV-\\d{4}-\\d{5}");
-        assertThat(first.refundAmount()).isZero();
+        assertThat(first.refundAmount()).isEqualByComparingTo(first.totalAmount());
         assertThat(stock()).isEqualTo(8);
         InvoiceResponse lowered = invoices.findById(invoiceId, null);
         assertThat(lowered.totalAmount()).isEqualByComparingTo(total);
-        assertThat(lowered.remainingAmount()).isEqualByComparingTo(total.subtract(first.totalAmount()));
-        assertThat(lowered.status()).isEqualTo("ISSUED");
+        assertThat(lowered.status()).isEqualTo("PAID");
         assertThat(lowered.items().get(0).returnedQuantity()).isEqualTo(1);
-        assertRefused(ErrorCode.INVOICE_HAS_CREDIT_NOTES, () -> invoices.cancel(invoiceId));
-        assertRefused(ErrorCode.PAYMENT_EXCEEDS_REMAINING, () -> pay(total));
+        assertRefused(ErrorCode.INVOICE_NOT_PAYABLE, () -> pay(BigDecimal.ONE));
 
         // Damaged goods: credited, but not put back in the stock.
-        CreditNoteResponse last = giveBack(2, false, null);
+        CreditNoteResponse last = giveBack(2, false, PaymentMethod.CASH);
         assertThat(stock()).isEqualTo(8);
         assertThat(first.totalAmount().add(last.totalAmount())).isEqualByComparingTo(total);
         InvoiceResponse settled = invoices.findById(invoiceId, null);
@@ -176,8 +177,7 @@ class CreditNoteFlowTest {
     @Test
     void aPaidInvoiceIsRefunded_onlyWithAMethod_andNeverBeyondTheLine() {
         deliver();
-        BigDecimal total = invoices.findById(invoiceId, null).totalAmount();
-        Long payment = pay(total);
+        Long payment = payments.findByInvoice(invoiceId, null).get(0).id();
         BigDecimal refundsBefore = zero(paymentRepository.sumRefunds());
         BigDecimal monthBefore = zero(paymentRepository.sumRefundsSince(Instant.now().minusSeconds(60)));
 
@@ -199,8 +199,8 @@ class CreditNoteFlowTest {
     @Test
     void aWrongPaymentIsCancelled_thenTheInvoiceToo() {
         assertRefused(ErrorCode.INVOICE_NOT_CREDITABLE, () -> giveBack(1, true, null));
-        Long payment = pay(new BigDecimal("5"));
-        assertRefused(ErrorCode.INVOICE_HAS_PAYMENTS, () -> invoices.cancel(invoiceId));
+        Long payment = pay(invoices.findById(invoiceId, null).totalAmount());
+        assertRefused(ErrorCode.INVOICE_NOT_CANCELLABLE, () -> invoices.cancel(invoiceId));
 
         payments.cancel(invoiceId, payment, "Mauvaise facture", manager.getEmail());
         reload();

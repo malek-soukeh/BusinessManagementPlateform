@@ -24,7 +24,7 @@ public class Customer extends BaseEntity {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    /** Optional (V22): without it, no reminder can be sent. */
+    /** Optional (V22): without it, no invoice is e-mailed. */
     @Column(unique = true, length = 255)
     private String email;
 
@@ -40,9 +40,6 @@ public class Customer extends BaseEntity {
     @Column(name = "tax_number", length = 50)
     private String taxNumber;
 
-    /** The most the customer may owe at once (unpaid invoices); null: no limit (V16). */
-    @Column(name = "credit_limit", precision = 14, scale = 3)
-    private BigDecimal creditLimit;
 
     /** The single customer of the counter sales without a name (V18). */
     @Column(name = "walk_in", nullable = false)

@@ -7,6 +7,7 @@ import com.businessmanagementplateform.backend.entity.Category;
 import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.enums.ProductStatus;
 import com.businessmanagementplateform.backend.exception.ConflictException;
+import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.ResourceNotFoundException;
 import com.businessmanagementplateform.backend.mapper.ProductMapper;
 import com.businessmanagementplateform.backend.repository.CategoryRepository;
@@ -114,6 +115,18 @@ class ProductServiceTest {
         assertThatThrownBy(() -> productService.create(request, EMAIL))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("PC001");
+        verify(productRepository, never()).saveAndFlush(any(Product.class));
+    }
+
+    @Test
+    void create_throwsConflict_whenBarcodeAlreadyUsed() {
+        CreateProductRequest request = new CreateProductRequest("PC002", "Doublon", null,
+                BigDecimal.ONE, BigDecimal.TEN, 1, 0, 7L, " 6191234567890 ");
+        when(productRepository.existsByBarcode("6191234567890")).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.create(request, EMAIL))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.BARCODE_ALREADY_USED));
         verify(productRepository, never()).saveAndFlush(any(Product.class));
     }
 

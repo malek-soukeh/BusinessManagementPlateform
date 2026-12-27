@@ -71,7 +71,7 @@ public class OrderController {
     public OrderResponse changeStatus(@PathVariable Long id,
                                       @Valid @RequestBody UpdateOrderStatusRequest request,
                                       Authentication authentication) {
-        return orderService.changeStatus(id, request.status(), authentication.getName());
+        return orderService.changeStatus(id, request.status(), authentication.getName(), request.paidWith());
     }
 
 }

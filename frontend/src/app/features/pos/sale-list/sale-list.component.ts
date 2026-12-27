@@ -71,7 +71,7 @@ export class SaleListComponent implements OnInit, OnDestroy {
   }
 
   methodLabel(sale: Sale): string {
-    return sale.method ? PAYMENT_METHOD_LABELS[sale.method] : '—';
+    return sale.payments.length ? sale.payments.map(payment => PAYMENT_METHOD_LABELS[payment.method]).join(' + ') : '—';
   }
 
   /** A manager only: the cashier asks for it. */

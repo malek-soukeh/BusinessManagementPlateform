@@ -28,13 +28,6 @@ export class DashboardService {
     return this.http.get<Page<OrderSummary>>(`${this.api}/orders`, { params });
   }
 
-  /** The most overdue first. */
-  overdueInvoices(size = 5): Observable<Page<InvoiceSummary>> {
-    const params = new HttpParams()
-      .set('status', 'OVERDUE').set('page', 0).set('size', size).set('sort', 'dueDate,asc');
-    return this.http.get<Page<InvoiceSummary>>(`${this.api}/invoices`, { params });
-  }
-
   /** Active products at or under their minimum stock, the emptiest first. */
   lowStockProducts(size = 5): Observable<Page<Product>> {
     const params = new HttpParams()

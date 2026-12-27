@@ -8,7 +8,7 @@ import { catchError, filter, of, switchMap, tap } from 'rxjs';
 
 import {
   CreditNote, INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES, Invoice, InvoiceStatus, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_TONES,
-  PaymentStatus, canCancelInvoice, daysOverdue
+  PaymentStatus, canCancelInvoice
 } from '../../../core/models/invoice.models';
 import {
   PAYMENT_METHOD_ICONS, PAYMENT_METHOD_LABELS, Payment, PaymentMethod
@@ -21,7 +21,9 @@ import {
   ConfirmDialogComponent, ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CancelPaymentDialogComponent } from '../cancel-payment-dialog/cancel-payment-dialog.component';
-import { ReturnDialogComponent } from '../return-dialog/return-dialog.component';
+import {
+  ReturnDialogComponent, ReturnDialogData
+} from '../../../shared/components/return-dialog/return-dialog.component';
 import { PaymentDialogComponent, PaymentDialogData } from '../payment-dialog/payment-dialog.component';
 
 @Component({
@@ -60,10 +62,10 @@ export class InvoiceDetailComponent implements OnInit {
     return this.canManage && this.invoice !== null && canCancelInvoice(this.invoice);
   }
 
-  /** The API takes payments on an issued or overdue invoice, from an administrator or a manager. */
+  /** The API takes payments on an issued invoice, from an administrator or a manager. */
   get canPay(): boolean {
     return this.canManage && this.remaining > 0
-      && (this.invoice?.status === 'ISSUED' || this.invoice?.status === 'OVERDUE');
+      && this.invoice?.status === 'ISSUED';
   }
 
    /** Paid and remaining amounts are computed by the API (never negative, 0 on a cancelled invoice). */
@@ -91,10 +93,6 @@ export class InvoiceDetailComponent implements OnInit {
   /** A credit note that gave money back locks the payments. */
   canCancelPayment(payment: Payment): boolean {
     return this.canManage && !payment.refundedAt && !this.invoice?.refundedAmount && this.invoice?.status !== 'CANCELLED';
-  }
-
-  get delay(): number {
-    return this.invoice?.status === 'OVERDUE' ? daysOverdue(this.invoice.dueDate) : 0;
   }
 
   /** VAT rate the invoice was issued with (kept by the API on each invoice). */
@@ -207,8 +205,9 @@ export class InvoiceDetailComponent implements OnInit {
       return;
     }
     this.dialog
-      .open<ReturnDialogComponent, Invoice, CreditNote>(ReturnDialogComponent, {
-        data: invoice, width: '560px', maxWidth: '95vw'
+      .open<ReturnDialogComponent, ReturnDialogData, CreditNote>(ReturnDialogComponent, {
+        data: { invoice, send: payload => this.invoices.createCreditNote(invoice.id, payload) },
+        width: '560px', maxWidth: '95vw'
       })
       .afterClosed()
       .pipe(filter((note): note is CreditNote => !!note))

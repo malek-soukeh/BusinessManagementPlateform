@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
 import com.businessmanagementplateform.backend.enums.SaleType;
 import java.time.LocalDate;
 import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
@@ -32,13 +33,58 @@ import java.util.Set;
 public class PaymentService {
 
     private static final Set<InvoiceStatus> PAYABLE_STATUSES =
-            Set.of(InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE);
+            Set.of(InvoiceStatus.ISSUED);
 
     private final InvoiceRepository invoiceRepository;
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
     private final PaymentMapper paymentMapper;
     private final Clock clock;
+
+    /** A part of a payment made at once in several ways. */
+    public record Part(PaymentMethod method, BigDecimal amount, BigDecimal cashReceived) {
+    }
+
+    /**
+     * Settles a new invoice at the counter in one or several parts, which must add up to all that is left to pay.
+     */
+    @Transactional
+    public List<Payment> settle(Long invoiceId, List<Part> parts, String userEmail) {
+        Invoice invoice = invoiceRepository.findByIdForUpdate(invoiceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invoice not found with id " + invoiceId));
+        if (!PAYABLE_STATUSES.contains(invoice.getStatus())) {
+            throw new ConflictException(ErrorCode.INVOICE_NOT_PAYABLE,
+                    "Cannot register a payment on an invoice with status " + invoice.getStatus());
+        }
+        BigDecimal remaining = invoice.getNetTotal().subtract(paidAmount(invoiceId));
+        BigDecimal sum = parts.stream().map(part -> part.amount().setScale(3, RoundingMode.HALF_UP))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (sum.compareTo(remaining) != 0) {
+            throw new ConflictException(ErrorCode.PAYMENT_MUST_SETTLE, "A payment must settle the invoice: " + remaining
+                    + " left on invoice " + invoice.getInvoiceNumber());
+        }
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Instant now = Instant.now(clock);
+        List<Payment> saved = new java.util.ArrayList<>();
+        for (Part part : parts) {
+            if (part.amount().signum() == 0) {
+                continue;
+            }
+            saved.add(paymentRepository.saveAndFlush(Payment.builder()
+                    .invoice(invoice)
+                    .amount(part.amount().setScale(3, RoundingMode.HALF_UP))
+                    .method(part.method())
+                    .cashReceived(part.cashReceived())
+                    .paymentDate(now)
+                    .createdBy(user)
+                    .build()));
+        }
+        invoice.setPaymentStatus(PaymentStatus.PAID);
+        invoice.setStatus(InvoiceStatus.PAID);
+        invoiceRepository.saveAndFlush(invoice);
+        return saved;
+    }
 
     @Transactional
     public PaymentResponse record(Long invoiceId, CreatePaymentRequest request, String userEmail) {
@@ -53,8 +99,9 @@ public class PaymentService {
 
         BigDecimal amount = request.amount().setScale(3, RoundingMode.HALF_UP);
         BigDecimal remaining = invoice.getNetTotal().subtract(paidAmount(invoiceId));
-        if (amount.compareTo(remaining) > 0) {
-            throw new ConflictException(ErrorCode.PAYMENT_EXCEEDS_REMAINING, "Payment exceeds the remaining balance: " + remaining
+        // Paid at once and in full: no part is ever left for later.
+        if (amount.compareTo(remaining) != 0) {
+            throw new ConflictException(ErrorCode.PAYMENT_MUST_SETTLE, "A payment must settle the invoice: " + remaining
                     + " left on invoice " + invoice.getInvoiceNumber());
         }
 

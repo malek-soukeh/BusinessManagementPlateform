@@ -27,11 +27,17 @@ describe('DeliveryService', () => {
     service.start(9).subscribe();
     expect(http.expectOne(`${environment.apiUrl}/deliveries/9/start`).request.method).toBe('POST');
 
-    service.complete(9, 'Sami').subscribe();
-    expect(http.expectOne(`${environment.apiUrl}/deliveries/9/complete`).request.body).toEqual({ recipientName: 'Sami' });
-
     service.fail(9, 'REFUSED', null).subscribe();
     expect(http.expectOne(`${environment.apiUrl}/deliveries/9/fail`).request.body).toEqual({ reason: 'REFUSED', note: null });
+
+    service.complete(9, 'Sami', 'CARD').subscribe();
+    expect(http.expectOne(`${environment.apiUrl}/deliveries/9/complete`).request.body).toEqual({ recipientName: 'Sami', paymentMethod: 'CARD' });
+    service.refuse(9, { reason: 'Abîmé', items: [{ orderItemId: 1, quantity: 1 }] }).subscribe();
+    expect(http.expectOne(`${environment.apiUrl}/deliveries/9/refusal`).request.body.reason).toBe('Abîmé');
+    service.invoice(9).subscribe();
+    http.expectOne(`${environment.apiUrl}/deliveries/9/invoice`);
+    service.createCreditNote(9, { reason: 'Abîmé', restock: true, refundMethod: null, items: [] }).subscribe();
+    expect(http.expectOne(`${environment.apiUrl}/deliveries/9/credit-notes`).request.method).toBe('POST');
 
     service.failByManager(7, 'OTHER', 'Panne').subscribe();
     expect(http.expectOne(`${environment.apiUrl}/orders/7/delivery-failure`).request.body).toEqual({ reason: 'OTHER', note: 'Panne' });

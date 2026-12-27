@@ -147,6 +147,22 @@ describe('OrderDetailComponent', () => {
     expect(actions(fixture)).toEqual(['SHIPPED', 'CANCELLED']);
   });
 
+  it('asks a manager how a delivered order was paid', () => {
+    service.get.and.returnValue(of(order('SHIPPED')));
+    const fixture = create('MANAGER');
+    service.changeStatus.and.returnValue(of(order('DELIVERED')));
+
+    click(fixture, 'DELIVERED');
+    const data = dialog.open.calls.mostRecent().args[1].data;
+    data.send(null, 'CARD');
+
+    expect(data.askRecipient).toBeFalse();
+    expect(data.collect).toBeTrue();
+    expect(service.changeStatus).toHaveBeenCalledWith(7, 'DELIVERED', 'CARD');
+    expect(snackBar.open).toHaveBeenCalledWith('Commande ORD-2026-00007 : livrée.', 'OK', jasmine.anything());
+    expect(service.get).toHaveBeenCalledTimes(2);
+  });
+
   it('asks a destructive confirmation to cancel, mentioning the stock given back', () => {
     service.get.and.returnValue(of(order('CONFIRMED')));
     service.changeStatus.and.returnValue(of(order('CANCELLED')));

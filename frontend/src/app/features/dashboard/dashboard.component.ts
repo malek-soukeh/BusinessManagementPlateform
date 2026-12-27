@@ -61,7 +61,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   stats: Section<DashboardStats> = { loading: true, error: null, data: null };
   orders: Section<OrderSummary[]> = { loading: true, error: null, data: null };
-  overdue: Section<InvoiceSummary[]> = { loading: true, error: null, data: null };
   lowStock: Section<Product[]> = { loading: true, error: null, data: null };
 
   kpis: Kpi[] = [];
@@ -80,7 +79,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get refreshing(): boolean {
-    return this.stats.loading || this.orders.loading || this.overdue.loading || this.lowStock.loading;
+    return this.stats.loading || this.orders.loading || this.lowStock.loading;
   }
 
   /** The amounts are null for the roles that may not see them: the API decides. */
@@ -94,9 +93,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.track(() => this.orders, section => (this.orders = section),
       () => this.dashboard.recentOrders().pipe(map(page => page.content)),
       'Impossible de charger les dernières commandes.');
-    this.track(() => this.overdue, section => (this.overdue = section),
-      () => this.dashboard.overdueInvoices().pipe(map(page => page.content)),
-      'Impossible de charger les factures en retard.');
     this.track(() => this.lowStock, section => (this.lowStock = section),
       () => this.dashboard.lowStockProducts().pipe(map(page => page.content)),
       'Impossible de charger les produits en stock bas.');
@@ -117,15 +113,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   refresh(): void {
     this.refresh$.next();
-  }
-
-  /** Whole days elapsed since the due date (yyyy-MM-dd). */
-  daysLate(dueDate: string): number {
-    const [year, month, day] = dueDate.split('-').map(Number);
-    const due = new Date(year, month - 1, day).getTime();
-    const today = new Date();
-    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    return Math.max(Math.round((start - due) / DAY), 0);
   }
 
   trackById(_index: number, item: { id: number | string }): number | string {
@@ -185,7 +172,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         {
           id: 'revenue', label: 'Chiffre d\'affaires TTC', icon: 'trending_up', tone: 'primary',
           value: s.totalRevenue, decimals: 3, suffix: ' TND',
-          hint: 'Factures émises, en retard ou payées', link: this.routes.invoices
+          hint: 'Factures émises ou payées', link: this.routes.invoices
         },
         {
           id: 'collected', label: 'Encaissé', icon: 'account_balance_wallet', tone: 'success',
@@ -195,10 +182,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         {
           id: 'outstanding', label: 'Reste à encaisser', icon: 'hourglass_top',
           tone: s.totalOutstanding > 0 ? 'warning' : 'success',
-          value: s.totalOutstanding, decimals: 3, suffix: ' TND', alert: s.overdueInvoices > 0,
-          hint: s.overdueInvoices > 0
-            ? `Dont ${count(s.overdueInvoices, 'facture', 'factures')} en retard`
-            : 'Aucune facture en retard',
+          value: s.totalOutstanding, decimals: 3, suffix: ' TND', alert: s.totalOutstanding > 0,
+          hint: s.totalOutstanding > 0 ? 'Factures pas encore réglées' : 'Tout est encaissé',
           link: this.routes.invoices
         }
       );
@@ -222,9 +207,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       },
       {
         id: 'unpaid', label: 'Factures impayées', icon: 'receipt_long',
-        tone: s.overdueInvoices > 0 ? 'danger' : 'primary', value: s.unpaidInvoices, alert: s.overdueInvoices > 0,
-        hint: s.overdueInvoices > 0 ? `${count(s.overdueInvoices, 'en retard', 'en retard')} de paiement`
-          : 'Aucune facture en retard',
+        tone: s.unpaidInvoices > 0 ? 'warning' : 'primary', value: s.unpaidInvoices, alert: s.unpaidInvoices > 0,
+        hint: s.unpaidInvoices > 0 ? 'À encaisser à la livraison' : 'Toutes les factures sont réglées',
         link: this.routes.invoices
       },
       {

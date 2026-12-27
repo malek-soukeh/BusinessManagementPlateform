@@ -35,6 +35,16 @@
           </mat-form-field>
 
           <mat-form-field appearance="outline">
+            <mat-label>Code-barres</mat-label>
+            <mat-icon matSuffix aria-hidden="true">qr_code_scanner</mat-icon>
+            <input matInput formControlName="barcode" autocomplete="off" inputmode="numeric" />
+            <mat-hint>Facultatif : scannez-le pour le retrouver à la caisse.</mat-hint>
+            <mat-error *ngIf="form.controls.barcode.hasError('maxlength')">50 caractères maximum.</mat-error>
+            <mat-error *ngIf="form.controls.barcode.hasError('pattern')">Chiffres, lettres, points et tirets uniquement.</mat-error>
+            <mat-error *ngIf="form.controls.barcode.hasError('taken')">Ce code-barres est déjà utilisé.</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
             <mat-label>Catégorie</mat-label>
             <mat-select formControlName="categoryId">
               <mat-option *ngFor="let node of categories" [value]="node.category.id">

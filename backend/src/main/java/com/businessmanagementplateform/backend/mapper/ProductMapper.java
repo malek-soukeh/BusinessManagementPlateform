@@ -15,6 +15,7 @@ public class ProductMapper {
         return new ProductResponse(
                 product.getId(),
                 product.getReference(),
+                product.getBarcode(),
                 product.getName(),
                 product.getDescription(),
                 includeCost ? product.getPurchasePrice() : null,

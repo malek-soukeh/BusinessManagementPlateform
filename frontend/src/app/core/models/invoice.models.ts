@@ -2,18 +2,17 @@ import { OrderItem, OrderStatus } from './order.models';
 import { PaymentMethod, toMillimes } from './payment.models';
 
 /** DRAFT exists in the database but the API never creates a draft: an invoice is ISSUED at once. */
-export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'OVERDUE' | 'CANCELLED';
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PAID' | 'CANCELLED';
 export type PaymentStatus = 'UNPAID' | 'PARTIALLY_PAID' | 'PAID';
 
 /** The statuses that can be filtered on (a draft never appears). */
-export const INVOICE_STATUSES: InvoiceStatus[] = ['ISSUED', 'OVERDUE', 'PAID', 'CANCELLED'];
+export const INVOICE_STATUSES: InvoiceStatus[] = ['ISSUED', 'PAID', 'CANCELLED'];
 export const PAYMENT_STATUSES: PaymentStatus[] = ['UNPAID', 'PARTIALLY_PAID', 'PAID'];
 
 export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   DRAFT: 'Brouillon',
   ISSUED: 'Émise',
   PAID: 'Payée',
-  OVERDUE: 'En retard',
   CANCELLED: 'Annulée'
 };
 
@@ -21,7 +20,6 @@ export const INVOICE_STATUS_TONES: Record<InvoiceStatus, string> = {
   DRAFT: 'muted',
   ISSUED: 'info',
   PAID: 'success',
-  OVERDUE: 'danger',
   CANCELLED: 'muted'
 };
 
@@ -83,6 +81,8 @@ export interface Invoice extends InvoiceSummary {
   creditedAmount?: number;
   /** Part of the credit notes given back to him. */
   refundedAmount?: number;
+  /** E-mailed to the customer at the delivery. */
+  emailedAt?: string | null;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
@@ -134,12 +134,11 @@ export function returnAmounts(invoice: Invoice, quantities: Record<number, numbe
   return { credit: Number(credit) / 1000, refund: refund > 0n ? Number(refund) / 1000 : 0 };
 }
 
-/** Body of POST /api/invoices: without discount nor due date, the API uses 0 and 30 days. */
+/** Body of POST /api/invoices: the invoice is paid in full as soon as it is created. */
 export interface InvoiceCreatePayload {
   orderId: number;
   discount: number | null;
-  /** ISO yyyy-MM-dd, not before today. */
-  dueDate: string | null;
+  paymentMethod: PaymentMethod;
 }
 
 export interface InvoiceQuery {
@@ -151,18 +150,10 @@ export interface InvoiceQuery {
   size: number;
 }
 
-/** The API cancels an issued or overdue invoice, and only without payment nor credit note. */
+/** The API cancels an issued invoice, and only without payment nor credit note. */
 export function canCancelInvoice(invoice: Pick<Invoice, 'status' | 'paymentStatus' | 'creditedAmount'>): boolean {
-  return (invoice.status === 'ISSUED' || invoice.status === 'OVERDUE') && invoice.paymentStatus === 'UNPAID'
+  return invoice.status === 'ISSUED' && invoice.paymentStatus === 'UNPAID'
     && !invoice.creditedAmount;
-}
-
-/** Whole days since the due date (yyyy-MM-dd), 0 when it is not past. */
-export function daysOverdue(dueDate: string, today = new Date()): number {
-  const [year, month, day] = dueDate.split('-').map(Number);
-  const due = new Date(year, month - 1, day).getTime();
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  return Math.max(Math.round((start - due) / 86_400_000), 0);
 }
 
 /** Today as yyyy-MM-dd in the local time zone (the API compares with its own local date). */

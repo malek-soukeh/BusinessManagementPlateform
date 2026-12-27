@@ -1,5 +1,8 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.event.OrderDeliveredEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.businessmanagementplateform.backend.dto.CreateOrderRequest;
 import com.businessmanagementplateform.backend.dto.OrderItemRequest;
 import com.businessmanagementplateform.backend.dto.OrderResponse;
@@ -61,10 +64,23 @@ public class OrderService {
     private final InvoiceRepository invoiceRepository;
     private final DeliveryRepository deliveryRepository;
     private final InvoiceService invoiceService;
+    private final DeliveryPaymentService deliveryPayments;
+    private final ApplicationEventPublisher events;
     private final OrderMapper orderMapper;
 
     /** A line whose price is already decided (null: the current selling price of the product). */
-    public record PricedLine(Long productId, int quantity, BigDecimal unitPrice) {
+    /**
+     * A line to create: the agreed price, or the current selling price when null, less the discount rate.
+     *
+     * @param discountRate percent taken off the price; null for none
+     */
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    public record PricedLine(Long productId, int quantity, BigDecimal unitPrice, BigDecimal discountRate) {
+
+        public PricedLine(Long productId, int quantity, BigDecimal unitPrice) {
+            this(productId, quantity, unitPrice, null);
+        }
     }
 
     @Transactional
@@ -89,7 +105,13 @@ public class OrderService {
     @Transactional
     public Order createCounterSale(Long customerId, List<OrderItemRequest> items, UUID clientRequestId,
                                    String userEmail) {
-        Order order = createOrder(customerId, atCurrentPrices(items), userEmail);
+        return createCounterSale(clientRequestId, customerId, atCurrentPrices(items), userEmail);
+    }
+
+    /** Same, with the discount of each line. */
+    @Transactional
+    public Order createCounterSale(UUID clientRequestId, Long customerId, List<PricedLine> lines, String userEmail) {
+        Order order = createOrder(customerId, lines, userEmail);
         order.setSaleType(SaleType.COUNTER);
         order.setClientRequestId(clientRequestId);
         moveStock(order, userEmail, -1, StockMovementReason.ORDER_CONFIRMED);
@@ -150,6 +172,16 @@ public class OrderService {
 
     @Transactional
     public OrderResponse changeStatus(Long id, OrderStatus newStatus, String userEmail) {
+        return changeStatus(id, newStatus, userEmail, null);
+    }
+
+    /**
+     * Same; a delivered order is paid at once, in full.
+     *
+     * @param paidWith how the customer paid when he received the goods; cash when not given
+     */
+    @Transactional
+    public OrderResponse changeStatus(Long id, OrderStatus newStatus, String userEmail, PaymentMethod paidWith) {
         Order order = getOrderForUpdate(id);
         OrderStatus current = order.getStatus();
 
@@ -172,6 +204,10 @@ public class OrderService {
         stampDelivery(order);
         Order saved = orderRepository.saveAndFlush(order);
         invoiceService.generateAutomatically(saved);
+        if (newStatus == OrderStatus.DELIVERED) {
+            deliveryPayments.collect(saved, paidWith == null ? PaymentMethod.CASH : paidWith, userEmail);
+            events.publishEvent(new OrderDeliveredEvent(saved.getId()));
+        }
         return orderMapper.toResponse(saved);
     }
 
@@ -187,6 +223,79 @@ public class OrderService {
                     "Cannot change order status from " + order.getStatus() + " to " + OrderStatus.CONFIRMED);
         }
         order.setStatus(OrderStatus.CONFIRMED);
+        orderRepository.saveAndFlush(order);
+    }
+
+    /**
+     * Cancels an order whose delivery failed before the given moment and was not planned again: what was paid
+     * in advance is cancelled with its invoice, and the stock comes back. False when the order moved meanwhile.
+     */
+    @Transactional
+    public boolean cancelAfterFailedDelivery(Long id, Instant failedBefore) {
+        Order order = getOrderForUpdate(id);
+        boolean expired = deliveryRepository.findByOrderId(id)
+                .map(delivery -> delivery.getFailedAt() != null && delivery.getFailedAt().isBefore(failedBefore))
+                .orElse(false);
+        if (order.getStatus() != OrderStatus.CONFIRMED || !expired) {
+            return false;
+        }
+        // Done in the name of the seller of the order: no one is connected.
+        String sellerEmail = order.getCreatedBy().getEmail();
+        deliveryPayments.cancelInvoice(order, "Commande annulée : livraison impossible", sellerEmail);
+        moveStock(order, sellerEmail, 1, StockMovementReason.ORDER_CANCELLED);
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.saveAndFlush(order);
+        return true;
+    }
+
+    /**
+     * The customer refuses part of the goods at the door: the order keeps what he accepts (lines and total), the
+     * refused units go back to the stock. Called with the order locked.
+     *
+     * @param refused quantity refused per order line id
+     */
+    @Transactional
+    public void refuseItems(Order order, Map<Long, Integer> refused, String reason, String userEmail) {
+        Map<Long, OrderItem> lines = order.getItems().stream()
+                .collect(Collectors.toMap(OrderItem::getId, Function.identity()));
+        int ordered = order.getItems().stream().mapToInt(OrderItem::getQuantity).sum();
+        int refusedUnits = 0;
+        for (Map.Entry<Long, Integer> entry : refused.entrySet()) {
+            OrderItem line = lines.get(entry.getKey());
+            if (line == null) {
+                throw new ResourceNotFoundException("Order line not found with id " + entry.getKey());
+            }
+            if (entry.getValue() > line.getQuantity()) {
+                throw new ConflictException(ErrorCode.REFUSAL_QUANTITY_TOO_HIGH, "Cannot refuse " + entry.getValue()
+                        + " of " + line.getProduct().getReference() + ": " + line.getQuantity() + " delivered");
+            }
+            refusedUnits += entry.getValue();
+        }
+        if (refusedUnits >= ordered) {
+            throw new ConflictException(ErrorCode.REFUSAL_OF_EVERYTHING,
+                    "Everything is refused: report a failed delivery of " + order.getOrderNumber());
+        }
+
+        User user = getUser(userEmail);
+        List<Long> productIds = refused.keySet().stream()
+                .map(lineId -> lines.get(lineId).getProduct().getId()).distinct().sorted().toList();
+        Map<Long, Product> products = productRepository.findAllByIdForUpdate(productIds).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        String note = "Refused at the delivery of " + order.getOrderNumber() + ": " + reason.trim();
+        refused.forEach((lineId, quantity) -> {
+            OrderItem line = lines.get(lineId);
+            stockService.applyOrderMovement(products.get(line.getProduct().getId()), quantity,
+                    StockMovementReason.DELIVERY_REFUSED, order.getId(), note, user);
+            int kept = line.getQuantity() - quantity;
+            if (kept == 0) {
+                order.getItems().remove(line);
+            } else {
+                line.setQuantity(kept);
+                line.setSubtotal(line.getUnitPrice().multiply(BigDecimal.valueOf(kept)).setScale(3, RoundingMode.HALF_UP));
+            }
+        });
+        order.setTotalAmount(order.getItems().stream().map(OrderItem::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(3, RoundingMode.HALF_UP));
         orderRepository.saveAndFlush(order);
     }
 
@@ -249,7 +358,10 @@ public class OrderService {
                         + ": available " + product.getQuantity() + ", requested " + item.quantity());
             }
 
-            BigDecimal unitPrice = item.unitPrice() != null ? item.unitPrice() : product.getSellingPrice();
+            BigDecimal basePrice = item.unitPrice() != null ? item.unitPrice() : product.getSellingPrice();
+            BigDecimal rate = item.discountRate() == null ? BigDecimal.ZERO : item.discountRate().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal unitPrice = rate.signum() == 0 ? basePrice
+                    : basePrice.multiply(HUNDRED.subtract(rate)).divide(HUNDRED, 3, RoundingMode.HALF_UP);
             BigDecimal subtotal = unitPrice
                     .multiply(BigDecimal.valueOf(item.quantity()))
                     .setScale(3, RoundingMode.HALF_UP);
@@ -258,6 +370,7 @@ public class OrderService {
                     .product(product)
                     .quantity(item.quantity())
                     .unitPrice(unitPrice)
+                    .discountRate(rate)
                     .subtotal(subtotal)
                     .build());
             total = total.add(subtotal);

@@ -54,6 +54,11 @@ public class Payment {
     @Column(name = "refund_reason", length = 255)
     private String refundReason;
 
+    /** The handover of the courier that gave this money in or out; null until then (V24). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "handover_id")
+    private CashHandover handover;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

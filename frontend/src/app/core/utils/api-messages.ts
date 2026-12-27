@@ -17,8 +17,7 @@ const STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'annulée',
   DRAFT: 'brouillon',
   ISSUED: 'émise',
-  PAID: 'payée',
-  OVERDUE: 'en retard'
+  PAID: 'payée'
 };
 
 const status = (value: string) => STATUS_LABELS[value] ?? value;
@@ -92,6 +91,8 @@ const RULES: Rule[] = [
   // Products and stock
   ['REFERENCE_ALREADY_USED', /^Reference already in use(?:: (.+))?$/,
     ref => `La référence ${ref} est déjà utilisée.`, 'Cette référence est déjà utilisée.'],
+  ['BARCODE_ALREADY_USED', /^Barcode already in use(?:: (.+))?$/,
+    code => `Le code-barres ${code} est déjà utilisé par un autre produit.`, 'Ce code-barres est déjà utilisé par un autre produit.'],
   ['PRODUCT_INACTIVE', /^Product is inactive(?:: (.+))?$/,
     ref => `Le produit ${ref} est inactif.`, 'Ce produit est inactif.'],
   ['INSUFFICIENT_STOCK', /^Insufficient stock for (.+): available (-?\d+), requested (\d+)$/,
@@ -148,6 +149,11 @@ const RULES: Rule[] = [
   ['CASH_RECEIVED_TOO_LOW', /^The cash received is less than the total/,
     () => 'Le montant reçu est inférieur au total à payer.'],
   ['SALE_ALREADY_CANCELLED', /^The sale is already cancelled/, () => 'Cette vente est déjà annulée.'],
+  ['DISCOUNT_ABOVE_LIMIT', /^A discount of (.+) % needs a manager: (.+) % at most$/,
+    (rate, max) => `Une remise de ${rate} % demande un responsable : ${max} % au plus.`,
+    'Cette remise demande un responsable.'],
+  ['PAYMENTS_DO_NOT_MATCH_TOTAL', /^The payments add up to/,
+    () => 'Les paiements ne correspondent pas au total : reprenez l\'encaissement.'],
 
   // Invoices and payments
   ['ORDER_NOT_INVOICEABLE', /^Cannot invoice an order with status (\w+)/,
@@ -158,8 +164,6 @@ const RULES: Rule[] = [
   ['DISCOUNT_EXCEEDS_TOTAL', /^Discount cannot exceed the order total(?:: (.+))?$/,
     total => `La remise ne peut pas dépasser le total de la commande (${money(total)} TND).`,
     'La remise ne peut pas dépasser le total de la commande.'],
-  ['DUE_DATE_BEFORE_ISSUE_DATE', /^Due date cannot be before the issue date/,
-    () => 'L\'échéance ne peut pas précéder la date d\'émission.'],
   ['INVOICE_NOT_CANCELLABLE', /^Cannot cancel an invoice with status (\w+)$/,
     current => `Une facture ${status(current)} ne peut pas être annulée.`, 'Cette facture ne peut pas être annulée.'],
   ['INVOICE_HAS_PAYMENTS', /^Cannot cancel an invoice that already has payments/,
@@ -181,21 +185,33 @@ const RULES: Rule[] = [
   ['INVOICE_NOT_PAYABLE', /^Cannot register a payment on an invoice with status (\w+)$/,
     current => `Impossible d'enregistrer un paiement sur une facture ${status(current)}.`,
     'Impossible d\'enregistrer un paiement sur cette facture.'],
-  ['PAYMENT_EXCEEDS_REMAINING', /^Payment exceeds the remaining balance: (.+) left on invoice (.+)$/,
-    (left, invoice) => `Le paiement dépasse le reste à payer de la facture ${invoice} (${money(left)} TND).`,
-    'Le paiement dépasse le reste à payer de la facture.'],
+  ['PAYMENT_MUST_SETTLE', /^A payment must settle the invoice: (.+) left on invoice (.+)$/,
+    (left, invoice) => `Le paiement doit régler toute la facture ${invoice} : ${money(left)} TND.`,
+    'Le paiement doit régler toute la facture.'],
   ['PAYMENT_BEFORE_INVOICE', /^Payment date cannot be before the issue date of the invoice: (\d{4}-\d{2}-\d{2})$/,
     date => `Le paiement ne peut pas être antérieur à la facture, émise le ${isoDate(date)}.`,
     'Le paiement ne peut pas être antérieur à la date de la facture.'],
 
-  // Payment reminders
-  ['INVOICE_NOT_REMINDABLE', /^Invoice (\S+) cannot be reminded/,
-    invoice => `La facture ${invoice} ne peut pas être relancée : elle est payée, annulée ou n'a plus de reste à payer.`,
-    'Cette facture ne peut pas être relancée.'],
-  ['CUSTOMER_WITHOUT_EMAIL', /^The customer has no e-mail/,
-    () => 'Ce client n\'a pas d\'e-mail : ajoutez-le sur sa fiche pour pouvoir le relancer.'],
-  ['MAIL_NOT_CONFIGURED', /^No mail server is configured/,
-    () => 'L\'envoi d\'e-mails n\'est pas configuré sur le serveur : la relance ne peut pas partir.'],
+  // Deliveries
+  ['ORDER_NOT_DELIVERED', /^The order (.+) is not delivered$/,
+    order => `La commande ${order} n'est pas encore livrée.`, 'Cette commande n\'est pas encore livrée.'],
+  ['DELIVERY_NOT_INVOICED', /^The order (.+) has no invoice$/,
+    order => `La commande ${order} n'a pas de facture : demandez au responsable de la créer.`,
+    'Cette commande n\'a pas de facture : demandez au responsable de la créer.'],
+  ['DELIVERY_NOT_ON_THE_WAY', /^Only a delivery on the way can be partly refused/,
+    () => 'Un refus partiel s\'enregistre pendant la livraison, une fois parti.'],
+  ['REFUSAL_AFTER_INVOICE', /^The order (.+) is already invoiced: deliver it/,
+    order => `La commande ${order} est déjà facturée : marquez-la livrée, puis enregistrez un retour.`,
+    'Cette commande est déjà facturée : marquez-la livrée, puis enregistrez un retour.'],
+  ['REFUSAL_QUANTITY_TOO_HIGH', /^Cannot refuse (\d+) of (.+): (\d+) delivered$/,
+    (_refused, reference, delivered) => `${reference} : seulement ${delivered} unité(s) à livrer.`,
+    'La quantité refusée dépasse la quantité livrée.'],
+  ['REFUSAL_OF_EVERYTHING', /^Everything is refused/,
+    () => 'Tout est refusé : signalez plutôt « Livraison impossible ».'],
+  ['NOTHING_TO_HAND_OVER', /has nothing to hand over$/, () => 'Ce livreur n\'a rien à remettre.'],
+  ['HANDOVER_OUTDATED', /^The amounts to hand over changed/,
+    () => 'Les montants ont changé entre-temps : vérifiez-les, puis recommencez.'],
+  ['HANDOVER_NOTE_REQUIRED', /needs a note$/, () => 'Expliquez l\'écart de caisse dans la note.'],
 
   // Users
   ['CANNOT_CHANGE_OWN_EMAIL', /^You cannot change your own email$/, () => 'Vous ne pouvez pas modifier votre propre email.'],

@@ -1,5 +1,7 @@
 package com.businessmanagementplateform.backend.mapper;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import com.businessmanagementplateform.backend.dto.CourierResponse;
 import com.businessmanagementplateform.backend.dto.DeliveryItemResponse;
 import com.businessmanagementplateform.backend.dto.DeliveryResponse;
@@ -14,7 +16,7 @@ import java.util.List;
 @Component
 public class DeliveryMapper {
 
-    public DeliveryResponse toResponse(Delivery delivery, List<OrderItem> items) {
+    public DeliveryResponse toResponse(Delivery delivery, List<OrderItem> items, Instant autoCancelAt, BigDecimal amountDue) {
         Customer customer = delivery.getOrder().getCustomer();
         return new DeliveryResponse(
                 delivery.getId(),
@@ -36,7 +38,9 @@ public class DeliveryMapper {
                 delivery.getFailedAt(),
                 delivery.getFailureReason() == null ? null : delivery.getFailureReason().name(),
                 delivery.getFailureNote(),
-                items.stream().map(item -> new DeliveryItemResponse(
+                autoCancelAt,
+                amountDue,
+                items.stream().map(item -> new DeliveryItemResponse(item.getId(),
                         item.getProduct().getReference(), item.getProduct().getName(), item.getQuantity())).toList());
     }
 

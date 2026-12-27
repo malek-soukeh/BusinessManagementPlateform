@@ -4,11 +4,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { Invoice, todayIso } from '../../../core/models/invoice.models';
 import {
-  PAYMENT_METHODS, PAYMENT_METHOD_ICONS, PAYMENT_METHOD_LABELS, Payment, PaymentMethod, toMillimes
+  PAYMENT_METHODS, PAYMENT_METHOD_ICONS, PAYMENT_METHOD_LABELS, Payment, PaymentMethod
 } from '../../../core/models/payment.models';
 import { PaymentService } from '../../../core/services/payment.service';
 import { extractErrorMessage } from '../../../core/utils/http-error.util';
-import { maxDecimals } from '../../../shared/validators';
 
 export interface PaymentDialogData {
   invoice: Pick<Invoice, 'id' | 'invoiceNumber' | 'totalAmount' | 'issueDate'>;
@@ -24,7 +23,7 @@ function notFuture(control: AbstractControl): ValidationErrors | null {
 
 /**
  * Records a payment on an invoice (ADMIN and MANAGER). Closes with the payment, or nothing when cancelled.
- * The amount is checked against what is left to pay here already; the API checks it again.
+ * The payment always settles the invoice: the amount is what is left to pay.
  */
 @Component({
   selector: 'app-payment-dialog',
@@ -43,20 +42,11 @@ export class PaymentDialogComponent {
   errorMessage: string | null = null;
 
   readonly form = this.fb.group({
-    amount: this.fb.control<number | null>(this.data.remaining, [
-      Validators.required, Validators.min(0.001), maxDecimals(3), control => this.checkRemaining(control)
-    ]),
     method: this.fb.nonNullable.control<PaymentMethod>('BANK_TRANSFER'),
     paymentDate: this.fb.nonNullable.control(todayIso(), [
       Validators.required, notFuture, control => this.checkNotBeforeInvoice(control)
     ])
   });
-
-  /** What will be left to pay after this payment, never negative. */
-  get remainingAfter(): number {
-    const amount = toMillimes(Number(this.form.controls.amount.value) || 0);
-    return Math.max(toMillimes(this.data.remaining) - amount, 0) / 1000;
-  }
 
   methodLabel(method: PaymentMethod): string {
     return PAYMENT_METHOD_LABELS[method];
@@ -64,10 +54,6 @@ export class PaymentDialogComponent {
 
   methodIcon(method: PaymentMethod): string {
     return PAYMENT_METHOD_ICONS[method];
-  }
-
-  payAll(): void {
-    this.form.controls.amount.setValue(this.data.remaining);
   }
 
   submit(): void {
@@ -79,7 +65,7 @@ export class PaymentDialogComponent {
     this.saving = true;
     this.errorMessage = null;
     this.payments.record(this.data.invoice.id, {
-      amount: Number(value.amount),
+      amount: this.data.remaining,
       method: value.method,
       paymentDate: this.toInstant(value.paymentDate)
     }).subscribe({
@@ -93,11 +79,6 @@ export class PaymentDialogComponent {
 
   cancel(): void {
     this.dialogRef.close();
-  }
-
-  private checkRemaining(control: AbstractControl): ValidationErrors | null {
-    const amount = Number(control.value) || 0;
-    return toMillimes(amount) > toMillimes(this.data.remaining) ? { tooHigh: true } : null;
   }
 
   /** The API refuses a payment made before the invoice (yyyy-MM-dd dates compare as text). */

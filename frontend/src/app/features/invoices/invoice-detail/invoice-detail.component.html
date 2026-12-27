@@ -73,11 +73,6 @@
   <ng-container *ngIf="invoice && !loading">
     <h1 class="print-title">Facture {{ invoice.invoiceNumber }}</h1>
 
-    <div class="panel overdue no-print" role="status" *ngIf="delay > 0">
-      <mat-icon aria-hidden="true">schedule</mat-icon>
-      Échéance dépassée de {{ delay }} jour{{ delay > 1 ? 's' : '' }}.
-    </div>
-
     <section class="info">
       <div class="panel info-item">
         <span class="info-label">Client</span>
@@ -91,9 +86,9 @@
         <span class="info-label">Émise le</span>
         <span class="info-value">{{ invoice.issueDate | date: 'dd/MM/yyyy' }}</span>
       </div>
-      <div class="panel info-item">
-        <span class="info-label">Échéance</span>
-        <span class="info-value" [class.late]="delay > 0">{{ invoice.dueDate | date: 'dd/MM/yyyy' }}</span>
+      <div class="panel info-item" *ngIf="invoice.emailedAt as emailedAt">
+        <span class="info-label">Envoyée au client</span>
+        <span class="info-value emailed">{{ emailedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
       </div>
     </section>
 
@@ -193,7 +188,5 @@
     </section>
 
     <app-invoice-credit-notes [invoice]="invoice"></app-invoice-credit-notes>
-
-    <app-invoice-reminders [invoice]="invoice" [canManage]="canManage"></app-invoice-reminders>
   </ng-container>
 </div>

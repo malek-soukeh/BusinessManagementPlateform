@@ -26,18 +26,16 @@ et un journal d'audit.
 | Module | Ce qu'il permet |
 |---|---|
 | Authentification | Connexion par JWT, profil, changement de mot de passe, déconnexion côté serveur (le jeton est révoqué) |
-| Tableau de bord | Chiffres clés : clients, produits en alerte de stock, commandes par statut, factures impayées et en retard, chiffre d'affaires encaissé et restant dû |
-| Clients | Création, recherche, modification, activation et désactivation ; **score de risque de paiement** (0 à 100 : retards en cours, ponctualité passée, plafond de crédit) dans la liste et la fiche, et **alerte** dans les formulaires de commande et de devis ; plafond de crédit par client |
+| Tableau de bord | Chiffres clés : clients, produits en alerte de stock, commandes par statut, factures pas encore réglées, chiffre d'affaires encaissé |
+| Clients | Création, recherche, modification, activation et désactivation |
 | Catégories | Arbre de catégories (catégorie parente) |
 | Produits | Catalogue, prix de vente, prix d'achat (caché aux employés), seuil d'alerte |
 | Stock | Ajustements manuels et historique de chaque mouvement |
 | Réapprovisionnement | **Suggestions de commande fournisseur** : vitesse de vente réelle (3 mois par défaut), date de rupture prévue, quantité à commander (délai fournisseur + 30 jours de ventes + stock minimum − disponible, commandes en attente déduites), urgence et coût estimé ; **export CSV** pour le fournisseur |
 | Devis | Offre en brouillon puis envoyée, acceptée ou refusée, **expirée automatiquement** après sa date de validité ; **PDF avec « bon pour accord »** ([exemple](docs/images/devis-exemple.pdf)) ; transformée en commande en un clic, aux prix du devis ; taux de transformation au tableau de bord |
 | Commandes | Création avec lignes, cycle `PENDING → CONFIRMED → SHIPPED → DELIVERED` ou `CANCELLED` ; le stock sort à la confirmation et revient à l'annulation |
-| Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, échéance ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) ; passage automatique en `OVERDUE` chaque nuit |
-| Relances | **Relances automatiques** des factures en retard, chaque matin, en 3 niveaux (rappel courtois à J+1, relance à J+15, dernier rappel à J+30) : e-mail au client avec la facture PDF ; relance manuelle depuis la facture ; historique de chaque envoi, échecs compris |
-| Paiements | Paiements partiels ou complets d'une facture (espèces, virement, carte, chèque) |
-| Trésorerie | **Prévision des encaissements** semaine par semaine (4 semaines, 3 ou 6 mois) : chaque facture impayée est attendue à son échéance plus le retard habituel de son client ; montants en retard à part, encaissé du mois |
+| Factures | Facturation d'une commande confirmée, TVA, remise, timbre fiscal, **réglée en totalité dès sa création** (paiement comptant) ; **PDF prêt à envoyer** (vendeur, client, matricules fiscaux, total en toutes lettres, [exemple](docs/images/facture-exemple.pdf)) |
+| Paiements | **Paiement comptant uniquement** : chaque facture est réglée en une fois et en totalité (espèces, virement, carte, chèque), à la livraison ou à la création de la facture ; pas d'échéance ni de paiement différé |
 | Rapports | Ventes par jour ou par mois, classement des produits et des clients, meilleures et moins bonnes ventes, alertes de stock, commandes par statut |
 | Journal d'audit | Qui a fait quoi et quand : connexions (réussies ou non), déconnexions, chaque création, modification ou suppression |
 | Utilisateurs | Gestion des comptes et des rôles (administrateur seulement) |
@@ -48,7 +46,7 @@ et un journal d'audit.
 |---|:---:|:---:|:---:|
 | Tableau de bord | tout | tout | ses propres commandes et factures |
 | Clients : consulter, créer, modifier | ✓ | ✓ | ✓ |
-| Clients : activer, désactiver, supprimer, plafond de crédit | ✓ | ✓ | |
+| Clients : activer, désactiver, supprimer | ✓ | ✓ | |
 | Clients : risque de paiement | ✓ (avec montants) | ✓ (avec montants) | ✓ (niveau et score) |
 | Produits et stock : consulter | ✓ | ✓ | ✓ (sans le prix d'achat) |
 | Produits, catégories et stock : modifier | ✓ | ✓ | |
@@ -125,13 +123,12 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `JWT_SECRET` | clé de signature des jetons (32 caractères minimum) | obligatoire |
 | `JWT_EXPIRATION_MINUTES` | durée de validité d'un jeton | `60` |
 | `INVOICE_TAX_RATE` | taux de TVA en % | `19` |
-| `INVOICE_AUTOMATIC` | moment où la facture d'une commande se crée toute seule : `DELIVERED` (livrée), `CONFIRMED` (confirmée) ou `OFF` (jamais) | `DELIVERED` |
+| `DELIVERY_FAILURE_CANCEL_HOURS` | heures qu'une commande dont la livraison a échoué attend d'être replanifiée avant d'être annulée toute seule (0 le désactive) | `24` |
 | `POS_STAMP_DUTY` | timbre fiscal ajouté à chaque vente en caisse (0 le désactive) | celui des factures |
+| `POS_MAX_DISCOUNT_RATE` | remise la plus forte qu'un caissier peut faire en caisse, en % (sans limite pour un responsable) | `10` |
 | `INVOICE_STAMP_DUTY` | timbre fiscal ajouté à chaque nouvelle facture (0 le désactive) | `1.000` |
-| `INVOICE_PAYMENT_TERMS_DAYS` | délai de paiement d'une facture | `30` |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | serveur d'e-mail (SMTP) des relances ; vide : aucun e-mail ne part. Docker les envoie par défaut à Mailpit | Mailpit |
-| `MAIL_FROM` | adresse d'expéditeur des relances | `COMPANY_EMAIL` |
-| `REMINDERS_AUTOMATIC`, `REMINDER_LEVEL_DAYS` | relances automatiques chaque matin, et jours de retard de chaque niveau | `true`, `1,15,30` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | serveur d'e-mail (SMTP) des e-mails aux clients (factures, livraisons impossibles) ; vide : aucun e-mail ne part. Docker les envoie par défaut à Mailpit | Mailpit |
+| `MAIL_FROM` | adresse d'expéditeur des e-mails aux clients | `COMPANY_EMAIL` |
 | `RESTOCK_LEAD_DAYS`, `RESTOCK_COVERAGE_DAYS` | délai de livraison du fournisseur et jours de ventes couverts par une commande suggérée | `7`, `30` |
 | `QUOTE_VALIDITY_DAYS` | validité d'un devis quand aucune date n'est choisie | `30` |
 | `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur imprimé en haut des factures PDF (une valeur vide est omise) | vides |
@@ -205,7 +202,6 @@ dans Swagger UI (`/swagger-ui.html`).
 | Commandes | `GET/POST /orders`, `GET/PUT /orders/{id}`, `PATCH /orders/{id}/status` |
 | Factures | `GET/POST /invoices`, `GET /invoices/{id}`, `GET /invoices/{id}/pdf`, `POST /invoices/{id}/cancel` |
 | Paiements | `GET/POST /invoices/{id}/payments` |
-| Relances | `GET/POST /invoices/{id}/reminders` |
 | Rapports | `GET /reports/sales`, `/reports/sales/products`, `/reports/sales/customers`, `/reports/products/best-sellers`, `/reports/products/least-sold`, `/reports/products/stock-alerts`, `/reports/orders/by-status`, `/reports/cash-forecast?weeks=`, `/reports/restock?days=` |
 | Journal d'audit | `GET /audit-logs` |
 | Utilisateurs | `GET/POST /users`, `GET/PUT/DELETE /users/{id}`, `PATCH /users/{id}/status` |

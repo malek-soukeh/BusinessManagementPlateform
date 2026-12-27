@@ -20,6 +20,15 @@ public interface ProductRepository
 
     boolean existsByReferenceAndIdNot(String reference, Long id);
 
+    /** The categories that have active products, by name: the tabs of the cash register. */
+    @Query("select distinct c.id as id, c.name as name from Product p join p.category c "
+            + "where p.status = com.businessmanagementplateform.backend.enums.ProductStatus.ACTIVE order by c.name")
+    List<Object[]> findSellableCategories();
+
+    boolean existsByBarcode(String barcode);
+
+    boolean existsByBarcodeAndIdNot(String barcode, Long id);
+
     Optional<Product> findByReference(String reference);
 
     boolean existsByCategoryId(Long categoryId);

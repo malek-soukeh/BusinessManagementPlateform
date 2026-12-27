@@ -10,7 +10,6 @@ import com.businessmanagementplateform.backend.entity.Order;
 import com.businessmanagementplateform.backend.entity.OrderItem;
 import com.businessmanagementplateform.backend.entity.Product;
 import com.businessmanagementplateform.backend.entity.User;
-import com.businessmanagementplateform.backend.enums.InvoiceAutomation;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.OrderStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
@@ -79,8 +78,7 @@ class InvoiceServiceTest {
 
     private InvoiceService service(String stampDuty) {
         return new InvoiceService(invoiceRepository, orderRepository, paymentRepository,
-                new InvoiceMapper(), CLOCK, new BigDecimal("19"), new BigDecimal(stampDuty), 30,
-                InvoiceAutomation.DELIVERED);
+                new InvoiceMapper(), CLOCK, new BigDecimal("19"), new BigDecimal(stampDuty));
     }
 
     private Order order(OrderStatus status, String total) {
@@ -163,7 +161,7 @@ class InvoiceServiceTest {
         assertThat(response.status()).isEqualTo("ISSUED");
         assertThat(response.paymentStatus()).isEqualTo("UNPAID");
         assertThat(response.issueDate()).isEqualTo(TODAY);
-        assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(30));
+        assertThat(response.dueDate()).isEqualTo(TODAY);
         assertThat(response.items()).hasSize(1);
     }
 
@@ -180,17 +178,6 @@ class InvoiceServiceTest {
     }
 
     @Test
-    void generate_usesTheRequestedDueDate() {
-        givenOrder(OrderStatus.CONFIRMED, "100.000");
-        givenSuccessfulSave();
-
-        InvoiceResponse response = invoiceService.generate(
-                new CreateInvoiceRequest(5L, null, TODAY.plusDays(10)));
-
-        assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(10));
-    }
-
-    @Test
     void generate_allowsADiscountEqualToTheSubtotal() {
         givenOrder(OrderStatus.CONFIRMED, "100.000");
         givenSuccessfulSave();
@@ -200,17 +187,6 @@ class InvoiceServiceTest {
 
         assertThat(response.taxAmount()).isEqualByComparingTo("0.000");
         assertThat(response.totalAmount()).isEqualByComparingTo("0.000");
-    }
-
-    @Test
-    void generate_throwsConflict_whenDueDateIsBeforeToday() {
-        givenOrder(OrderStatus.CONFIRMED, "100.000");
-
-        assertThatThrownBy(() -> invoiceService.generate(
-                new CreateInvoiceRequest(5L, null, TODAY.minusDays(1))))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("Due date");
-        verifyNothingSaved();
     }
 
     @Test
@@ -479,7 +455,7 @@ class InvoiceServiceTest {
     // ---------- cancel ----------
 
     @ParameterizedTest(name = "an {0} invoice without payment can be cancelled")
-    @EnumSource(value = InvoiceStatus.class, names = {"ISSUED", "OVERDUE"})
+    @EnumSource(value = InvoiceStatus.class, names = {"ISSUED"})
     void cancel_cancelsAnInvoiceWithoutPayments(InvoiceStatus status) {
         Invoice invoice = invoice();
         invoice.setStatus(status);
@@ -530,29 +506,4 @@ class InvoiceServiceTest {
                 .hasMessageContaining("99");
     }
 
-    // ---------- markOverdue ----------
-
-    @Test
-    void markOverdue_flagsTheLateIssuedInvoices() {
-        Invoice late1 = invoice();
-        Invoice late2 = invoice();
-        when(invoiceRepository.findByStatusAndDueDateBefore(InvoiceStatus.ISSUED, TODAY))
-                .thenReturn(List.of(late1, late2));
-
-        int count = invoiceService.markOverdue();
-
-        assertThat(count).isEqualTo(2);
-        assertThat(late1.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
-        assertThat(late2.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
-        verify(invoiceRepository).saveAll(List.of(late1, late2));
-    }
-
-    @Test
-    void markOverdue_doesNothing_whenNoInvoiceIsLate() {
-        when(invoiceRepository.findByStatusAndDueDateBefore(InvoiceStatus.ISSUED, TODAY))
-                .thenReturn(List.of());
-
-        assertThat(invoiceService.markOverdue()).isZero();
-        verify(invoiceRepository, never()).saveAll(ArgumentMatchers.<Iterable<Invoice>>any());
-    }
 }

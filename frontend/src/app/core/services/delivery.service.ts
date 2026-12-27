@@ -3,8 +3,10 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { Courier, Delivery, DeliveryFailureReason, DeliveryPayload } from '../models/delivery.models';
+import { Courier, Delivery, DeliveryFailureReason, DeliveryPayload, RefusalPayload } from '../models/delivery.models';
+import { CreditNote, CreditNotePayload, Invoice } from '../models/invoice.models';
 import { Page } from '../models/page.models';
+import { PaymentMethod } from '../models/payment.models';
 
 /**
  * Deliveries. ADMIN and MANAGER give an order to a courier; a COURIER sees and moves only his own
@@ -27,9 +29,27 @@ export class DeliveryService {
     return this.http.post<Delivery>(`${this.url}/${id}/start`, {});
   }
 
-  /** The goods were received: the order becomes delivered. */
-  complete(id: number, recipientName: string): Observable<Delivery> {
-    return this.http.post<Delivery>(`${this.url}/${id}/complete`, { recipientName });
+  /**
+   * The goods were received: the order becomes delivered.
+   * @param paymentMethod how the customer paid the courier, in full; null when nothing was to collect (cash)
+   */
+  complete(id: number, recipientName: string, paymentMethod: PaymentMethod | null): Observable<Delivery> {
+    return this.http.post<Delivery>(`${this.url}/${id}/complete`, { recipientName, paymentMethod });
+  }
+
+  /** The customer refuses part of the goods at the door: the order keeps the rest. */
+  refuse(id: number, payload: RefusalPayload): Observable<Delivery> {
+    return this.http.post<Delivery>(`${this.url}/${id}/refusal`, payload);
+  }
+
+  /** The invoice of a delivery the courier made, for a return. */
+  invoice(id: number): Observable<Invoice> {
+    return this.http.get<Invoice>(`${this.url}/${id}/invoice`);
+  }
+
+  /** The customer gives goods back to the courier. */
+  createCreditNote(id: number, payload: CreditNotePayload): Observable<CreditNote> {
+    return this.http.post<CreditNote>(`${this.url}/${id}/credit-notes`, payload);
   }
 
   /** The goods come back: the order is confirmed again, to be planned again or cancelled. */

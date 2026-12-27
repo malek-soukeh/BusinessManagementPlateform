@@ -2,9 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 
-import { OrderItem } from '../../../core/models/order.models';
 import { PAYMENT_METHOD_LABELS } from '../../../core/models/payment.models';
-import { Sale, SaleSettings, withTax } from '../../../core/models/sale.models';
+import { Sale, SaleItem, SaleSettings, withTax } from '../../../core/models/sale.models';
 import { InvoiceService } from '../../../core/services/invoice.service';
 import { extractErrorMessage } from '../../../core/utils/http-error.util';
 import { printReceipt } from './print-receipt';
@@ -34,15 +33,13 @@ export class ReceiptDialogComponent {
   downloading = false;
   errorMessage: string | null = null;
 
-  get methodLabel(): string {
-    return this.sale.method ? PAYMENT_METHOD_LABELS[this.sale.method] : '';
-  }
+  readonly methodLabels = PAYMENT_METHOD_LABELS;
 
-  lineTotal(item: OrderItem): number {
+  lineTotal(item: SaleItem): number {
     return withTax(item.subtotal, this.sale.taxRate);
   }
 
-  unitPrice(item: OrderItem): number {
+  unitPrice(item: SaleItem): number {
     return withTax(item.unitPrice, this.sale.taxRate);
   }
 

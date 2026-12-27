@@ -52,20 +52,14 @@ describe('PaymentDialogComponent', () => {
   it('proposes to pay what is left, by transfer, today', () => {
     const component = create().componentInstance;
 
-    expect(component.form.getRawValue()).toEqual({ amount: 571, method: 'BANK_TRANSFER', paymentDate: todayIso() });
-    expect(component.remainingAfter).toBe(0);
+    expect(component.form.getRawValue()).toEqual({ method: 'BANK_TRANSFER', paymentDate: todayIso() });
   });
 
-  it('refuses an amount above what is left to pay, zero or with too many decimals', () => {
-    const component = create().componentInstance;
-    const amount = component.form.controls.amount;
+  it('settles all that is left, without asking an amount', () => {
+    const fixture = create();
 
-    amount.setValue(571.001);
-    expect(amount.hasError('tooHigh')).toBeTrue();
-    amount.setValue(0);
-    expect(amount.hasError('min')).toBeTrue();
-    amount.setValue(10.1234);
-    expect(amount.hasError('maxDecimals')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.amount').textContent).toContain('571,000 TND');
+    expect(fixture.nativeElement.querySelector('input[type=number]')).toBeNull();
   });
 
   it('refuses a date in the future', () => {
@@ -85,33 +79,14 @@ describe('PaymentDialogComponent', () => {
     expect(date.valid).toBeTrue();
   });
 
-  it('shows what will be left after a partial payment', () => {
-    const fixture = create();
-
-    fixture.componentInstance.form.controls.amount.setValue(200);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.preview').textContent.replace(/\s/g, ' ')).toContain('371,000 TND');
-  });
-
-  it('fills what is left with "Tout régler"', () => {
-    const fixture = create();
-    const component = fixture.componentInstance;
-
-    component.form.controls.amount.setValue(10);
-    (fixture.nativeElement.querySelector('.pay-all') as HTMLButtonElement).click();
-
-    expect(component.form.controls.amount.value).toBe(571);
-  });
-
   it('records a payment of today without date, so that the API keeps the exact time', () => {
     payments.record.and.returnValue(of(payment));
     const component = create().componentInstance;
 
-    component.form.patchValue({ amount: 200, method: 'CASH' });
+    component.form.patchValue({ method: 'CASH' });
     component.submit();
 
-    expect(payments.record).toHaveBeenCalledWith(4, { amount: 200, method: 'CASH', paymentDate: null });
+    expect(payments.record).toHaveBeenCalledWith(4, { amount: 571, method: 'CASH', paymentDate: null });
     expect(dialogRef.close).toHaveBeenCalledWith(payment);
   });
 
@@ -119,7 +94,7 @@ describe('PaymentDialogComponent', () => {
     payments.record.and.returnValue(of(payment));
     const component = create().componentInstance;
 
-    component.form.patchValue({ amount: 200, paymentDate: '2026-01-15' });
+    component.form.patchValue({ paymentDate: '2026-01-15' });
     component.submit();
 
     const sent = payments.record.calls.mostRecent().args[1].paymentDate as string;
@@ -129,7 +104,7 @@ describe('PaymentDialogComponent', () => {
   it('does not call the API while the form is invalid', () => {
     const component = create().componentInstance;
 
-    component.form.controls.amount.setValue(null);
+    component.form.controls.paymentDate.setValue('');
     component.submit();
 
     expect(payments.record).not.toHaveBeenCalled();
@@ -137,7 +112,7 @@ describe('PaymentDialogComponent', () => {
 
   it('shows the API refusal in French and stays open', () => {
     payments.record.and.returnValue(throwError(() => new HttpErrorResponse({
-      status: 409, error: { message: 'Payment exceeds the remaining balance: 1100.000 left on invoice INV-2026-00004' }
+      status: 409, error: { message: 'A payment must settle the invoice: 1100.000 left on invoice INV-2026-00004' }
     })));
     const fixture = create();
 
@@ -145,7 +120,7 @@ describe('PaymentDialogComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.form-error').textContent.replace(/\s/g, ' '))
-      .toContain('Le paiement dépasse le reste à payer de la facture INV-2026-00004 (1 100,000 TND).');
+      .toContain('Le paiement doit régler toute la facture INV-2026-00004 : 1 100,000 TND.');
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(fixture.componentInstance.saving).toBeFalse();
   });

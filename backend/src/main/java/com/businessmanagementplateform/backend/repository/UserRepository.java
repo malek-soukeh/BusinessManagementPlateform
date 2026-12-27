@@ -1,5 +1,9 @@
 package com.businessmanagementplateform.backend.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import com.businessmanagementplateform.backend.entity.User;
 import com.businessmanagementplateform.backend.enums.RoleType;
 import com.businessmanagementplateform.backend.enums.UserStatus;
@@ -17,4 +21,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRoleNameAndStatusOrderByFirstNameAscLastNameAsc(RoleType role, UserStatus status);
 
     boolean existsByEmailAndIdNot(String email, Long id);
+
+    /** Every user with the role, active or not. */
+    List<User> findByRoleNameOrderByFirstNameAscLastNameAsc(RoleType role);
+
+    /** Locks the user: two handovers of the same courier wait for each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") Long id);
 }

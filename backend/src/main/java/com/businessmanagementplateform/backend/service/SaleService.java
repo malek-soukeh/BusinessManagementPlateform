@@ -1,11 +1,13 @@
 package com.businessmanagementplateform.backend.service;
 
+import com.businessmanagementplateform.backend.dto.SaleItemRequest;
+import com.businessmanagementplateform.backend.dto.SaleTenderRequest;
+import com.businessmanagementplateform.backend.security.CurrentUser;
 import com.businessmanagementplateform.backend.document.CompanyProperties;
 import com.businessmanagementplateform.backend.dto.CreateInvoiceRequest;
-import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
-import com.businessmanagementplateform.backend.dto.OrderItemRequest;
 import com.businessmanagementplateform.backend.dto.PageResponse;
+import com.businessmanagementplateform.backend.dto.SaleCategoryResponse;
 import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.dto.SaleSettingsResponse;
@@ -46,12 +48,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -70,6 +70,8 @@ public class SaleService {
 
     private static final int CUSTOMER_SUGGESTIONS = 8;
 
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100).setScale(2);
+
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
     private final CustomerRepository customerRepository;
@@ -81,8 +83,10 @@ public class SaleService {
     private final PaymentService paymentService;
     private final SaleMapper saleMapper;
     private final CompanyProperties company;
+    private final CurrentUser currentUser;
     private final Clock clock;
     private final BigDecimal stampDuty;
+    private final BigDecimal maxCashierDiscount;
 
     public SaleService(ProductRepository productRepository,
                        OrderRepository orderRepository,
@@ -95,8 +99,10 @@ public class SaleService {
                        PaymentService paymentService,
                        SaleMapper saleMapper,
                        CompanyProperties company,
+                       CurrentUser currentUser,
                        Clock clock,
-                       @Value("${app.pos.stamp-duty:1.000}") BigDecimal stampDuty) {
+                       @Value("${app.pos.stamp-duty:1.000}") BigDecimal stampDuty,
+                       @Value("${app.pos.max-discount-rate:10}") BigDecimal maxCashierDiscount) {
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.customerRepository = customerRepository;
@@ -108,21 +114,21 @@ public class SaleService {
         this.paymentService = paymentService;
         this.saleMapper = saleMapper;
         this.company = company;
+        this.currentUser = currentUser;
         this.clock = clock;
         this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
+        this.maxCashierDiscount = maxCashierDiscount.setScale(2, RoundingMode.HALF_UP);
     }
 
     @Transactional
     public SaleResponse sell(CreateSaleRequest request, String userEmail) {
-        if (!METHODS.contains(request.method())) {
-            throw new InvalidRequestException(ErrorCode.INVALID_PARAMETER,
-                    "Invalid value for parameter 'method': a counter sale is paid by CASH, CARD or CHECK");
-        }
+        checkTenders(request.tenders());
+        checkDiscounts(request);
 
         // Locked before anything is read: two tills selling the last unit wait for each other, and the second
         // sending of a sale waits for the first one, then finds it below.
         productRepository.findAllByIdForUpdate(
-                request.items().stream().map(OrderItemRequest::productId).distinct().sorted().toList());
+                request.items().stream().map(SaleItemRequest::productId).distinct().sorted().toList());
         Optional<Order> alreadySold = orderRepository.findByClientRequestId(request.requestId())
                 .filter(order -> order.getCreatedBy().getEmail().equalsIgnoreCase(userEmail));
         if (alreadySold.isPresent()) {
@@ -130,23 +136,24 @@ public class SaleService {
         }
 
         Long customerId = request.customerId() != null ? request.customerId() : walkInCustomer().getId();
-        Order order = orderService.createCounterSale(customerId, request.items(), request.requestId(), userEmail);
+        Order order = orderService.createCounterSale(request.requestId(), customerId, request.items().stream()
+                .map(item -> new OrderService.PricedLine(item.productId(), item.quantity(), null, item.discountRate()))
+                .toList(), userEmail);
 
         // Checked before the invoice takes its number, so that a refused sale leaves no hole in the numbers.
-        BigDecimal total = invoiceService.totals(order.getTotalAmount(), stampDuty).total();
+        BigDecimal discount = ticketDiscount(order.getTotalAmount(), request.discountRate());
+        BigDecimal total = invoiceService.totals(order.getTotalAmount().subtract(discount), stampDuty).total();
         if (total.compareTo(request.expectedTotal()) != 0) {
             throw new ConflictException(ErrorCode.SALE_TOTAL_CHANGED,
                     "The total of the sale is " + total + ", not " + request.expectedTotal());
         }
-        BigDecimal cashReceived = cashReceived(request, total);
+        List<PaymentService.Part> parts = parts(request.tenders(), total);
 
-        LocalDate today = LocalDate.now(clock);
-        Long invoiceId = invoiceService.generate(new CreateInvoiceRequest(order.getId(), null, today), stampDuty).id();
+        Long invoiceId = invoiceService.generate(new CreateInvoiceRequest(order.getId(),
+                discount.signum() == 0 ? null : discount, null), stampDuty).id();
         // Nothing to pay (free products, no stamp duty): the invoice is already settled.
         if (total.signum() > 0) {
-            Long paymentId = paymentService.record(invoiceId,
-                    new CreatePaymentRequest(total, request.method(), null), userEmail).id();
-            paymentRepository.findById(paymentId).ifPresent(payment -> payment.setCashReceived(cashReceived));
+            paymentService.settle(invoiceId, parts, userEmail);
         }
         return receipt(order);
     }
@@ -191,17 +198,18 @@ public class SaleService {
         Page<Invoice> page = invoiceRepository.findAll(InvoiceSpecifications.counterSales(sellerEmail),
                 PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.DESC, "id")));
         if (page.isEmpty()) {
-            return PageResponse.from(page.map(invoice -> saleMapper.toResponse(invoice, List.of(), null)));
+            return PageResponse.from(page.map(invoice -> saleMapper.toResponse(invoice, List.of(), List.of())));
         }
 
         Map<Long, List<OrderItem>> items = orderRepository
                 .findItems(page.map(invoice -> invoice.getOrder().getId()).getContent()).stream()
                 .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
-        Map<Long, Payment> payments = paymentRepository
+        Map<Long, List<Payment>> payments = paymentRepository
                 .findByInvoiceIdIn(page.map(Invoice::getId).getContent()).stream()
-                .collect(Collectors.toMap(payment -> payment.getInvoice().getId(), Function.identity(), (a, b) -> a));
+                .collect(Collectors.groupingBy(payment -> payment.getInvoice().getId()));
         return PageResponse.from(page.map(invoice -> saleMapper.toResponse(invoice,
-                items.getOrDefault(invoice.getOrder().getId(), List.of()), payments.get(invoice.getId()))));
+                items.getOrDefault(invoice.getOrder().getId(), List.of()),
+                payments.getOrDefault(invoice.getId(), List.of()))));
     }
 
     /** The active customers matching the search, for an invoice in their name. */
@@ -217,31 +225,87 @@ public class SaleService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<SaleCategoryResponse> categories() {
+        return productRepository.findSellableCategories().stream()
+                .map(row -> new SaleCategoryResponse((Long) row[0], (String) row[1]))
+                .toList();
+    }
+
     public SaleSettingsResponse settings() {
-        return new SaleSettingsResponse(invoiceService.taxRate(), stampDuty,
+        return new SaleSettingsResponse(invoiceService.taxRate(), stampDuty, maxDiscount(),
                 company.name(), company.address(), company.phone(), company.taxNumber());
     }
 
-    /** What the customer handed over, only for a payment in cash; not given: the exact amount. */
-    private static BigDecimal cashReceived(CreateSaleRequest request, BigDecimal total) {
-        if (request.method() != PaymentMethod.CASH) {
-            return null;
+    /** The highest discount the connected user may give, in percent. */
+    private BigDecimal maxDiscount() {
+        return currentUser.canChangeCustomerStatus() ? HUNDRED : maxCashierDiscount;
+    }
+
+    /** At most one part in cash, by CASH, CARD or CHECK only. */
+    private static void checkTenders(List<SaleTenderRequest> tenders) {
+        for (SaleTenderRequest tender : tenders) {
+            if (!METHODS.contains(tender.method())) {
+                throw new InvalidRequestException(ErrorCode.INVALID_PARAMETER,
+                        "Invalid value for parameter 'method': a counter sale is paid by CASH, CARD or CHECK");
+            }
         }
-        if (request.cashReceived() == null) {
-            return total;
+        if (tenders.stream().filter(tender -> tender.method() == PaymentMethod.CASH).count() > 1) {
+            throw new InvalidRequestException(ErrorCode.INVALID_PARAMETER,
+                    "Invalid value for parameter 'tenders': at most one part in cash");
         }
-        if (request.cashReceived().compareTo(total) < 0) {
-            throw new ConflictException(ErrorCode.CASH_RECEIVED_TOO_LOW,
-                    "The cash received is less than the total: " + total);
+    }
+
+    private void checkDiscounts(CreateSaleRequest request) {
+        BigDecimal max = maxDiscount();
+        java.util.stream.Stream.concat(request.items().stream().map(SaleItemRequest::discountRate),
+                        java.util.stream.Stream.of(request.discountRate()))
+                .filter(java.util.Objects::nonNull)
+                .filter(rate -> rate.compareTo(max) > 0)
+                .findFirst()
+                .ifPresent(rate -> {
+                    throw new ConflictException(ErrorCode.DISCOUNT_ABOVE_LIMIT, "A discount of "
+                            + rate.stripTrailingZeros().toPlainString() + " % needs a manager: "
+                            + max.stripTrailingZeros().toPlainString() + " % at most");
+                });
+    }
+
+    /** The discount on the whole ticket, before tax. */
+    private static BigDecimal ticketDiscount(BigDecimal subtotal, BigDecimal rate) {
+        if (rate == null || rate.signum() == 0) {
+            return BigDecimal.ZERO.setScale(3);
         }
-        return request.cashReceived().setScale(3, RoundingMode.HALF_UP);
+        return subtotal.multiply(rate).divide(HUNDRED, 3, RoundingMode.HALF_UP);
+    }
+
+    /** The parts must add up to the total; the cash handed over covers at least the part in cash. */
+    private static List<PaymentService.Part> parts(List<SaleTenderRequest> tenders, BigDecimal total) {
+        BigDecimal sum = tenders.stream().map(tender -> tender.amount().setScale(3, RoundingMode.HALF_UP))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (sum.compareTo(total) != 0) {
+            throw new ConflictException(ErrorCode.PAYMENTS_DO_NOT_MATCH_TOTAL,
+                    "The payments add up to " + sum + ", not the total " + total);
+        }
+        return tenders.stream().map(tender -> {
+            BigDecimal amount = tender.amount().setScale(3, RoundingMode.HALF_UP);
+            if (tender.method() != PaymentMethod.CASH) {
+                return new PaymentService.Part(tender.method(), amount, null);
+            }
+            if (tender.cashReceived() == null) {
+                return new PaymentService.Part(tender.method(), amount, amount);
+            }
+            if (tender.cashReceived().compareTo(amount) < 0) {
+                throw new ConflictException(ErrorCode.CASH_RECEIVED_TOO_LOW,
+                        "The cash received is less than the total: " + amount);
+            }
+            return new PaymentService.Part(tender.method(), amount, tender.cashReceived().setScale(3, RoundingMode.HALF_UP));
+        }).toList();
     }
 
     private SaleResponse receipt(Order order) {
         Invoice invoice = invoiceOf(order);
-        Payment payment = paymentRepository.findByInvoiceIdIn(List.of(invoice.getId())).stream()
-                .findFirst().orElse(null);
-        return saleMapper.toResponse(invoice, order.getItems(), payment);
+        return saleMapper.toResponse(invoice, order.getItems(),
+                paymentRepository.findByInvoiceIdIn(List.of(invoice.getId())));
     }
 
     private Invoice invoiceOf(Order order) {

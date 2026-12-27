@@ -1,9 +1,15 @@
-import { newRequestId, saleTotals, withTax } from './sale.models';
+import { discountedPrice, newRequestId, saleTotals, withTax } from './sale.models';
 
 describe('sale models', () => {
   it('computes the totals like the API', () => {
     expect(saleTotals([{ unitPrice: 10, quantity: 3 }, { unitPrice: 0.1, quantity: 3 }], { taxRate: 19, stampDuty: 1 }))
-      .toEqual({ subtotal: 30.3, tax: 5.757, stampDuty: 1, total: 37.057 });
+      .toEqual({ subtotal: 30.3, discount: 0, tax: 5.757, stampDuty: 1, total: 37.057 });
+  });
+
+  it('takes off the discount of each line, then the one of the ticket, before the tax', () => {
+    expect(saleTotals([{ unitPrice: 10, quantity: 2, discountRate: 10 }], { taxRate: 19, stampDuty: 1 }, 5))
+      .toEqual({ subtotal: 18, discount: 0.9, tax: 3.249, stampDuty: 1, total: 21.349 });
+    expect(discountedPrice(2.5, 12.5)).toBe(2.188);
   });
 
   it('rounds half a millime up, like the API', () => {

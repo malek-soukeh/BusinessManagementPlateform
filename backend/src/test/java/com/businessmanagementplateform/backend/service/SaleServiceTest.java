@@ -2,11 +2,11 @@ package com.businessmanagementplateform.backend.service;
 
 import com.businessmanagementplateform.backend.document.CompanyProperties;
 import com.businessmanagementplateform.backend.dto.CreateInvoiceRequest;
-import com.businessmanagementplateform.backend.dto.CreatePaymentRequest;
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
 import com.businessmanagementplateform.backend.dto.InvoiceResponse;
-import com.businessmanagementplateform.backend.dto.OrderItemRequest;
-import com.businessmanagementplateform.backend.dto.PaymentResponse;
+import com.businessmanagementplateform.backend.dto.SaleCategoryResponse;
+import com.businessmanagementplateform.backend.dto.SaleItemRequest;
+import com.businessmanagementplateform.backend.dto.SaleTenderRequest;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.entity.Customer;
 import com.businessmanagementplateform.backend.entity.Invoice;
@@ -21,7 +21,6 @@ import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.exception.InvalidRequestException;
 import com.businessmanagementplateform.backend.exception.ResourceNotFoundException;
-import com.businessmanagementplateform.backend.mapper.OrderMapper;
 import com.businessmanagementplateform.backend.mapper.SaleMapper;
 import com.businessmanagementplateform.backend.repository.CustomerRepository;
 import com.businessmanagementplateform.backend.repository.InvoiceRepository;
@@ -29,6 +28,7 @@ import com.businessmanagementplateform.backend.repository.OrderRepository;
 import com.businessmanagementplateform.backend.repository.PaymentRepository;
 import com.businessmanagementplateform.backend.repository.ProductRepository;
 import com.businessmanagementplateform.backend.repository.UserRepository;
+import com.businessmanagementplateform.backend.security.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,7 +39,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -62,8 +61,10 @@ class SaleServiceTest {
     private static final BigDecimal STAMP = new BigDecimal("1.000");
     private static final BigDecimal TOTAL = new BigDecimal("120.000");
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-19T10:00:00Z"), ZoneId.of("Africa/Tunis"));
-    private static final List<OrderItemRequest> ITEMS =
-            List.of(new OrderItemRequest(8L, 1), new OrderItemRequest(7L, 2));
+    private static final List<SaleItemRequest> ITEMS =
+            List.of(new SaleItemRequest(8L, 1), new SaleItemRequest(7L, 2));
+    private static final List<OrderService.PricedLine> LINES =
+            List.of(new OrderService.PricedLine(8L, 1, null, null), new OrderService.PricedLine(7L, 2, null, null));
 
     @Mock
     private ProductRepository productRepository;
@@ -86,7 +87,7 @@ class SaleServiceTest {
     @Mock
     private InvoiceResponse invoiceResponse;
     @Mock
-    private PaymentResponse paymentResponse;
+    private CurrentUser currentUser;
 
     private SaleService service;
     private final Customer walkIn = Customer.builder().id(3L).firstName("Client").lastName("comptoir").walkIn(true).build();
@@ -99,63 +100,110 @@ class SaleServiceTest {
     @BeforeEach
     void setUp() {
         service = new SaleService(productRepository, orderRepository, customerRepository, invoiceRepository,
-                paymentRepository, userRepository, orderService, invoiceService, paymentService, new SaleMapper(new OrderMapper()),
-                new CompanyProperties("TechDistrib", null, null, null, null, null), CLOCK, STAMP);
+                paymentRepository, userRepository, orderService, invoiceService, paymentService, new SaleMapper(),
+                new CompanyProperties("TechDistrib", null, null, null, null, null), currentUser, CLOCK, STAMP,
+                new BigDecimal("10"));
     }
 
     private CreateSaleRequest request(PaymentMethod method, String expectedTotal, String cash) {
-        return new CreateSaleRequest(REQUEST, null, ITEMS, method, new BigDecimal(expectedTotal),
-                cash == null ? null : new BigDecimal(cash));
+        return request(ITEMS, null, List.of(new SaleTenderRequest(method, new BigDecimal(expectedTotal),
+                cash == null ? null : new BigDecimal(cash))), expectedTotal);
+    }
+
+    private CreateSaleRequest request(List<SaleItemRequest> items, String discountRate, List<SaleTenderRequest> tenders,
+                                      String expectedTotal) {
+        return new CreateSaleRequest(REQUEST, null, items, discountRate == null ? null : new BigDecimal(discountRate),
+                tenders, new BigDecimal(expectedTotal));
     }
 
     private void givenOrderCreated() {
         when(customerRepository.findByWalkInTrue()).thenReturn(Optional.of(walkIn));
-        when(orderService.createCounterSale(3L, ITEMS, REQUEST, CASHIER)).thenReturn(order);
+        when(orderService.createCounterSale(REQUEST, 3L, LINES, CASHIER)).thenReturn(order);
         when(invoiceService.totals(order.getTotalAmount(), STAMP)).thenReturn(
                 new InvoiceService.Totals(order.getTotalAmount(), new BigDecimal("19.000"), STAMP, TOTAL));
     }
 
-    private Payment givenInvoicedAndPaid(PaymentMethod method) {
-        Payment payment = Payment.builder().id(4L).invoice(invoice).amount(TOTAL).method(method).build();
+    private Payment givenInvoicedAndPaid(PaymentMethod method, String cashReceived) {
+        Payment payment = Payment.builder().id(4L).invoice(invoice).amount(TOTAL).method(method)
+                .cashReceived(cashReceived == null ? null : new BigDecimal(cashReceived)).build();
         when(invoiceResponse.id()).thenReturn(9L);
-        when(paymentResponse.id()).thenReturn(4L);
         when(invoiceService.generate(any(CreateInvoiceRequest.class), eq(STAMP))).thenReturn(invoiceResponse);
-        when(paymentService.record(eq(9L), any(CreatePaymentRequest.class), eq(CASHIER))).thenReturn(paymentResponse);
-        when(paymentRepository.findById(4L)).thenReturn(Optional.of(payment));
         when(invoiceRepository.findFirstByOrderIdOrderByIdDesc(5L)).thenReturn(Optional.of(invoice));
         when(paymentRepository.findByInvoiceIdIn(List.of(9L))).thenReturn(List.of(payment));
         return payment;
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void sell_inCash_invoicesPaysAndGivesTheChange() {
         givenOrderCreated();
-        givenInvoicedAndPaid(PaymentMethod.CASH);
+        givenInvoicedAndPaid(PaymentMethod.CASH, "150");
 
         SaleResponse sale = service.sell(request(PaymentMethod.CASH, "120", "150"), CASHIER);
 
         // The products are locked in ascending order, like everywhere else.
         verify(productRepository).findAllByIdForUpdate(List.of(7L, 8L));
-        verify(invoiceService).generate(new CreateInvoiceRequest(5L, null, LocalDate.of(2026, 12, 19)), STAMP);
-        ArgumentCaptor<CreatePaymentRequest> payment = ArgumentCaptor.forClass(CreatePaymentRequest.class);
-        verify(paymentService).record(eq(9L), payment.capture(), eq(CASHIER));
-        assertThat(payment.getValue().amount()).isEqualByComparingTo("120");
-        assertThat(sale.cashReceived()).isEqualByComparingTo("150");
+        verify(invoiceService).generate(new CreateInvoiceRequest(5L, null, null), STAMP);
+        ArgumentCaptor<List<PaymentService.Part>> parts = ArgumentCaptor.forClass(List.class);
+        verify(paymentService).settle(eq(9L), parts.capture(), eq(CASHIER));
+        assertThat(parts.getValue()).containsExactly(
+                new PaymentService.Part(PaymentMethod.CASH, new BigDecimal("120.000"), new BigDecimal("150.000")));
+        assertThat(sale.payments()).singleElement().satisfies(part -> assertThat(part.cashReceived()).isEqualByComparingTo("150"));
         assertThat(sale.changeDue()).isEqualByComparingTo("30");
         assertThat(sale.cashierName()).isEqualTo("Rim Sassi");
         assertThat(sale.walkIn()).isTrue();
     }
 
     @Test
-    void sell_byCard_ignoresTheCash() {
+    @SuppressWarnings("unchecked")
+    void sell_inSeveralParts_withADiscountOnTheTicket() {
+        when(customerRepository.findByWalkInTrue()).thenReturn(Optional.of(walkIn));
+        when(orderService.createCounterSale(REQUEST, 3L, LINES, CASHIER)).thenReturn(order);
+        // 5 % of 100.000 before tax.
+        when(invoiceService.totals(new BigDecimal("95.000"), STAMP)).thenReturn(
+                new InvoiceService.Totals(new BigDecimal("95.000"), new BigDecimal("18.050"), STAMP, new BigDecimal("114.050")));
+        givenInvoicedAndPaid(PaymentMethod.CARD, null);
+
+        service.sell(request(ITEMS, "5", List.of(new SaleTenderRequest(PaymentMethod.CARD, new BigDecimal("100"), null),
+                new SaleTenderRequest(PaymentMethod.CASH, new BigDecimal("14.050"), null)), "114.050"), CASHIER);
+
+        verify(invoiceService).generate(new CreateInvoiceRequest(5L, new BigDecimal("5.000"), null), STAMP);
+        ArgumentCaptor<List<PaymentService.Part>> parts = ArgumentCaptor.forClass(List.class);
+        verify(paymentService).settle(eq(9L), parts.capture(), eq(CASHIER));
+        assertThat(parts.getValue()).extracting(PaymentService.Part::method).containsExactly(PaymentMethod.CARD, PaymentMethod.CASH);
+        assertThat(parts.getValue().get(1).cashReceived()).isEqualByComparingTo("14.050");
+    }
+
+    @Test
+    void sell_refusesPartsThatDoNotAddUpToTheTotal() {
         givenOrderCreated();
-        givenInvoicedAndPaid(PaymentMethod.CARD);
 
-        SaleResponse sale = service.sell(request(PaymentMethod.CARD, "120.000", "5"), CASHIER);
+        assertConflict(ErrorCode.PAYMENTS_DO_NOT_MATCH_TOTAL, request(ITEMS, null, List.of(
+                new SaleTenderRequest(PaymentMethod.CARD, new BigDecimal("100"), null),
+                new SaleTenderRequest(PaymentMethod.CASH, new BigDecimal("19.999"), null)), "120"));
+    }
 
-        assertThat(sale.method()).isEqualTo("CARD");
-        assertThat(sale.cashReceived()).isNull();
-        assertThat(sale.changeDue()).isNull();
+    @Test
+    void sell_refusesADiscountAboveTheLimitOfACashier_butNotOfAManager() {
+        List<SaleItemRequest> discounted = List.of(new SaleItemRequest(8L, 1, new BigDecimal("15")));
+        CreateSaleRequest request = request(discounted, null,
+                List.of(new SaleTenderRequest(PaymentMethod.CARD, TOTAL, null)), "120");
+
+        assertThatThrownBy(() -> service.sell(request, CASHIER)).isInstanceOfSatisfying(ConflictException.class,
+                ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.DISCOUNT_ABOVE_LIMIT))
+                .hasMessage("A discount of 15 % needs a manager: 10 % at most");
+        verifyNoInteractions(orderService);
+
+        when(currentUser.canChangeCustomerStatus()).thenReturn(true);
+        assertThat(service.settings().maxDiscountRate()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void sell_refusesTwoPartsInCash() {
+        assertThatThrownBy(() -> service.sell(request(ITEMS, null, List.of(
+                new SaleTenderRequest(PaymentMethod.CASH, new BigDecimal("60"), null),
+                new SaleTenderRequest(PaymentMethod.CASH, new BigDecimal("60"), null)), "120"), CASHIER))
+                .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test
@@ -241,5 +289,14 @@ class SaleServiceTest {
     void customers_needsTwoCharacters() {
         assertThat(service.customers(" a ")).isEmpty();
         verifyNoInteractions(customerRepository);
+    }
+
+    @Test
+    void categories_areTheOnesWithProductsOnSale() {
+        when(productRepository.findSellableCategories())
+                .thenReturn(List.of(new Object[]{2L, "Boissons"}, new Object[]{1L, "Épicerie"}));
+
+        assertThat(service.categories()).containsExactly(
+                new SaleCategoryResponse(2L, "Boissons"), new SaleCategoryResponse(1L, "Épicerie"));
     }
 }

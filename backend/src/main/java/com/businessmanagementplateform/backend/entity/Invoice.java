@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.entity;
 
+import java.time.Instant;
 import com.businessmanagementplateform.backend.enums.InvoiceStatus;
 import com.businessmanagementplateform.backend.enums.PaymentStatus;
 import jakarta.persistence.*;
@@ -76,6 +77,10 @@ public class Invoice extends BaseEntity {
     @Builder.Default
     private BigDecimal refundedAmount = BigDecimal.ZERO.setScale(3);
 
+    /** When the invoice was e-mailed to the customer, at the delivery (V23). */
+    @Column(name = "emailed_at")
+    private Instant emailedAt;
+
     /** What the customer really owes for this invoice, before his payments. */
     public BigDecimal getNetTotal() {
         return totalAmount.subtract(creditedAmount);
@@ -89,6 +94,6 @@ public class Invoice extends BaseEntity {
             return;
         }
         paymentStatus = paid.signum() > 0 ? PaymentStatus.PARTIALLY_PAID : PaymentStatus.UNPAID;
-        status = dueDate.isBefore(today) ? InvoiceStatus.OVERDUE : InvoiceStatus.ISSUED;
+        status = InvoiceStatus.ISSUED;
     }
 }

@@ -5,9 +5,10 @@ import { MatPaginatorIntl } from '@angular/material/paginator';
 import { RouterModule } from '@angular/router';
 
 import { ConfirmDialogComponent } from './components/confirm-dialog/confirm-dialog.component';
-import { CustomerRiskComponent } from './components/customer-risk/customer-risk.component';
 import { EmptyStateComponent } from './components/empty-state/empty-state.component';
+import { CompleteDeliveryDialogComponent } from './components/complete-delivery-dialog/complete-delivery-dialog.component';
 import { FailDeliveryDialogComponent } from './components/fail-delivery-dialog/fail-delivery-dialog.component';
+import { ReturnDialogComponent } from './components/return-dialog/return-dialog.component';
 import { PageHeaderComponent } from './components/page-header/page-header.component';
 import { SearchFieldComponent } from './components/search-field/search-field.component';
 import { SkeletonComponent } from './components/skeleton/skeleton.component';
@@ -17,12 +18,13 @@ import { frenchPaginatorIntl } from './french-paginator-intl';
 import { MaterialModule } from './material.module';
 
 const SHARED_DECLARATIONS = [
+  CompleteDeliveryDialogComponent,
   ConfirmDialogComponent,
-  CustomerRiskComponent,
   CountUpDirective,
   EmptyStateComponent,
   FailDeliveryDialogComponent,
   PageHeaderComponent,
+  ReturnDialogComponent,
   SearchFieldComponent,
   SkeletonComponent,
   TableSkeletonComponent

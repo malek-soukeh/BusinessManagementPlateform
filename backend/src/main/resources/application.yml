@@ -11,7 +11,7 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
-  # Outgoing e-mails (payment reminders). Without MAIL_HOST no e-mail is sent.
+  # Outgoing e-mails to the customers (invoices, failed deliveries). Without MAIL_HOST no e-mail is sent.
   # Local test: the mailpit service of docker-compose (MAIL_HOST=mailpit, MAIL_PORT=1025, no auth).
   mail:
     host: ${MAIL_HOST:}
@@ -48,21 +48,19 @@ app:
     tax-rate: ${INVOICE_TAX_RATE:19}
     # Stamp duty (timbre fiscal) added to each new invoice; 0 turns it off.
     stamp-duty: ${INVOICE_STAMP_DUTY:1.000}
-    payment-terms-days: ${INVOICE_PAYMENT_TERMS_DAYS:30}
-    # When the invoice of an order creates itself: DELIVERED, CONFIRMED or OFF.
-    automatic: ${INVOICE_AUTOMATIC:DELIVERED}
+  delivery:
+    # Hours an order whose delivery failed waits to be planned again before it is cancelled; 0 turns it off.
+    failure-cancel-hours: ${DELIVERY_FAILURE_CANCEL_HOURS:24}
   pos:
     # Stamp duty of a sale at the counter: the one of the invoices unless set; 0 turns it off.
     stamp-duty: ${POS_STAMP_DUTY:${INVOICE_STAMP_DUTY:1.000}}
+    # Highest discount a cashier may give, in percent; a manager or an administrator has no limit.
+    max-discount-rate: ${POS_MAX_DISCOUNT_RATE:10}
   quote:
     # Default validity of a quote, in days.
     validity-days: ${QUOTE_VALIDITY_DAYS:30}
-  reminders:
-    # Days after the due date from which levels 1, 2 and 3 are sent.
-    level-days: ${REMINDER_LEVEL_DAYS:1,15,30}
-    # The daily job (9:00, Tunis time) sends the reminders that are due.
-    automatic: ${REMINDERS_AUTOMATIC:true}
-    # Sender address; the company e-mail when empty.
+  mail:
+    # Sender of the e-mails to the customers; the company e-mail when empty.
     from: ${MAIL_FROM:}
   restock:
     # Days the supplier needs to deliver, and days of sales an order should cover.

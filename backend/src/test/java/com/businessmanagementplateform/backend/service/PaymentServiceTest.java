@@ -124,16 +124,15 @@ class PaymentServiceTest {
     }
 
     @Test
-    void cancel_reopensALateInvoiceAsOverdue_andPartlyPaidWhenAnotherPaymentRemains() {
+    void cancel_reopensTheInvoicePartlyPaid_whenAnotherPaymentRemains() {
         Invoice invoice = invoice(InvoiceStatus.PAID, PaymentStatus.PAID);
-        invoice.setDueDate(TODAY.minusDays(1));
         givenPayment(invoice);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user()));
         when(paymentRepository.sumAmountByInvoiceId(9L)).thenReturn(new BigDecimal("10.000"));
 
         paymentService.cancel(9L, 4L, "Erreur", EMAIL);
 
-        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
+        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.ISSUED);
         assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.PARTIALLY_PAID);
     }
 
@@ -158,21 +157,16 @@ class PaymentServiceTest {
     // ---------- record ----------
 
     @Test
-    void record_partialPayment_marksTheInvoicePartiallyPaid() {
+    void record_refusesAPartialPayment() {
         Invoice invoice = invoice(InvoiceStatus.ISSUED, PaymentStatus.UNPAID);
         givenInvoice(invoice, null);
-        givenUserAndSave();
 
-        PaymentResponse response = paymentService.record(9L, request("50"), EMAIL);
-
-        assertThat(response.amount()).isEqualByComparingTo("50.000");
-        assertThat(response.method()).isEqualTo("CASH");
-        assertThat(response.invoiceNumber()).isEqualTo("INV-2026-00009");
-        assertThat(response.createdBy()).isEqualTo(EMAIL);
-        assertThat(response.paymentDate()).isEqualTo(CLOCK.instant());
-        assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.PARTIALLY_PAID);
-        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.ISSUED);
-        verify(invoiceRepository).saveAndFlush(invoice);
+        assertThatThrownBy(() -> paymentService.record(9L, request("50"), EMAIL))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        ex -> assertThat(ex.getCode()).isEqualTo(ErrorCode.PAYMENT_MUST_SETTLE))
+                .hasMessageContaining("119.000");
+        assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.UNPAID);
+        verify(paymentRepository, never()).saveAndFlush(any(Payment.class));
     }
 
     @Test
@@ -181,7 +175,14 @@ class PaymentServiceTest {
         givenInvoice(invoice, null);
         givenUserAndSave();
 
-        paymentService.record(9L, request("119"), EMAIL);
+        PaymentResponse response = paymentService.record(9L, request("119"), EMAIL);
+
+        assertThat(response.amount()).isEqualByComparingTo("119.000");
+        assertThat(response.method()).isEqualTo("CASH");
+        assertThat(response.invoiceNumber()).isEqualTo("INV-2026-00009");
+        assertThat(response.createdBy()).isEqualTo(EMAIL);
+        assertThat(response.paymentDate()).isEqualTo(CLOCK.instant());
+        verify(invoiceRepository).saveAndFlush(invoice);
 
         assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.PAID);
@@ -200,25 +201,13 @@ class PaymentServiceTest {
     }
 
     @Test
-    void record_partialPaymentOnAnOverdueInvoice_keepsItOverdue() {
-        Invoice invoice = invoice(InvoiceStatus.OVERDUE, PaymentStatus.UNPAID);
-        givenInvoice(invoice, null);
-        givenUserAndSave();
-
-        paymentService.record(9L, request("10"), EMAIL);
-
-        assertThat(invoice.getStatus()).isEqualTo(InvoiceStatus.OVERDUE);
-        assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.PARTIALLY_PAID);
-    }
-
-    @Test
     void record_throwsConflict_whenTheAmountExceedsTheRemainingBalance() {
         Invoice invoice = invoice(InvoiceStatus.ISSUED, PaymentStatus.PARTIALLY_PAID);
         givenInvoice(invoice, "100.000");
 
         assertThatThrownBy(() -> paymentService.record(9L, request("19.001"), EMAIL))
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("exceeds the remaining balance")
+                .hasMessageContaining("must settle the invoice")
                 .hasMessageContaining("19.000");
 
         assertThat(invoice.getPaymentStatus()).isEqualTo(PaymentStatus.PARTIALLY_PAID);
@@ -256,7 +245,7 @@ class PaymentServiceTest {
         Instant date = Instant.parse("2026-10-01T08:30:00Z");
 
         PaymentResponse response = paymentService.record(9L,
-                new CreatePaymentRequest(new BigDecimal("10"), PaymentMethod.BANK_TRANSFER, date), EMAIL);
+                new CreatePaymentRequest(new BigDecimal("119"), PaymentMethod.BANK_TRANSFER, date), EMAIL);
 
         assertThat(response.paymentDate()).isEqualTo(date);
         assertThat(response.method()).isEqualTo("BANK_TRANSFER");
@@ -267,7 +256,7 @@ class PaymentServiceTest {
         givenInvoice(invoice(InvoiceStatus.ISSUED, PaymentStatus.UNPAID), null);
         // 14 October at 23:59 in Tunis: the day before the invoice.
         CreatePaymentRequest request = new CreatePaymentRequest(
-                new BigDecimal("10"), PaymentMethod.CASH, Instant.parse("2026-10-14T22:59:00Z"));
+                new BigDecimal("119"), PaymentMethod.CASH, Instant.parse("2026-10-14T22:59:00Z"));
 
         assertThatThrownBy(() -> paymentService.record(9L, request, EMAIL))
                 .isInstanceOfSatisfying(ConflictException.class,
@@ -283,7 +272,7 @@ class PaymentServiceTest {
         Instant midnight = Instant.parse("2026-10-14T23:00:00Z");
 
         PaymentResponse response = paymentService.record(9L,
-                new CreatePaymentRequest(new BigDecimal("10"), PaymentMethod.CASH, midnight), EMAIL);
+                new CreatePaymentRequest(new BigDecimal("119"), PaymentMethod.CASH, midnight), EMAIL);
 
         assertThat(response.paymentDate()).isEqualTo(midnight);
     }

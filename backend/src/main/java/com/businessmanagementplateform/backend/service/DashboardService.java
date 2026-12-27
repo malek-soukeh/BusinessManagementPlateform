@@ -27,7 +27,7 @@ import java.util.Map;
 public class DashboardService {
 
     private static final List<InvoiceStatus> REVENUE_STATUSES =
-            List.of(InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE, InvoiceStatus.PAID);
+            List.of(InvoiceStatus.ISSUED, InvoiceStatus.PAID);
 
     private final CustomerRepository customerRepository;
     private final ProductRepository productRepository;
@@ -50,8 +50,7 @@ public class DashboardService {
             totalOrders += count;
         }
 
-        long overdue = countInvoices(InvoiceStatus.OVERDUE, ownerEmail);
-        long unpaid = countInvoices(InvoiceStatus.ISSUED, ownerEmail) + overdue;
+        long unpaid = countInvoices(InvoiceStatus.ISSUED, ownerEmail);
 
         BigDecimal revenue = null;
         BigDecimal collected = null;
@@ -70,7 +69,6 @@ public class DashboardService {
                 ordersByStatus.get(OrderStatus.PENDING.name()),
                 ordersByStatus,
                 unpaid,
-                overdue,
                 revenue,
                 collected,
                 outstanding,

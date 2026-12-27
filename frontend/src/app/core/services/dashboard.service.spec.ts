@@ -21,7 +21,7 @@ describe('DashboardService', () => {
     const stats: DashboardStats = {
       totalCustomers: 4, totalProducts: 3, lowStockProducts: 1, totalOrders: 11, pendingOrders: 1,
       ordersByStatus: { PENDING: 1, CONFIRMED: 4, SHIPPED: 0, DELIVERED: 1, CANCELLED: 5 },
-      unpaidInvoices: 1, overdueInvoices: 1,
+      unpaidInvoices: 1,
       totalRevenue: 12378.38, totalCollected: 9303.785, totalOutstanding: 3074.595, openQuotes: 2, quoteConversionRate: 40
     };
     let received: DashboardStats | undefined;
@@ -41,16 +41,6 @@ describe('DashboardService', () => {
     expect(request.request.params.get('size')).toBe('5');
     expect(request.request.params.get('sort')).toBe('id,desc');
     request.flush({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 });
-  });
-
-  it('asks for the overdue invoices, the oldest due date first', () => {
-    service.overdueInvoices(3).subscribe();
-
-    const request = http.expectOne(req => req.url === `${environment.apiUrl}/invoices`);
-    expect(request.request.params.get('status')).toBe('OVERDUE');
-    expect(request.request.params.get('size')).toBe('3');
-    expect(request.request.params.get('sort')).toBe('dueDate,asc');
-    request.flush({ content: [], page: 0, size: 3, totalElements: 0, totalPages: 0 });
   });
 
   it('asks for the active products in low stock, the emptiest first', () => {

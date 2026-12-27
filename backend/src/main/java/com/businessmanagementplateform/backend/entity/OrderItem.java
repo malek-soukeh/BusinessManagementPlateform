@@ -36,6 +36,11 @@ public class OrderItem {
     private BigDecimal subtotal;
 
     /** Units credited after the delivery (V22). */
+    /** Percent taken off the catalogue price at the counter (V26); the unit price is the one charged. */
+    @Column(name = "discount_rate", nullable = false, precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal discountRate = BigDecimal.ZERO;
+
     @Column(name = "returned_quantity", nullable = false)
     @Builder.Default
     private Integer returnedQuantity = 0;

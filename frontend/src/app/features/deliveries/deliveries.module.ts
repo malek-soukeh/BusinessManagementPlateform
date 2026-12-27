@@ -1,14 +1,21 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 
-import { SharedModule } from '../../shared/shared.module';
-import { CompleteDeliveryDialogComponent } from './complete-delivery-dialog/complete-delivery-dialog.component';
-import { DeliveryListComponent } from './delivery-list/delivery-list.component';
+import { roleGuard } from '../../core/guards/role.guard';
 
-const routes: Routes = [{ path: '', component: DeliveryListComponent }];
+import { SharedModule } from '../../shared/shared.module';
+import { CourierCashComponent } from './courier-cash/courier-cash.component';
+import { DeliveryListComponent } from './delivery-list/delivery-list.component';
+import { HandoverDialogComponent } from './handover-dialog/handover-dialog.component';
+import { RefusalDialogComponent } from './refusal-dialog/refusal-dialog.component';
+
+const routes: Routes = [
+  { path: '', component: DeliveryListComponent },
+  { path: 'cash', component: CourierCashComponent, canActivate: [roleGuard(['ADMIN', 'MANAGER'])] }
+];
 
 @NgModule({
-  declarations: [DeliveryListComponent, CompleteDeliveryDialogComponent],
+  declarations: [DeliveryListComponent, RefusalDialogComponent, CourierCashComponent, HandoverDialogComponent],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class DeliveriesModule {}

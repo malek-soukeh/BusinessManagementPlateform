@@ -35,7 +35,9 @@ public final class ProductSpecifications {
                 String pattern = "%" + q.trim().toLowerCase() + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.<String>get("reference")), pattern),
-                        cb.like(cb.lower(root.<String>get("name")), pattern)));
+                        cb.like(cb.lower(root.<String>get("name")), pattern),
+                        // A scanned barcode is matched exactly.
+                        cb.equal(root.<String>get("barcode"), q.trim())));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));

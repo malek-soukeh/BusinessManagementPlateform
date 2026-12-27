@@ -21,8 +21,8 @@ describe('SaleService', () => {
 
   it('sells, lists and reads the settings', () => {
     const payload: SalePayload = {
-      requestId: 'id', customerId: null, items: [{ productId: 4, quantity: 2 }], method: 'CASH', expectedTotal: 12,
-      cashReceived: 20
+      requestId: 'id', customerId: null, items: [{ productId: 4, quantity: 2, discountRate: null }], discountRate: null,
+      tenders: [{ method: 'CASH', amount: 12, cashReceived: 20 }], expectedTotal: 12
     };
     service.sell(payload).subscribe();
     const request = http.expectOne(url).request;

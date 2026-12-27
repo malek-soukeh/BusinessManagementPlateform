@@ -59,7 +59,7 @@ describe('InvoiceListComponent', () => {
   beforeEach(() => {
     service = jasmine.createSpyObj<InvoiceService>('InvoiceService', ['list', 'get', 'create', 'cancel', 'findByOrder']);
     service.list.and.returnValue(of(page([
-      invoice(1), invoice(2, { status: 'OVERDUE', dueDate: isoDaysAgo(5), paymentStatus: 'PARTIALLY_PAID' })
+      invoice(1), invoice(2, { status: 'PAID', paymentStatus: 'PAID' })
     ])));
   });
 
@@ -68,22 +68,21 @@ describe('InvoiceListComponent', () => {
 
     expect(service.list).toHaveBeenCalledWith({ q: '', status: '', paymentStatus: '', page: 0, size: 10 });
     expect(cells(fixture, 'number')).toEqual(['INV-2026-00001', 'INV-2026-00002']);
-    expect(cells(fixture, 'status')).toEqual(['Émise', 'En retard']);
-    expect(cells(fixture, 'payment')).toEqual(['Non payée', 'Partiellement payée']);
+    expect(cells(fixture, 'status')).toEqual(['Émise', 'Payée']);
+    expect(cells(fixture, 'payment')).toEqual(['Non payée', 'Payée']);
     expect(cells(fixture, 'amount')[0]).toMatch(/^1\D488,095 TND$/);
   });
 
-  it('shows the delay of an overdue invoice', () => {
+  it('shows the date of each invoice', () => {
     const fixture = create();
 
-    expect(cells(fixture, 'dueDate')[1]).toContain('5 j de retard');
-    expect(cells(fixture, 'dueDate')[0]).not.toContain('retard');
+    expect(cells(fixture, 'date')[0]).toBe('01/10/2026');
   });
 
-  it('opens on the overdue invoices when asked by the dashboard', () => {
-    create('MANAGER', { status: 'OVERDUE', paymentStatus: 'WRONG' });
+  it('opens on the status asked by the dashboard, and ignores a wrong payment status', () => {
+    create('MANAGER', { status: 'ISSUED', paymentStatus: 'WRONG' });
 
-    expect(service.list.calls.first().args[0]).toEqual(jasmine.objectContaining({ status: 'OVERDUE', paymentStatus: '' }));
+    expect(service.list.calls.first().args[0]).toEqual(jasmine.objectContaining({ status: 'ISSUED', paymentStatus: '' }));
   });
 
   it('searches after a pause in typing and filters by status and payment', fakeAsync(() => {

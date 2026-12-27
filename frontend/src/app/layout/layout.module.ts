@@ -72,11 +72,6 @@ export const layoutRoutes: Routes = [
         loadChildren: () => import('../features/restock/restock.module').then(m => m.RestockModule)
       },
       {
-        path: 'cash-forecast',
-        canActivate: [roleGuard(['ADMIN', 'MANAGER'])],
-        loadChildren: () => import('../features/cash-forecast/cash-forecast.module').then(m => m.CashForecastModule)
-      },
-      {
         path: 'reports',
         canActivate: [roleGuard(['ADMIN', 'MANAGER'])],
         loadChildren: () => import('../features/reports/reports.module').then(m => m.ReportsModule)

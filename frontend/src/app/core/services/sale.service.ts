@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { Page } from '../models/page.models';
-import { Sale, SaleCustomer, SalePayload, SaleSettings } from '../models/sale.models';
+import { Sale, SaleCategory, SaleCustomer, SalePayload, SaleSettings } from '../models/sale.models';
 
 /** Sales at the counter: ADMIN, MANAGER and CASHIER, who only sees his own sales (the API filters them). */
 @Injectable({ providedIn: 'root' })
@@ -15,6 +15,11 @@ export class SaleService {
 
   settings(): Observable<SaleSettings> {
     return this.http.get<SaleSettings>(`${this.url}/settings`);
+  }
+
+  /** The categories that have products on sale, by name. */
+  categories(): Observable<SaleCategory[]> {
+    return this.http.get<SaleCategory[]>(`${this.url}/categories`);
   }
 
   /** The active customers matching at least 2 characters. */

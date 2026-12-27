@@ -42,6 +42,7 @@ export class ProductFormComponent implements OnInit {
 
   readonly form = this.fb.group({
     reference: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(50)]),
+    barcode: this.fb.nonNullable.control('', [Validators.maxLength(50), Validators.pattern(/^[0-9A-Za-z.\-]*$/)]),
     name: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(200)]),
     description: this.fb.nonNullable.control('', [Validators.maxLength(2000)]),
     categoryId: this.fb.control<number | null>(null, [Validators.required]),
@@ -96,6 +97,7 @@ export class ProductFormComponent implements OnInit {
         if (product) {
           this.form.patchValue({
             reference: product.reference,
+            barcode: product.barcode ?? '',
             name: product.name,
             description: product.description ?? '',
             categoryId: product.categoryId,
@@ -129,6 +131,7 @@ export class ProductFormComponent implements OnInit {
     const description = value.description.trim();
     const common = {
       reference: value.reference.trim().toUpperCase(),
+      barcode: value.barcode.trim() || null,
       name: value.name.trim(),
       description: description === '' ? null : description,
       purchasePrice: Number(value.purchasePrice),
@@ -153,12 +156,17 @@ export class ProductFormComponent implements OnInit {
     });
   }
 
-  /** A duplicate reference or a vanished category is shown under its field, any other error above the buttons. */
+  /** A duplicate reference or barcode, or a vanished category is shown under its field, any other error above the buttons. */
   private showError(error: unknown): void {
     const code = apiErrorCode(error);
     if (code === 'REFERENCE_ALREADY_USED') {
       this.form.controls.reference.setErrors({ taken: true });
       this.form.controls.reference.markAsTouched();
+      return;
+    }
+    if (code === 'BARCODE_ALREADY_USED') {
+      this.form.controls.barcode.setErrors({ taken: true });
+      this.form.controls.barcode.markAsTouched();
       return;
     }
     if (apiMessage(error).startsWith('Category not found')) {

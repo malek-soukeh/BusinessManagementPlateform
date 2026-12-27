@@ -1,5 +1,6 @@
 package com.businessmanagementplateform.backend.controller;
 
+import com.businessmanagementplateform.backend.service.DeliveryPaymentService;
 import com.businessmanagementplateform.backend.document.InvoicePdfService;
 import com.businessmanagementplateform.backend.document.InvoicePdfService.InvoicePdf;
 import com.businessmanagementplateform.backend.dto.CreateInvoiceRequest;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final DeliveryPaymentService deliveryPaymentService;
     private final InvoicePdfService invoicePdfService;
     private final CurrentUser currentUser;
 
@@ -44,7 +46,7 @@ public class InvoiceController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     public InvoiceResponse generate(@Valid @RequestBody CreateInvoiceRequest request) {
-        return invoiceService.generate(request);
+        return deliveryPaymentService.invoicePaid(request, currentUser.email());
     }
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('ADMIN','MANAGER')")

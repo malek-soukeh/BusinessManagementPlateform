@@ -3,6 +3,7 @@ package com.businessmanagementplateform.backend.controller;
 import com.businessmanagementplateform.backend.dto.CancelSaleRequest;
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
 import com.businessmanagementplateform.backend.dto.PageResponse;
+import com.businessmanagementplateform.backend.dto.SaleCategoryResponse;
 import com.businessmanagementplateform.backend.dto.SaleCustomerResponse;
 import com.businessmanagementplateform.backend.dto.SaleResponse;
 import com.businessmanagementplateform.backend.dto.SaleSettingsResponse;
@@ -63,6 +64,12 @@ public class SaleController {
     @Operation(summary = "Chercher un client pour une vente", description = "À partir de 2 caractères, sans coordonnées.")
     public List<SaleCustomerResponse> customers(@RequestParam String q) {
         return saleService.customers(q);
+    }
+
+    @GetMapping("/categories")
+    @Operation(summary = "Catégories de la caisse", description = "Celles qui ont des produits actifs, par nom.")
+    public List<SaleCategoryResponse> categories() {
+        return saleService.categories();
     }
 
     @GetMapping("/settings")

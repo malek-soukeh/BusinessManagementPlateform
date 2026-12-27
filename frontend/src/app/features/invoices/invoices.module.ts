@@ -8,9 +8,7 @@ import { InvoiceCreditNotesComponent } from './invoice-credit-notes/invoice-cred
 import { InvoiceDetailComponent } from './invoice-detail/invoice-detail.component';
 import { InvoiceFormComponent } from './invoice-form/invoice-form.component';
 import { InvoiceListComponent } from './invoice-list/invoice-list.component';
-import { InvoiceRemindersComponent } from './invoice-reminders/invoice-reminders.component';
 import { PaymentDialogComponent } from './payment-dialog/payment-dialog.component';
-import { ReturnDialogComponent } from './return-dialog/return-dialog.component';
 
 /** Every role reads the invoices; only ADMIN and MANAGER create them, as the API decides. */
 export const invoiceRoutes: Routes = [
@@ -21,8 +19,8 @@ export const invoiceRoutes: Routes = [
 
 @NgModule({
   declarations: [
-    InvoiceListComponent, InvoiceDetailComponent, InvoiceFormComponent, PaymentDialogComponent, InvoiceRemindersComponent,
-    InvoiceCreditNotesComponent, CancelPaymentDialogComponent, ReturnDialogComponent
+    InvoiceListComponent, InvoiceDetailComponent, InvoiceFormComponent, PaymentDialogComponent,
+    InvoiceCreditNotesComponent, CancelPaymentDialogComponent
   ],
   imports: [SharedModule, RouterModule.forChild(invoiceRoutes)]
 })

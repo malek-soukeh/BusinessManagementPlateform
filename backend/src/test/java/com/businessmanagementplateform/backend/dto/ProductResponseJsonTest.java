@@ -14,7 +14,7 @@ class ProductResponseJsonTest {
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     private ProductResponse response(BigDecimal purchasePrice) {
-        return new ProductResponse(1L, "PC001", "Laptop", null, purchasePrice, new BigDecimal("2500.000"),
+        return new ProductResponse(1L, "PC001", null, "Laptop", null, purchasePrice, new BigDecimal("2500.000"),
                 5, 1, false, 7L, "Ordinateurs", "ACTIVE", 0L, Instant.EPOCH, Instant.EPOCH);
     }
 

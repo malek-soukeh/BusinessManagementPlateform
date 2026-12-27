@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { Order, OrderPayload, OrderQuery, OrderStatus, OrderSummary } from '../models/order.models';
+import { PaymentMethod } from '../models/payment.models';
 import { Page } from '../models/page.models';
 
 /**
@@ -47,7 +48,9 @@ export class OrderService {
   }
 
   /** Moves the order in its workflow; confirming takes the stock, cancelling a confirmed order gives it back. */
-  changeStatus(id: number, status: OrderStatus): Observable<Order> {
-    return this.http.patch<Order>(`${this.url}/${id}/status`, { status });
+  /** For DELIVERED, how the customer paid at the delivery, in full (cash when null). */
+  changeStatus(id: number, status: OrderStatus, paymentMethod?: PaymentMethod | null): Observable<Order> {
+    const body = paymentMethod === undefined ? { status } : { status, paymentMethod };
+    return this.http.patch<Order>(`${this.url}/${id}/status`, body);
   }
 }

@@ -39,9 +39,14 @@ public class ProductService {
         if (productRepository.existsByReference(reference)) {
             throw new ConflictException(ErrorCode.REFERENCE_ALREADY_USED, "Reference already in use: " + reference);
         }
+        String barcode = clean(request.barcode());
+        if (barcode != null && productRepository.existsByBarcode(barcode)) {
+            throw new ConflictException(ErrorCode.BARCODE_ALREADY_USED, "Barcode already in use: " + barcode);
+        }
 
         Product product = Product.builder()
                 .reference(reference)
+                .barcode(barcode)
                 .name(request.name().trim())
                 .description(clean(request.description()))
                 .purchasePrice(money(request.purchasePrice()))
@@ -83,8 +88,12 @@ public class ProductService {
         if (productRepository.existsByReferenceAndIdNot(reference, id)) {
             throw new ConflictException(ErrorCode.REFERENCE_ALREADY_USED, "Reference already in use: " + reference);
         }
-
+        String barcode = clean(request.barcode());
+        if (barcode != null && productRepository.existsByBarcodeAndIdNot(barcode, id)) {
+            throw new ConflictException(ErrorCode.BARCODE_ALREADY_USED, "Barcode already in use: " + barcode);
+        }
         product.setReference(reference);
+        product.setBarcode(barcode);
         product.setName(request.name().trim());
         product.setDescription(clean(request.description()));
         product.setPurchasePrice(money(request.purchasePrice()));

@@ -24,7 +24,9 @@ class RestrictedRolesAccessTest {
     void aCourierOnlyReachesHisDeliveriesAndHisOwnAccount() throws ClassNotFoundException {
         assertThat(routesOf("COURIER")).containsExactly(
                 "AuthController.changePassword", "AuthController.login", "AuthController.logout", "AuthController.me",
+                "CourierCashController.mine",
                 "DeliveryController.complete", "DeliveryController.fail", "DeliveryController.findAll",
+                "DeliveryController.invoice", "DeliveryController.recordReturn", "DeliveryController.refuse",
                 "DeliveryController.start");
     }
 
@@ -33,7 +35,7 @@ class RestrictedRolesAccessTest {
         assertThat(routesOf("CASHIER")).containsExactly(
                 "AuthController.changePassword", "AuthController.login", "AuthController.logout", "AuthController.me",
                 "InvoiceController.pdf", "ProductController.findAll", "ProductController.findById",
-                "SaleController.customers", "SaleController.findAll", "SaleController.sell", "SaleController.settings");
+                "SaleController.categories", "SaleController.customers", "SaleController.findAll", "SaleController.sell", "SaleController.settings");
     }
 
     private Set<String> routesOf(String role) throws ClassNotFoundException {

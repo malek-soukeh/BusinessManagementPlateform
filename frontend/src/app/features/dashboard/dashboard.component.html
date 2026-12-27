@@ -163,36 +163,6 @@
       </ul>
     </article>
 
-    <article class="panel list-panel" id="overdue-invoices">
-      <div class="panel-head">
-        <h2 class="panel-title">Factures en retard</h2>
-        <a mat-button color="primary" *ngIf="routes.invoices" [routerLink]="routes.invoices" [queryParams]="{ status: 'OVERDUE' }">
-          Tout voir
-        </a>
-      </div>
-
-      <ng-container
-        [ngTemplateOutlet]="listState"
-        [ngTemplateOutletContext]="{ $implicit: overdue, empty: 'Aucune facture en retard.' }"
-      ></ng-container>
-
-      <ul class="compact-list" *ngIf="overdue.data?.length" @fadeIn>
-        <li class="compact-row" *ngFor="let invoice of overdue.data; trackBy: trackById">
-          <div class="compact-main">
-            <a class="compact-title" *ngIf="routes.invoices; else invoiceNumber" [routerLink]="[routes.invoices, invoice.id]">
-              {{ invoice.invoiceNumber }}
-            </a>
-            <ng-template #invoiceNumber><span class="compact-title">{{ invoice.invoiceNumber }}</span></ng-template>
-            <span class="compact-sub">{{ invoice.customerName }} · échue le {{ invoice.dueDate | date: 'dd/MM/yyyy' }}</span>
-          </div>
-          <div class="compact-side">
-            <span class="compact-amount">{{ invoice.totalAmount | number: '1.3-3' }} TND</span>
-            <span class="status-chip tone-danger">{{ daysLate(invoice.dueDate) }} j de retard</span>
-          </div>
-        </li>
-      </ul>
-    </article>
-
     <article class="panel list-panel" id="low-stock">
       <div class="panel-head">
         <h2 class="panel-title">Produits en stock bas</h2>

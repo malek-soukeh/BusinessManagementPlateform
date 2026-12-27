@@ -10,7 +10,7 @@ import { SharedModule } from '../../../shared/shared.module';
 import { CancelSaleDialogComponent } from './cancel-sale-dialog.component';
 
 describe('CancelSaleDialogComponent', () => {
-  const sale = { id: 7, invoiceNumber: 'INV-1', totalAmount: 24.8, method: 'CASH' } as Sale;
+  const sale = { id: 7, invoiceNumber: 'INV-1', totalAmount: 24.8, payments: [{ method: 'CASH', amount: 24.8, cashReceived: null, changeDue: null }] } as Sale;
   let service: jasmine.SpyObj<SaleService>;
   let dialogRef: { close: jasmine.Spy };
   let fixture: ComponentFixture<CancelSaleDialogComponent>;

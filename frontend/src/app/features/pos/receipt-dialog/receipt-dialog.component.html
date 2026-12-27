@@ -23,17 +23,23 @@
         <li *ngFor="let item of sale.items">
           <p>{{ item.productName }}</p>
           <p class="row">
-            <span>{{ item.quantity | number }} × {{ unitPrice(item) | number: '1.3-3' }}</span>
+            <span>
+              {{ item.quantity | number }} × {{ unitPrice(item) | number: '1.3-3' }}
+              <ng-container *ngIf="item.discountRate">(remise {{ item.discountRate | number: '1.0-2' }} %)</ng-container>
+            </span>
             <span>{{ lineTotal(item) | number: '1.3-3' }}</span>
           </p>
         </li>
       </ul>
       <div class="amounts">
         <p class="row"><span>Total HT</span><span>{{ sale.subtotal | number: '1.3-3' }}</span></p>
+        <p class="row" *ngIf="sale.discount"><span>Remise</span><span>−{{ sale.discount | number: '1.3-3' }}</span></p>
         <p class="row"><span>TVA {{ sale.taxRate | number: '1.0-2' }} %</span><span>{{ sale.taxAmount | number: '1.3-3' }}</span></p>
         <p class="row" *ngIf="sale.stampDuty"><span>Timbre fiscal</span><span>{{ sale.stampDuty | number: '1.3-3' }}</span></p>
         <p class="row total"><span>Total TTC</span><span>{{ sale.totalAmount | number: '1.3-3' }} TND</span></p>
-        <p class="row" *ngIf="sale.method"><span>{{ methodLabel }}</span><span>{{ (sale.cashReceived ?? sale.totalAmount) | number: '1.3-3' }}</span></p>
+        <p class="row" *ngFor="let payment of sale.payments">
+          <span>{{ methodLabels[payment.method] }}</span><span>{{ (payment.cashReceived ?? payment.amount) | number: '1.3-3' }}</span>
+        </p>
         <p class="row" *ngIf="sale.changeDue"><span>Monnaie rendue</span><span>{{ sale.changeDue | number: '1.3-3' }}</span></p>
       </div>
       <p class="thanks">Merci de votre visite.</p>

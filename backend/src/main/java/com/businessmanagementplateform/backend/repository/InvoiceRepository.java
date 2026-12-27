@@ -34,26 +34,12 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long>, JpaSpec
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Invoice> findTopByOrderIdOrderByIdDesc(Long orderId);
 
-    List<Invoice> findByStatusAndDueDateBefore(InvoiceStatus status, LocalDate date);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invoice i where i.id = :id")
     Optional<Invoice> findByIdForUpdate(@Param("id") Long id);
 
     long countByStatus(InvoiceStatus status);
-
-    List<Invoice> findByStatus(InvoiceStatus status);
-
-    /** The invoices of the given statuses, with their order and customer (cash forecast). */
-    @EntityGraph(attributePaths = {"order", "order.customer"})
-    List<Invoice> findByStatusIn(Collection<InvoiceStatus> statuses);
-
-    /** The invoices of the given statuses of several customers, with their total and due date. */
-    @Query("select i.order.customer.id as customerId, i.id as invoiceId, (i.totalAmount - i.creditedAmount) as totalAmount, "
-            + "i.dueDate as dueDate from Invoice i "
-            + "where i.status in :statuses and i.order.customer.id in :customerIds")
-    List<OpenInvoiceRow> findByCustomers(@Param("statuses") Collection<InvoiceStatus> statuses,
-                                         @Param("customerIds") Collection<Long> customerIds);
 
     long countByStatusAndOrder_CreatedBy_EmailIgnoreCase(InvoiceStatus status, String email);
 

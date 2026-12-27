@@ -86,6 +86,11 @@ public class CreditNote extends BaseEntity {
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
+    /** The handover of the courier that gave this money in or out; null until then (V24). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "handover_id")
+    private CashHandover handover;
+
     @OneToMany(mappedBy = "creditNote", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
     @Builder.Default

@@ -1,5 +1,9 @@
 package com.businessmanagementplateform.backend.service;
 
+import java.util.Map;
+import com.businessmanagementplateform.backend.enums.PaymentMethod;
+import com.businessmanagementplateform.backend.event.OrderDeliveredEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.businessmanagementplateform.backend.dto.CreateOrderRequest;
 import com.businessmanagementplateform.backend.dto.OrderItemRequest;
 import com.businessmanagementplateform.backend.dto.OrderResponse;
@@ -85,6 +89,10 @@ class OrderServiceTest {
     private DeliveryRepository deliveryRepository;
     @Mock
     private InvoiceService invoiceService;
+    @Mock
+    private DeliveryPaymentService deliveryPayments;
+    @Mock
+    private ApplicationEventPublisher events;
     private User user() {
         return User.builder().id(1L).email(EMAIL).build();
     }
@@ -389,6 +397,67 @@ class OrderServiceTest {
         verifyNoInteractions(stockService);
     }
 
+    @Test
+    void changeStatus_delivered_collectsThePaymentAndTellsTheCustomer() {
+        Order order = orderWithStatus(OrderStatus.SHIPPED);
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(orderRepository.saveAndFlush(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        orderService.changeStatus(5L, OrderStatus.DELIVERED, EMAIL, PaymentMethod.CARD);
+
+        verify(invoiceService).generateAutomatically(order);
+        verify(deliveryPayments).collect(order, PaymentMethod.CARD, EMAIL);
+        verify(events).publishEvent(new OrderDeliveredEvent(5L));
+    }
+
+    @Test
+    void changeStatus_delivered_collectsInCash_whenNoMethodIsGiven() {
+        Order order = orderWithStatus(OrderStatus.SHIPPED);
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(orderRepository.saveAndFlush(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        orderService.changeStatus(5L, OrderStatus.DELIVERED, EMAIL);
+
+        verify(deliveryPayments).collect(order, PaymentMethod.CASH, EMAIL);
+        verify(events).publishEvent(new OrderDeliveredEvent(5L));
+    }
+
+    @Test
+    void cancelAfterFailedDelivery_cancelsWhatWasPaidAndGivesTheStockBack() {
+        Instant limit = Instant.parse("2026-12-20T10:00:00Z");
+        Order order = orderWithStatus(OrderStatus.CONFIRMED);
+        Product laptop = product(7L, "PC001", 13, "2500.000", ProductStatus.ACTIVE);
+        order.addItem(item(laptop, 2));
+        User user = user();
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(deliveryRepository.findByOrderId(5L))
+                .thenReturn(Optional.of(Delivery.builder().failedAt(limit.minusSeconds(60)).build()));
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(productRepository.findAllByIdForUpdate(anyCollection())).thenReturn(List.of(laptop));
+        when(orderRepository.saveAndFlush(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(orderService.cancelAfterFailedDelivery(5L, limit)).isTrue();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(deliveryPayments).cancelInvoice(order, "Commande annulée : livraison impossible", EMAIL);
+        verify(stockService).applyOrderMovement(eq(laptop), eq(2),
+                eq(StockMovementReason.ORDER_CANCELLED), eq(5L), any(String.class), eq(user));
+    }
+
+    @ParameterizedTest(name = "failed at {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", "2026-12-20T10:00:00Z", "2026-12-20T11:00:00Z"})
+    void cancelAfterFailedDelivery_leavesAnOrderPlannedAgainOrNotWaitingLongEnough(String failedAt) {
+        Order order = orderWithStatus(OrderStatus.CONFIRMED);
+        when(orderRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(order));
+        when(deliveryRepository.findByOrderId(5L)).thenReturn(Optional.of(Delivery.builder()
+                .failedAt(failedAt.isEmpty() ? null : Instant.parse(failedAt)).build()));
+
+        assertThat(orderService.cancelAfterFailedDelivery(5L, Instant.parse("2026-12-20T10:00:00Z"))).isFalse();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        verifyNoInteractions(stockService, deliveryPayments);
+    }
+
     @ParameterizedTest(name = "{0} -> {1} is refused")
     @CsvSource({
             "PENDING,SHIPPED", "PENDING,DELIVERED", "PENDING,PENDING",
@@ -518,5 +587,49 @@ class OrderServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
         verifyNoInteractions(stockService);
         verify(orderRepository, never()).saveAndFlush(any(Order.class));
+    }
+    @Test
+    void refuseItems_keepsWhatTheCustomerTakesAndRestocksTheRest() {
+        Order order = orderWithStatus(OrderStatus.SHIPPED);
+        Product laptop = product(7L, "PC001", 13, "2500.000", ProductStatus.ACTIVE);
+        Product mouse = product(8L, "MS001", 40, "20.000", ProductStatus.ACTIVE);
+        OrderItem laptops = item(laptop, 2);
+        laptops.setId(1L);
+        OrderItem mice = item(mouse, 3);
+        mice.setId(2L);
+        order.addItem(laptops);
+        order.addItem(mice);
+        User user = user();
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(productRepository.findAllByIdForUpdate(anyCollection())).thenReturn(List.of(laptop, mouse));
+        when(orderRepository.saveAndFlush(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        orderService.refuseItems(order, Map.of(1L, 1, 2L, 3), " Abîmé ", EMAIL);
+
+        assertThat(order.getItems()).containsExactly(laptops);
+        assertThat(laptops.getQuantity()).isEqualTo(1);
+        assertThat(laptops.getSubtotal()).isEqualByComparingTo("2500.000");
+        assertThat(order.getTotalAmount()).isEqualByComparingTo("2500.000");
+        verify(stockService).applyOrderMovement(eq(laptop), eq(1), eq(StockMovementReason.DELIVERY_REFUSED), eq(5L),
+                eq("Refused at the delivery of ORD-2026-00005: Abîmé"), eq(user));
+        verify(stockService).applyOrderMovement(eq(mouse), eq(3), eq(StockMovementReason.DELIVERY_REFUSED), eq(5L),
+                any(String.class), eq(user));
+    }
+
+    @Test
+    void refuseItems_refusesNeitherEverythingNorMoreThanDelivered() {
+        Order order = orderWithStatus(OrderStatus.SHIPPED);
+        OrderItem laptops = item(product(7L, "PC001", 13, "2500.000", ProductStatus.ACTIVE), 2);
+        laptops.setId(1L);
+        order.addItem(laptops);
+
+        assertThatThrownBy(() -> orderService.refuseItems(order, Map.of(1L, 3), "x", EMAIL))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("PC001: 2 delivered");
+        assertThatThrownBy(() -> orderService.refuseItems(order, Map.of(1L, 2), "x", EMAIL))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Everything is refused");
+        assertThatThrownBy(() -> orderService.refuseItems(order, Map.of(9L, 1), "x", EMAIL))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verifyNoInteractions(stockService);
+        assertThat(laptops.getQuantity()).isEqualTo(2);
     }
 }

@@ -20,7 +20,7 @@ registerLocaleData(localeFr);
 describe('SaleListComponent', () => {
   const sale = {
     id: 7, invoiceId: 9, invoiceNumber: 'INV-2026-00009', soldAt: '2026-12-19T10:00:00Z', cashierName: 'Rim Sassi',
-    customerName: 'Client comptoir', walkIn: true, totalAmount: 24.8, method: 'CARD', items: []
+    customerName: 'Client comptoir', walkIn: true, totalAmount: 24.8, payments: [{ method: 'CARD', amount: 24.8, cashReceived: null, changeDue: null }], items: []
   } as unknown as Sale;
   const settings = { taxRate: 19, stampDuty: 1 } as SaleSettings;
   let service: jasmine.SpyObj<SaleService>;

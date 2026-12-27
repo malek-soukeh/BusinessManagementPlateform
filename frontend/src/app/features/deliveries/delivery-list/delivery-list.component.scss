@@ -37,3 +37,10 @@
 // Large enough for a thumb, always at the bottom of the card.
 .action.action { margin-top: auto; height: 48px; }
 .action-error { margin: 0 0 12px; color: var(--app-danger); font-size: 14px; }
+
+.auto-cancel { display: block; margin-top: 4px; }
+.due strong { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.held { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.held mat-icon { color: var(--app-primary); }
+.held strong, .held-amounts { display: block; }
+.held-amounts { font-variant-numeric: tabular-nums; }

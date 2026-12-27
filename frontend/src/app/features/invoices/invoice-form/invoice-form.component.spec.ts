@@ -110,14 +110,6 @@ describe('InvoiceFormComponent', () => {
     expect(component.form.controls.discount.hasError('maxDecimals')).toBeTrue();
   });
 
-  it('refuses a past due date', () => {
-    const component = create('7').componentInstance;
-
-    component.form.controls.dueDate.setValue('2000-01-01');
-
-    expect(component.form.controls.dueDate.hasError('past')).toBeTrue();
-  });
-
   it('blocks an order that already has an invoice and links it', () => {
     invoices.findByOrder.and.returnValue(of({ id: 2, invoiceNumber: 'INV-2026-00002' } as InvoiceSummary));
     const fixture = create('7');
@@ -140,19 +132,21 @@ describe('InvoiceFormComponent', () => {
 
     component.submit();
 
-    expect(invoices.create).toHaveBeenCalledWith({ orderId: 7, discount: null, dueDate: null });
+    expect(invoices.create).toHaveBeenCalledWith({ orderId: 7, discount: null, paymentMethod: 'CASH' });
     expect(snackBar.open).toHaveBeenCalledWith('Facture INV-2026-00004 créée.', 'OK', jasmine.anything());
     expect(router.navigate).toHaveBeenCalledWith(['/invoices', 4]);
   });
 
-  it('sends the discount and the due date when given', () => {
+  it('sends the discount and how the customer pays, in full', () => {
     invoices.create.and.returnValue(of(created));
-    const component = create('7').componentInstance;
+    const fixture = create('7');
+    const component = fixture.componentInstance;
+    expect(fixture.nativeElement.textContent).toContain('Le client paie la totalité');
 
-    component.form.patchValue({ discount: 50.5, dueDate: '2099-12-31' });
+    component.form.patchValue({ discount: 50.5, paymentMethod: 'CHECK' });
     component.submit();
 
-    expect(invoices.create).toHaveBeenCalledWith({ orderId: 7, discount: 50.5, dueDate: '2099-12-31' });
+    expect(invoices.create).toHaveBeenCalledWith({ orderId: 7, discount: 50.5, paymentMethod: 'CHECK' });
   });
 
   it('shows a refused discount under its field', () => {

@@ -18,7 +18,11 @@
     <p class="failure" role="status" *ngIf="failure">
       <strong>Livraison impossible : {{ failure }}</strong>
       {{ delivery?.failedAt | date: 'dd/MM/yyyy HH:mm' }}<ng-container *ngIf="delivery?.failureNote"> · {{ delivery?.failureNote }}</ng-container>.
-      Replanifiez la livraison, ou annulez la commande pour rendre le stock.
+      <ng-container *ngIf="delivery?.autoCancelAt as cancelAt; else manual">
+        Sans nouvelle livraison planifiée, elle sera annulée automatiquement le {{ cancelAt | date: "dd/MM/yyyy 'à' HH:mm" }},
+        avec son stock rendu. Le client a été prévenu par e-mail s'il en a un.
+      </ng-container>
+      <ng-template #manual>Replanifiez la livraison, ou annulez la commande pour rendre le stock.</ng-template>
     </p>
     <dl *ngIf="delivery as d">
       <div><dt>Livreur</dt><dd class="courier">{{ d.courierName }}</dd></div>

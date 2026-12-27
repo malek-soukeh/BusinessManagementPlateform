@@ -236,7 +236,7 @@ Table déjà créée par Hibernate (`ddl-auto=update`), à reprendre dans Flyway
 | company | VARCHAR(150) | | | clients professionnels |
 | tax_number | VARCHAR(50) | | UQ si renseigné (index unique partiel) | clients particuliers sans numéro |
 | status | VARCHAR(20) | NN | défaut `ACTIVE`, CHECK (ACTIVE, INACTIVE) | suppression logique (D3) |
-| credit_limit | NUMERIC(14,3) | | CHECK >= 0 | plafond d'encours ; vide : pas de plafond (V16) |
+| credit_limit | NUMERIC(14,3) | | CHECK >= 0 | inutilisé depuis le paiement comptant (V16) |
 | walk_in | BOOLEAN | NN | défaut `false`, une seule ligne à `true` (index unique partiel) | client comptoir, créé à la première vente sans nom (V18) |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | |
 | updated_at | TIMESTAMPTZ | NN | défaut `now()` | |
@@ -260,6 +260,7 @@ Contrainte : `CHECK (parent_id <> id)`.
 |---|---|---|---|---|
 | id | BIGINT | NN | PK | |
 | reference | VARCHAR(50) | NN | UQ | ex. PC001 (RG-04) |
+| barcode | VARCHAR(50) | | UQ si renseigné | code-barres lu par le scanner de la caisse (D47) |
 | name | VARCHAR(200) | NN | | |
 | description | TEXT | | | |
 | purchase_price | NUMERIC(14,3) | NN | CHECK > 0 | |
@@ -317,6 +318,7 @@ valeur courante, cette table explique **pourquoi** elle a changé.
 | quantity | INTEGER | NN | CHECK > 0 | RG-03 |
 | unit_price | NUMERIC(14,3) | NN | CHECK > 0 | prix figé à la création (D8) |
 | subtotal | NUMERIC(14,3) | NN | CHECK = quantity × unit_price | RG-05 |
+| discount_rate | NUMERIC(5,2) | NN | DEFAULT 0, CHECK 0–100 | remise de la ligne en %, déjà déduite de `unit_price` (D48) |
 
 Contrainte unique `(order_id, product_id)` : une seule ligne par produit dans une commande (D12).
 
@@ -405,7 +407,7 @@ Même structure que `order_items` : `quote_id` (FK, `ON DELETE CASCADE`), `produ
 un produit au plus une fois par devis.
 
 
-### 3.15 `payment_reminders` (relances, V15)
+### 3.15 `payment_reminders` (relances, V15 ; inutilisée depuis le paiement comptant)
 
 | Colonne | Type | Null | Contraintes / défaut | Remarque |
 |---|---|---|---|---|
@@ -556,7 +558,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | D13 | `TIMESTAMPTZ` côté base, `Instant` côté Java | Technique | Valider. |
 | D14 | Créer l'enum `CustomerStatus` | Le champ `status` existe sur `Customer` mais pas l'enum | Valider. |
 | D15 | Catégories hiérarchiques via `parent_id` | Le cahier montre un arbre mais ne définit pas la colonne | Valider. |
-| D16 | Cohérence entre `invoices.status` et `payment_status` : `PAID` quand le paiement est complet ; `OVERDUE` posé chaque nuit par une tâche planifiée quand l'échéance est dépassée. | Précision | Implémenté. |
+| D16 | Cohérence entre `invoices.status` et `payment_status` : `PAID` quand le paiement est complet ; plus de statut `OVERDUE` depuis V25 (paiement comptant). | Précision | Implémenté. |
 | D17 | Pas de suppression physique d'un utilisateur déjà référencé | Précision de `DELETE /api/users/{id}` | Valider. |
 | D18 | `payments.created_by` obligatoire | Ajout minime | Valider. |
 | D19 | `audit_logs.user_email` conservé en copie | Précision | Valider. |
@@ -594,9 +596,13 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V17 | rôle `COURIER` (livreur) et table `deliveries` |
 | V19 | échecs de livraison (`deliveries.failed_at`, `failure_reason`, `failure_note`, `failed_attempts`) |
 | V20 | remboursements (`payments.refunded_at`, `refunded_by`, `refund_reason`) et table `cash_sessions`, retirée en V21 |
+| V26 | `products.barcode` (unique si renseigné), `order_items.discount_rate` |
+| V25 | paiement comptant : les factures `OVERDUE` redeviennent `ISSUED` |
+| V24 | table `cash_handovers` ; `payments.handover_id`, `credit_notes.handover_id` ; motif de stock `DELIVERY_REFUSED` |
+| V23 | `invoices.emailed_at` : envoi de la facture au client à la livraison |
 | V22 | tables `credit_notes`, `credit_note_items` ; `invoices.credited_amount`, `refunded_amount` ; `order_items.returned_quantity` ; motif de stock `CUSTOMER_RETURN` ; `customers.email` facultatif |
 | V21 | suppression de `cash_sessions` : la caisse n'a ni ouverture ni clôture |
 | V18 | rôle `CASHIER` (caissier), `orders.sale_type` et `client_request_id`, `customers.walk_in`, `payments.cash_received` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V23, V24…).
+nouvelle migration (V27, V28…).
