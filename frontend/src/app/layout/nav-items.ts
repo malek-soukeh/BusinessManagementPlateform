@@ -1,6 +1,6 @@
 import { Role } from '../core/models/auth.models';
 
-export type NavGroupLabel = 'Gestion' | 'Ventes' | 'Administration';
+export type NavGroupLabel = 'Gestion' | 'Achats' | 'Ventes' | 'Administration';
 
 export interface NavItem {
   label: string;
@@ -24,7 +24,9 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Produits', icon: 'inventory_2', route: '/products', roles: STAFF, group: 'Gestion' },
   { label: 'Catégories', icon: 'category', route: '/categories', roles: MANAGEMENT, group: 'Gestion' },
   { label: 'Stock', icon: 'warehouse', route: '/inventory', roles: STAFF, group: 'Gestion' },
-  { label: 'Réapprovisionnement', icon: 'local_shipping', route: '/restock', roles: MANAGEMENT, group: 'Gestion' },
+  { label: 'Réapprovisionnement', icon: 'production_quantity_limits', route: '/restock', roles: MANAGEMENT, group: 'Gestion' },
+  { label: 'Bons de commande', icon: 'local_shipping', route: '/purchases', roles: MANAGEMENT, group: 'Achats' },
+  { label: 'Fournisseurs', icon: 'storefront', route: '/suppliers', roles: MANAGEMENT, group: 'Achats' },
   { label: 'Caisse', icon: 'point_of_sale', route: '/pos', roles: ['ADMIN', 'MANAGER', 'CASHIER'], group: 'Ventes' },
   { label: 'Devis', icon: 'request_quote', route: '/quotes', roles: STAFF, group: 'Ventes' },
   { label: 'Commandes', icon: 'shopping_cart', route: '/orders', roles: STAFF, group: 'Ventes' },

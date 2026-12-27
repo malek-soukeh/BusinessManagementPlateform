@@ -22,4 +22,8 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
             + "com.businessmanagementplateform.backend.enums.StockMovementReason.CUSTOMER_RETURN) "
             + "and m.createdAt >= :since group by m.product.id")
     List<ProductQuantityRow> orderMovementsSince(@Param("since") java.time.Instant since);
+
+    /** The receptions of a purchase order, the oldest first. */
+    java.util.List<com.businessmanagementplateform.backend.entity.StockMovement> findByPurchaseOrderIdOrderByIdAsc(Long purchaseOrderId);
+
 }

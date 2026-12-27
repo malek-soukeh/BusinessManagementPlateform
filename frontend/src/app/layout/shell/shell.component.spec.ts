@@ -54,7 +54,7 @@ describe('ShellComponent', () => {
 
     expect(labels(fixture)).toContain('Utilisateurs');
     expect(labels(fixture)).toContain('Catégories');
-    expect(labels(fixture).length).toBe(14);
+    expect(labels(fixture).length).toBe(16);
   });
 
   it('hides the users from a manager', () => {
@@ -111,7 +111,7 @@ describe('ShellComponent', () => {
 
     const links = Array.from<Element>(fixture.nativeElement.querySelectorAll('.nav a[href]'));
 
-    expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/customers', '/products', '/categories', '/inventory', '/restock', '/pos', '/quotes', '/orders', '/deliveries', '/invoices', '/reports', '/users', '/audit-logs']);
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/customers', '/products', '/categories', '/inventory', '/restock', '/purchases', '/suppliers', '/pos', '/quotes', '/orders', '/deliveries', '/invoices', '/reports', '/users', '/audit-logs']);
   });
 
   it('keeps working when the profile cannot be loaded', () => {
@@ -126,7 +126,7 @@ describe('ShellComponent', () => {
 
     const groups = Array.from<Element>(fixture.nativeElement.querySelectorAll('.nav-group-label'))
       .map(label => label.textContent?.trim());
-    expect(groups).toEqual(['Gestion', 'Ventes', 'Administration']);
+    expect(groups).toEqual(['Gestion', 'Achats', 'Ventes', 'Administration']);
   });
 
   it('collapses the menu to its icons and remembers it', () => {

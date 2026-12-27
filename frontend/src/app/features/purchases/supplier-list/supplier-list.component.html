@@ -1,0 +1,109 @@
+<div class="page">
+  <app-page-header
+    title="Fournisseurs"
+    subtitle="Les entreprises auprès de qui vous achetez vos produits."
+    [breadcrumbs]="[{ label: 'Achats' }, { label: 'Fournisseurs' }]"
+  >
+    <a mat-flat-button color="primary" routerLink="new"><mat-icon>add</mat-icon>Nouveau fournisseur</a>
+  </app-page-header>
+
+  <mat-card class="table-card">
+    <div class="list-toolbar">
+      <app-search-field [formControl]="search" placeholder="Nom, contact, matricule fiscal"></app-search-field>
+      <mat-form-field appearance="outline" class="field-sm filter-field" subscriptSizing="dynamic">
+        <mat-select [value]="active" (selectionChange)="onActiveChange($event.value)" aria-label="Filtrer par statut">
+          <mat-select-trigger><span class="filter-label">Statut</span>{{ activeLabel(active) }}</mat-select-trigger>
+          <mat-option [value]="true">Actifs</mat-option>
+          <mat-option [value]="false">Inactifs</mat-option>
+          <mat-option [value]="null">Tous</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <span class="spacer"></span>
+      <span class="list-count" *ngIf="!errorMessage && !loading">{{ total }} fournisseur(s)</span>
+    </div>
+
+    <div class="active-filters" *ngIf="hasFilters">
+      <button type="button" class="filter-chip" *ngIf="search.value" (click)="search.setValue('')">
+        « {{ search.value }} » <mat-icon>close</mat-icon>
+      </button>
+      <button mat-button type="button" class="reset-filters" (click)="resetFilters()">Réinitialiser</button>
+    </div>
+
+    <mat-progress-bar mode="indeterminate" *ngIf="loading && rows.length"></mat-progress-bar>
+
+    <div class="error-panel" role="alert" *ngIf="errorMessage">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-message">{{ errorMessage }}</span>
+      <button mat-stroked-button type="button" (click)="reload()">Réessayer</button>
+    </div>
+
+    <app-table-skeleton *ngIf="loading && !rows.length" [columns]="4" label="Chargement des fournisseurs"></app-table-skeleton>
+
+    <div class="table-wrapper" *ngIf="!errorMessage && !(loading && !rows.length)">
+      <table mat-table [dataSource]="rows" class="data-table" *ngIf="rows.length; else empty">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Fournisseur</th>
+          <td mat-cell *matCellDef="let supplier">
+            <a class="cell-link" [routerLink]="[supplier.id, 'edit']">{{ supplier.name }}</a>
+            <div class="cell-sub" *ngIf="supplier.contactName">{{ supplier.contactName }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="phone">
+          <th mat-header-cell *matHeaderCellDef class="hide-sm">Téléphone</th>
+          <td mat-cell *matCellDef="let supplier" class="hide-sm muted tabular">{{ supplier.phone || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="taxNumber">
+          <th mat-header-cell *matHeaderCellDef class="hide-md">Matricule fiscal</th>
+          <td mat-cell *matCellDef="let supplier" class="hide-md muted">{{ supplier.taxNumber || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Statut</th>
+          <td mat-cell *matCellDef="let supplier">
+            <span class="status-chip" [ngClass]="supplier.active ? 'tone-success' : 'tone-muted'">{{ supplier.active ? 'Actif' : 'Inactif' }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef class="actions-col"><span class="sr-only">Actions</span></th>
+          <td mat-cell *matCellDef="let supplier" class="actions-col">
+            <button mat-icon-button type="button" class="row-menu-button" [matMenuTriggerFor]="rowMenu"
+              [matMenuTriggerData]="{ $implicit: supplier }" [attr.aria-label]="'Actions pour ' + supplier.name">
+              <mat-icon>more_horiz</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" [class.inactive]="!row.active"></tr>
+      </table>
+    </div>
+
+    <ng-template #empty>
+      <app-empty-state *ngIf="hasFilters; else noSupplier" icon="search_off" title="Aucun fournisseur trouvé"
+        description="Aucun fournisseur ne correspond à ces critères.">
+        <button mat-stroked-button type="button" (click)="resetFilters()">Réinitialiser les filtres</button>
+      </app-empty-state>
+      <ng-template #noSupplier>
+        <app-empty-state icon="storefront" title="Aucun fournisseur" description="Ajoutez vos fournisseurs pour leur adresser des bons de commande.">
+          <a mat-flat-button color="primary" routerLink="new"><mat-icon>add</mat-icon>Nouveau fournisseur</a>
+        </app-empty-state>
+      </ng-template>
+    </ng-template>
+
+    <mat-paginator *ngIf="!errorMessage && total > 0" [length]="total" [pageIndex]="pageIndex" [pageSize]="pageSize"
+      [pageSizeOptions]="[10, 20, 50]" showFirstLastButtons (page)="onPage($event)"></mat-paginator>
+  </mat-card>
+
+  <mat-menu #rowMenu="matMenu" xPosition="before">
+    <ng-template matMenuContent let-supplier>
+      <a mat-menu-item [routerLink]="[supplier.id, 'edit']"><mat-icon>edit</mat-icon><span>Modifier</span></a>
+      <a mat-menu-item routerLink="/purchases/new" [queryParams]="{ supplier: supplier.id }" *ngIf="supplier.active">
+        <mat-icon>add_shopping_cart</mat-icon><span>Nouveau bon de commande</span>
+      </a>
+      <button mat-menu-item type="button" class="danger deactivate-button" *ngIf="supplier.active" (click)="setActive(supplier, false)">
+        <mat-icon>block</mat-icon><span>Désactiver</span>
+      </button>
+      <button mat-menu-item type="button" class="reactivate-button" *ngIf="!supplier.active" (click)="setActive(supplier, true)">
+        <mat-icon>check_circle</mat-icon><span>Réactiver</span>
+      </button>
+    </ng-template>
+  </mat-menu>
+</div>

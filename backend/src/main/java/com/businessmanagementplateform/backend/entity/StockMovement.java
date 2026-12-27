@@ -37,6 +37,10 @@ public class StockMovement {
     @Column(name = "order_id")
     private Long orderId;
 
+    /** The purchase order of a reception (V28). */
+    @Column(name = "purchase_order_id")
+    private Long purchaseOrderId;
+
     @Column(length = 255)
     private String note;
 

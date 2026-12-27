@@ -289,6 +289,7 @@ valeur courante, cette table explique **pourquoi** elle a changé.
 | quantity_after | INTEGER | NN | CHECK >= 0 | stock après mouvement |
 | reason | VARCHAR(30) | NN | CHECK (voir 4) | |
 | order_id | BIGINT | | FK → orders.id | renseigné pour les mouvements liés à une commande |
+| purchase_order_id | BIGINT | | FK → purchase_orders.id (RESTRICT) | renseigné pour une réception fournisseur (V28) |
 | note | VARCHAR(255) | | | |
 | created_by | BIGINT | NN | FK → users.id | |
 | created_at | TIMESTAMPTZ | NN | défaut `now()` | table en ajout seul |
@@ -444,6 +445,14 @@ un produit au plus une fois par devis.
 
 `credit_note_items` : `credit_note_id` (FK CASCADE), `order_item_id` (FK RESTRICT), `quantity` (> 0), `subtotal` HT.
 
+### 3.18 `suppliers`, `purchase_orders` et `purchase_order_items` (achats, V28)
+
+`suppliers` : `name`, `contact_name`, `email`, `phone`, `address`, `tax_number` (unique sans tenir compte de la casse s'il est saisi), `notes`, `active`, `created_at`, `updated_at`.
+
+`purchase_orders` : `order_number` (unique, séquence `purchase_order_number_seq`, BC-AAAA-NNNNN), `supplier_id` (FK RESTRICT), `order_date`, `expected_date`, `status` (CHECK, voir 4), `total_amount` HT (>= 0), `notes`, `created_by` (FK RESTRICT), `created_at`, `updated_at`.
+
+`purchase_order_items` : `purchase_order_id` (FK CASCADE), `product_id` (FK RESTRICT, unique par bon), `quantity` (> 0), `unit_cost` HT (>= 0), `subtotal`, `received_quantity` (de 0 à `quantity`).
+
 ---
 
 ## 4. Énumérations
@@ -460,7 +469,8 @@ un produit au plus une fois par devis.
 | `InvoiceStatus` | DRAFT, ISSUED, PAID, OVERDUE, CANCELLED | section 30 |
 | `PaymentStatus` | UNPAID, PARTIALLY_PAID, PAID | section 31 |
 | `PaymentMethod` | CASH, BANK_TRANSFER, CARD, CHECK | section 31 |
-| `StockMovementReason` | INITIAL_STOCK, ORDER_CONFIRMED, ORDER_CANCELLED, MANUAL_ADJUSTMENT | D10 |
+| `StockMovementReason` | INITIAL_STOCK, ORDER_CONFIRMED, ORDER_CANCELLED, MANUAL_ADJUSTMENT, CUSTOMER_RETURN, DELIVERY_REFUSED, PURCHASE_RECEIVED | D10 ; retours en V22, refus de livraison en V24, réception fournisseur en V28 |
+| `PurchaseOrderStatus` | DRAFT, SENT, PARTIALLY_RECEIVED, RECEIVED, CLOSED, CANCELLED | achats (D51) |
 
 Les actions du journal d'audit ne sont pas une énumération figée : `LOGIN`,
 `LOGIN_FAILED`, `LOGOUT` et `CHANGE_PASSWORD`, plus `CREATE_`, `UPDATE_` ou
@@ -598,6 +608,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V17 | rôle `COURIER` (livreur) et table `deliveries` |
 | V19 | échecs de livraison (`deliveries.failed_at`, `failure_reason`, `failure_note`, `failed_attempts`) |
 | V20 | remboursements (`payments.refunded_at`, `refunded_by`, `refund_reason`) et table `cash_sessions`, retirée en V21 |
+| V28 | achats : tables `suppliers`, `purchase_orders`, `purchase_order_items`, séquence `purchase_order_number_seq` ; `stock_movements.purchase_order_id` ; motif de stock `PURCHASE_RECEIVED` |
 | V27 | TVA par produit : `products.tax_rate`, `order_items.tax_rate`, `quote_items.tax_rate` ; tables `invoice_taxes` et `credit_note_taxes` (TVA par taux) |
 | V26 | `products.barcode` (unique si renseigné), `order_items.discount_rate` |
 | V25 | paiement comptant : les factures `OVERDUE` redeviennent `ISSUED` |
@@ -608,4 +619,4 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V18 | rôle `CASHIER` (caissier), `orders.sale_type` et `client_request_id`, `customers.walk_in`, `payments.cash_received` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V28, V29…).
+nouvelle migration (V29, V30…).

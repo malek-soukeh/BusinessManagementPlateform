@@ -1,6 +1,7 @@
 package com.businessmanagementplateform.backend.document;
 
 import com.businessmanagementplateform.backend.entity.Customer;
+import com.businessmanagementplateform.backend.entity.Supplier;
 import com.businessmanagementplateform.backend.entity.TaxLine;
 import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
@@ -117,6 +118,31 @@ final class PdfBlocks {
 
     /** The box of the customer, under a label such as "FACTURÉ À". */
     static PdfPTable customerBox(String label, Customer customer) {
+        String fullName = customer.getFirstName() + " " + customer.getLastName();
+        boolean hasCompany = !blank(customer.getCompany());
+        List<String> lines = new ArrayList<>();
+        if (hasCompany) {
+            lines.add("À l'attention de " + fullName);
+        }
+        addIfPresent(lines, "", customer.getAddress());
+        addIfPresent(lines, "Matricule fiscal : ", customer.getTaxNumber());
+        addIfPresent(lines, "", customer.getEmail());
+        addIfPresent(lines, "Tél. : ", customer.getPhone());
+        return partyBox(label, hasCompany ? customer.getCompany() : fullName, lines);
+    }
+
+    /** The box of the supplier of a purchase order. */
+    static PdfPTable supplierBox(String label, Supplier supplier) {
+        List<String> lines = new ArrayList<>();
+        addIfPresent(lines, "À l'attention de ", supplier.getContactName());
+        addIfPresent(lines, "", supplier.getAddress());
+        addIfPresent(lines, "Matricule fiscal : ", supplier.getTaxNumber());
+        addIfPresent(lines, "", supplier.getEmail());
+        addIfPresent(lines, "Tél. : ", supplier.getPhone());
+        return partyBox(label, supplier.getName(), lines);
+    }
+
+    private static PdfPTable partyBox(String label, String name, List<String> lines) {
         PdfPTable table = table(new float[]{100});
         table.setWidthPercentage(55);
         table.setHorizontalAlignment(Element.ALIGN_RIGHT);
@@ -128,18 +154,7 @@ final class PdfBlocks {
         box.setBackgroundColor(LIGHT);
         box.setPadding(8);
         box.addElement(new Paragraph(label, LABEL));
-
-        String fullName = customer.getFirstName() + " " + customer.getLastName();
-        boolean hasCompany = !blank(customer.getCompany());
-        box.addElement(new Paragraph(hasCompany ? customer.getCompany() : fullName, BOLD));
-        List<String> lines = new ArrayList<>();
-        if (hasCompany) {
-            lines.add("À l'attention de " + fullName);
-        }
-        addIfPresent(lines, "", customer.getAddress());
-        addIfPresent(lines, "Matricule fiscal : ", customer.getTaxNumber());
-        addIfPresent(lines, "", customer.getEmail());
-        addIfPresent(lines, "Tél. : ", customer.getPhone());
+        box.addElement(new Paragraph(name, BOLD));
         for (String line : lines) {
             box.addElement(new Paragraph(line, NORMAL));
         }

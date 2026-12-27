@@ -1,4 +1,5 @@
 import { ORDER_STATUS_LABELS } from '../../core/models/order.models';
+import { PURCHASE_STATUS_LABELS } from '../../core/models/purchase.models';
 import { QUOTE_STATUS_LABELS } from '../../core/models/quote.models';
 
 /** French wording of the audit trail. Actions are built by the API from the route: CREATE_ORDER, UPDATE_PRODUCT... */
@@ -15,7 +16,8 @@ export interface OptionGroup {
 
 const STATUS_LABELS: Record<string, Record<string, string>> = {
   ORDER: ORDER_STATUS_LABELS,
-  QUOTE: QUOTE_STATUS_LABELS
+  QUOTE: QUOTE_STATUS_LABELS,
+  PURCHASE_ORDER: PURCHASE_STATUS_LABELS
 };
 
 const ACTIVITY_LABELS: Record<string, string> = { ACTIVE: 'Actif', INACTIVE: 'Inactif' };
@@ -28,7 +30,8 @@ const ACTION_DETAILS: Record<string, string> = {
   cancel: 'Annulation',
   extend: 'Validité prolongée',
   'delivery-failure': 'Échec de livraison',
-  refusal: 'Refus partiel'
+  refusal: 'Refus partiel',
+  activate: 'Réactivation'
 };
 
 /**
@@ -58,6 +61,9 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'PAYMENT', label: 'Paiement' },
   { value: 'CREDIT_NOTE', label: 'Avoir' },
   { value: 'HANDOVER', label: 'Remise d\'encaissements' },
+  { value: 'SUPPLIER', label: 'Fournisseur' },
+  { value: 'PURCHASE_ORDER', label: 'Bon de commande' },
+  { value: 'RECEPTION', label: 'Réception fournisseur' },
   { value: 'USER', label: 'Utilisateur' }
 ];
 
@@ -73,6 +79,9 @@ const ENTITY_PHRASES: Record<string, string> = {
   PAYMENT: 'de paiement',
   CREDIT_NOTE: 'd\'avoir',
   HANDOVER: 'de remise d\'encaissements',
+  SUPPLIER: 'de fournisseur',
+  PURCHASE_ORDER: 'de bon de commande',
+  RECEPTION: 'de réception fournisseur',
   USER: 'd\'utilisateur'
 };
 

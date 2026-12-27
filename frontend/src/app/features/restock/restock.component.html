@@ -15,6 +15,16 @@
         (click)="setDays(period.days)"
       >{{ period.label }}</button>
     </div>
+    <a
+      id="order-button"
+      mat-stroked-button
+      routerLink="/purchases/new"
+      [queryParams]="{ products: wantedProducts }"
+      *ngIf="wantedProducts"
+    >
+      <mat-icon>add_shopping_cart</mat-icon>
+      Créer un bon de commande
+    </a>
     <button
       id="export-button"
       mat-flat-button

@@ -1,5 +1,5 @@
 export type StockMovementReason = 'INITIAL_STOCK' | 'ORDER_CONFIRMED' | 'ORDER_CANCELLED' | 'MANUAL_ADJUSTMENT'
-  | 'CUSTOMER_RETURN' | 'DELIVERY_REFUSED';
+  | 'CUSTOMER_RETURN' | 'DELIVERY_REFUSED' | 'PURCHASE_RECEIVED';
 
 export const STOCK_REASON_LABELS: Record<StockMovementReason, string> = {
   INITIAL_STOCK: 'Stock initial',
@@ -7,6 +7,7 @@ export const STOCK_REASON_LABELS: Record<StockMovementReason, string> = {
   ORDER_CANCELLED: 'Commande annulée',
   MANUAL_ADJUSTMENT: 'Ajustement manuel',
   CUSTOMER_RETURN: 'Retour client',
+  PURCHASE_RECEIVED: 'Réception fournisseur',
   DELIVERY_REFUSED: 'Refus à la livraison'
 };
 
@@ -17,6 +18,7 @@ export const STOCK_REASON_TONES: Record<StockMovementReason, string> = {
   ORDER_CANCELLED: 'warning',
   MANUAL_ADJUSTMENT: 'muted',
   CUSTOMER_RETURN: 'success',
+  PURCHASE_RECEIVED: 'success',
   DELIVERY_REFUSED: 'warning'
 };
 

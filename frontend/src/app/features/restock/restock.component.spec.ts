@@ -101,6 +101,14 @@ describe('RestockComponent', () => {
     expect(clicked!.download).toMatch(/^reapprovisionnement-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
+  it('opens a purchase order with the suggested quantities', () => {
+    const fixture = create();
+
+    const link = fixture.nativeElement.querySelector('#order-button') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('/purchases/new?products=2:64,4:5,1:39');
+  });
+
   it('writes the CSV the way Excel reads it in French', () => {
     const csv = restockCsv([item(), item({ name: 'Écran 24"; Full HD', urgency: 'SOON', estimatedCost: 300.5 })]).split('\r\n');
 

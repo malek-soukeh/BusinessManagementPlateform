@@ -143,6 +143,21 @@ const RULES: Rule[] = [
   ['DELIVERY_ADDRESS_REQUIRED', /^The customer has no address/,
     () => 'Le client n\'a pas d\'adresse : indiquez l\'adresse de livraison.'],
 
+  // Purchases
+  ['SUPPLIER_INACTIVE', /^Supplier is inactive(?:: (.+))?$/,
+    name => `Le fournisseur ${name} est inactif : réactivez-le ou choisissez-en un autre.`, 'Ce fournisseur est inactif.'],
+  ['DUPLICATE_PURCHASE_PRODUCT', /^Product appears more than once in the purchase order/,
+    () => 'Un produit apparaît deux fois : regroupez les quantités sur une seule ligne.'],
+  ['PURCHASE_ORDER_NOT_MODIFIABLE', /^Only DRAFT purchase orders can be modified/,
+    () => 'Seul un brouillon peut être modifié : le fournisseur a déjà ce bon de commande.'],
+  ['INVALID_PURCHASE_TRANSITION', /^Cannot change a purchase order from/,
+    () => 'Ce changement n\'est plus possible : le bon de commande a changé entre-temps. La page est à jour.'],
+  ['PURCHASE_ORDER_NOT_RECEIVABLE', /^Only a SENT or PARTIALLY_RECEIVED purchase order can be received/,
+    () => 'Ce bon de commande ne peut pas être réceptionné : il doit être envoyé et pas encore soldé.'],
+  ['RECEIVED_QUANTITY_TOO_HIGH', /^Cannot receive (\d+) of (.+): (\d+) left$/,
+    (quantity, ref, left) => `${quantity} × ${ref} : il n'en reste que ${left} à recevoir.`],
+  ['NOTHING_RECEIVED', /^Nothing received/, () => 'Indiquez au moins une quantité reçue.'],
+
   // Sales at the counter
   ['SALE_TOTAL_CHANGED', /^The total of the sale is/,
     () => 'Un prix a changé : le panier est à jour. Vérifiez le nouveau total avec le client, puis encaissez.'],

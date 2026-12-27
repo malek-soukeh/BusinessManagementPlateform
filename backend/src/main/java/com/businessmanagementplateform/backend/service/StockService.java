@@ -15,10 +15,20 @@ import com.businessmanagementplateform.backend.repository.ProductRepository;
 import com.businessmanagementplateform.backend.repository.StockMovementRepository;
 import com.businessmanagementplateform.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.springframework.data.domain.PageRequest;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.springframework.data.domain.Pageable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.springframework.data.domain.Sort;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.springframework.stereotype.Service;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -92,6 +102,33 @@ public class StockService {
                 .quantityAfter(newQuantity)
                 .reason(reason)
                 .orderId(orderId)
+                .note(note)
+                .createdBy(user)
+                .build());
+    }
+
+    /**
+     * Puts goods received from a supplier in the stock and takes the weighted average cost: the units already in
+     * stock at their cost, the new ones at the cost of the purchase order (D51).
+     */
+    @Transactional
+    public void receive(Product product, int quantity, BigDecimal unitCost, Long purchaseOrderId, String note, User user) {
+        int before = Math.max(product.getQuantity(), 0);
+        BigDecimal cost = before == 0 || product.getPurchasePrice() == null ? unitCost
+                : product.getPurchasePrice().multiply(BigDecimal.valueOf(before))
+                .add(unitCost.multiply(BigDecimal.valueOf(quantity)))
+                .divide(BigDecimal.valueOf(before + (long) quantity), 3, RoundingMode.HALF_UP);
+        int after = product.getQuantity() + quantity;
+        product.setQuantity(after);
+        product.setPurchasePrice(cost.setScale(3, RoundingMode.HALF_UP));
+        productRepository.saveAndFlush(product);
+
+        stockMovementRepository.save(StockMovement.builder()
+                .product(product)
+                .quantityChange(quantity)
+                .quantityAfter(after)
+                .reason(StockMovementReason.PURCHASE_RECEIVED)
+                .purchaseOrderId(purchaseOrderId)
                 .note(note)
                 .createdBy(user)
                 .build());

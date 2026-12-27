@@ -1,0 +1,103 @@
+<div class="page">
+  <div class="header">
+    <a mat-icon-button routerLink="/purchases" aria-label="Retour aux bons de commande"><mat-icon>arrow_back</mat-icon></a>
+    <h1>{{ order?.orderNumber ?? 'Bon de commande' }}</h1>
+    <span class="status-chip" *ngIf="order" [ngClass]="tones[order.status]">{{ labels[order.status] }}</span>
+    <span class="spacer"></span>
+    <ng-container *ngIf="order">
+      <button mat-stroked-button type="button" id="pdf-button" [disabled]="downloading" (click)="downloadPdf()">
+        <mat-icon>picture_as_pdf</mat-icon>{{ downloading ? 'Préparation…' : 'PDF' }}
+      </button>
+      <a mat-stroked-button *ngIf="order.status === 'DRAFT'" [routerLink]="['/purchases', order.id, 'edit']" id="edit-button">
+        <mat-icon>edit</mat-icon>Modifier
+      </a>
+      <button mat-stroked-button color="warn" type="button" id="cancel-button" *ngIf="canCancel" [disabled]="busy" (click)="cancel()">
+        <mat-icon>block</mat-icon>Annuler
+      </button>
+      <button mat-stroked-button type="button" id="close-button" *ngIf="order.status === 'PARTIALLY_RECEIVED'" [disabled]="busy" (click)="close()">
+        <mat-icon>done_all</mat-icon>Solder
+      </button>
+      <button mat-flat-button color="primary" type="button" id="send-button" *ngIf="order.status === 'DRAFT'" [disabled]="busy" (click)="send()">
+        <mat-icon>send</mat-icon>Marquer comme envoyé
+      </button>
+      <button mat-flat-button color="primary" type="button" id="receive-button" *ngIf="canReceive" [disabled]="busy" (click)="receive()">
+        <mat-icon>move_to_inbox</mat-icon>Réceptionner
+      </button>
+    </ng-container>
+  </div>
+
+  <div class="panel loading" *ngIf="loading" aria-busy="true" aria-label="Chargement du bon de commande">
+    <app-skeleton width="40%" height="20px"></app-skeleton>
+    <app-skeleton height="160px"></app-skeleton>
+  </div>
+
+  <div class="panel error-panel" role="alert" *ngIf="loadError">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-message">{{ loadError }}</span>
+    <button mat-button color="primary" type="button" (click)="load()">Réessayer</button>
+    <a mat-button color="primary" routerLink="/purchases">Retour aux bons de commande</a>
+  </div>
+
+  <ng-container *ngIf="order && !loading">
+    <section class="panel facts">
+      <div><span class="fact-label">Fournisseur</span><strong>{{ order.supplierName }}</strong></div>
+      <div><span class="fact-label">Date</span>{{ order.orderDate | date: 'dd/MM/yyyy' }}</div>
+      <div><span class="fact-label">Livraison souhaitée</span>{{ order.expectedDate ? (order.expectedDate | date: 'dd/MM/yyyy') : '—' }}</div>
+      <div><span class="fact-label">Créé par</span>{{ order.createdBy }}</div>
+      <p class="notes" *ngIf="order.notes">{{ order.notes }}</p>
+      <p class="next-step" *ngIf="order.status === 'DRAFT'">
+        <mat-icon aria-hidden="true">info</mat-icon>Téléchargez le PDF, envoyez-le au fournisseur, puis marquez le bon comme envoyé.
+      </p>
+    </section>
+
+    <mat-card class="panel">
+      <h2 class="panel-title">Produits</h2>
+      <div class="table-scroll">
+        <table mat-table [dataSource]="order.items" class="data-table">
+          <ng-container matColumnDef="product">
+            <th mat-header-cell *matHeaderCellDef>Produit</th>
+            <td mat-cell *matCellDef="let item">{{ item.productName }}<div class="cell-sub">{{ item.productReference }}</div></td>
+            <td mat-footer-cell *matFooterCellDef><strong>Total HT</strong></td>
+          </ng-container>
+          <ng-container matColumnDef="ordered">
+            <th mat-header-cell *matHeaderCellDef class="num">Commandé</th>
+            <td mat-cell *matCellDef="let item" class="num tabular">{{ item.quantity | number }}</td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+          <ng-container matColumnDef="received">
+            <th mat-header-cell *matHeaderCellDef class="num">Reçu</th>
+            <td mat-cell *matCellDef="let item" class="num tabular" [class.complete]="item.receivedQuantity === item.quantity">
+              {{ item.receivedQuantity | number }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+          <ng-container matColumnDef="cost">
+            <th mat-header-cell *matHeaderCellDef class="num hide-sm">Coût unitaire HT</th>
+            <td mat-cell *matCellDef="let item" class="num tabular hide-sm">{{ item.unitCost | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="hide-sm"></td>
+          </ng-container>
+          <ng-container matColumnDef="subtotal">
+            <th mat-header-cell *matHeaderCellDef class="num">Sous-total HT</th>
+            <td mat-cell *matCellDef="let item" class="num tabular">{{ item.subtotal | number: '1.3-3' }}</td>
+            <td mat-footer-cell *matFooterCellDef class="num tabular"><strong>{{ order.totalAmount | number: '1.3-3' }} TND</strong></td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr mat-footer-row *matFooterRowDef="columns"></tr>
+        </table>
+      </div>
+    </mat-card>
+
+    <mat-card class="panel" *ngIf="order.receptions.length">
+      <h2 class="panel-title">Réceptions</h2>
+      <ul class="receptions">
+        <li *ngFor="let reception of order.receptions">
+          <span class="tabular">{{ reception.receivedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+          <span><strong>{{ reception.quantity | number }}</strong> × {{ reception.productName }}</span>
+          <span class="muted">{{ reception.receivedBy }}</span>
+          <span class="muted" *ngIf="reception.note">{{ reception.note }}</span>
+        </li>
+      </ul>
+    </mat-card>
+  </ng-container>
+</div>

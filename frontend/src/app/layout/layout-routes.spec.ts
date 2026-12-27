@@ -59,7 +59,7 @@ describe('layout routes', () => {
     expect(open('deliveries', 'COURIER')).toEqual([true]);
     expect(open('deliveries', 'MANAGER')).toEqual([true]);
     expect(String(open('deliveries', 'EMPLOYEE')[0])).toBe('/dashboard');
-    for (const path of [...STAFF_PAGES, 'categories', 'restock', 'reports', 'users', 'audit-logs']) {
+    for (const path of [...STAFF_PAGES, 'categories', 'restock', 'purchases', 'suppliers', 'reports', 'users', 'audit-logs']) {
       expect(String(open(path, 'COURIER')[0])).withContext(path).toBe('/deliveries');
     }
   });
@@ -68,7 +68,7 @@ describe('layout routes', () => {
     expect(open('pos', 'CASHIER')).toEqual([true]);
     expect(open('pos', 'MANAGER')).toEqual([true]);
     expect(String(open('pos', 'EMPLOYEE')[0])).toBe('/dashboard');
-    for (const path of [...STAFF_PAGES, 'deliveries', 'categories', 'restock', 'reports', 'users', 'audit-logs']) {
+    for (const path of [...STAFF_PAGES, 'deliveries', 'categories', 'restock', 'purchases', 'suppliers', 'reports', 'users', 'audit-logs']) {
       expect(String(open(path, 'CASHIER')[0])).withContext(path).toBe('/pos');
     }
   });

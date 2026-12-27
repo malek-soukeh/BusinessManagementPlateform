@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { formatWantedProducts } from '../../core/models/purchase.models';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { BehaviorSubject, Subscription, catchError, map, of, switchMap, tap } from 'rxjs';
 
@@ -27,6 +28,13 @@ export class RestockComponent implements OnInit, OnDestroy {
   readonly columns = ['urgency', 'product', 'stock', 'sales', 'stockout', 'order', 'cost'];
 
   report: RestockReport | null = null;
+
+  /** The products to order and their suggested quantities, for a new purchase order; empty when none. */
+  get wantedProducts(): string {
+    return formatWantedProducts((this.report?.items ?? [])
+      .filter(item => item.suggestedQuantity > 0)
+      .map(item => ({ productId: item.productId, quantity: item.suggestedQuantity })));
+  }
   loading = true;
   error: string | null = null;
 

@@ -1,0 +1,95 @@
+<div class="page">
+  <app-page-header
+    title="Bons de commande"
+    subtitle="Ce que vous commandez à vos fournisseurs, et ce qui est déjà arrivé."
+    [breadcrumbs]="[{ label: 'Achats' }, { label: 'Bons de commande' }]"
+  >
+    <a mat-stroked-button routerLink="/suppliers"><mat-icon>storefront</mat-icon>Fournisseurs</a>
+    <a mat-flat-button color="primary" routerLink="new"><mat-icon>add</mat-icon>Nouveau bon de commande</a>
+  </app-page-header>
+
+  <mat-card class="table-card">
+    <div class="list-toolbar">
+      <app-search-field [formControl]="search" placeholder="N° ou fournisseur"></app-search-field>
+      <mat-form-field appearance="outline" class="field-sm filter-field" subscriptSizing="dynamic">
+        <mat-select [value]="status" (selectionChange)="onStatusChange($event.value)" aria-label="Filtrer par statut">
+          <mat-select-trigger><span class="filter-label">Statut</span>{{ status ? labels[status] : 'Tous' }}</mat-select-trigger>
+          <mat-option value="">Tous</mat-option>
+          <mat-option *ngFor="let option of statuses" [value]="option">{{ labels[option] }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <span class="spacer"></span>
+      <span class="list-count" *ngIf="!errorMessage && !loading">{{ total }} bon(s)</span>
+    </div>
+
+    <div class="active-filters" *ngIf="hasFilters">
+      <button type="button" class="filter-chip" *ngIf="search.value" (click)="search.setValue('')">
+        « {{ search.value }} » <mat-icon>close</mat-icon>
+      </button>
+      <button type="button" class="filter-chip" *ngIf="status" (click)="onStatusChange('')">
+        Statut : {{ status ? labels[status] : '' }} <mat-icon>close</mat-icon>
+      </button>
+      <button mat-button type="button" class="reset-filters" (click)="resetFilters()">Réinitialiser</button>
+    </div>
+
+    <mat-progress-bar mode="indeterminate" *ngIf="loading && rows.length"></mat-progress-bar>
+
+    <div class="error-panel" role="alert" *ngIf="errorMessage">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="error-message">{{ errorMessage }}</span>
+      <button mat-stroked-button type="button" (click)="reload()">Réessayer</button>
+    </div>
+
+    <app-table-skeleton *ngIf="loading && !rows.length" [columns]="5" label="Chargement des bons de commande"></app-table-skeleton>
+
+    <div class="table-wrapper" *ngIf="!errorMessage && !(loading && !rows.length)">
+      <table mat-table [dataSource]="rows" class="data-table" *ngIf="rows.length; else empty">
+        <ng-container matColumnDef="number">
+          <th mat-header-cell *matHeaderCellDef>N°</th>
+          <td mat-cell *matCellDef="let order">
+            <a class="cell-link tabular" [routerLink]="[order.id]">{{ order.orderNumber }}</a>
+            <div class="cell-sub">{{ order.itemCount }} produit(s)</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="supplier">
+          <th mat-header-cell *matHeaderCellDef>Fournisseur</th>
+          <td mat-cell *matCellDef="let order">{{ order.supplierName }}</td>
+        </ng-container>
+        <ng-container matColumnDef="date">
+          <th mat-header-cell *matHeaderCellDef class="hide-sm">Date</th>
+          <td mat-cell *matCellDef="let order" class="hide-sm tabular">{{ order.orderDate | date: 'dd/MM/yyyy' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="expected">
+          <th mat-header-cell *matHeaderCellDef class="hide-md">Livraison prévue</th>
+          <td mat-cell *matCellDef="let order" class="hide-md tabular muted">{{ order.expectedDate ? (order.expectedDate | date: 'dd/MM/yyyy') : '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="total">
+          <th mat-header-cell *matHeaderCellDef class="num">Total HT</th>
+          <td mat-cell *matCellDef="let order" class="num tabular">{{ order.totalAmount | number: '1.3-3' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Statut</th>
+          <td mat-cell *matCellDef="let order"><span class="status-chip" [ngClass]="tones[order.status]">{{ labels[order.status] }}</span></td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    </div>
+
+    <ng-template #empty>
+      <app-empty-state *ngIf="hasFilters; else noOrder" icon="search_off" title="Aucun bon de commande trouvé"
+        description="Aucun bon de commande ne correspond à ces critères.">
+        <button mat-stroked-button type="button" (click)="resetFilters()">Réinitialiser les filtres</button>
+      </app-empty-state>
+      <ng-template #noOrder>
+        <app-empty-state icon="local_shipping" title="Aucun bon de commande"
+          description="Commandez à un fournisseur ; à l'arrivée, la réception remplit le stock.">
+          <a mat-flat-button color="primary" routerLink="new"><mat-icon>add</mat-icon>Nouveau bon de commande</a>
+        </app-empty-state>
+      </ng-template>
+    </ng-template>
+
+    <mat-paginator *ngIf="!errorMessage && total > 0" [length]="total" [pageIndex]="pageIndex" [pageSize]="pageSize"
+      [pageSizeOptions]="[10, 20, 50]" showFirstLastButtons (page)="onPage($event)"></mat-paginator>
+  </mat-card>
+</div>
