@@ -5,6 +5,7 @@ describe('audit labels', () => {
     it('translates the actions recorded by hand', () => {
       expect(actionLabel('LOGIN')).toBe('Connexion');
       expect(actionLabel('LOGIN_FAILED')).toBe('Échec de connexion');
+      expect(actionLabel('LOGIN_BLOCKED')).toBe('Connexion bloquée');
       expect(actionLabel('CHANGE_PASSWORD')).toBe('Changement de mot de passe');
     });
 
@@ -45,6 +46,7 @@ describe('audit labels', () => {
       expect(actionTone('CHANGE_PASSWORD')).toBe('warning');
       expect(actionTone('DELETE_USER')).toBe('danger');
       expect(actionTone('LOGIN_FAILED')).toBe('danger');
+      expect(actionTone('LOGIN_BLOCKED')).toBe('danger');
     });
 
     it('keeps a successful login discreet', () => {
@@ -56,7 +58,7 @@ describe('audit labels', () => {
   describe('ACTION_GROUPS', () => {
     it('groups the account actions, then every verb on every type of record', () => {
       expect(ACTION_GROUPS.map(group => group.label)).toEqual(['Compte', 'Création', 'Modification', 'Suppression']);
-      expect(ACTION_GROUPS[0].options.length).toBe(3);
+      expect(ACTION_GROUPS[0].options.length).toBe(4);
       for (const group of ACTION_GROUPS.slice(1)) {
         expect(group.options.length).toBe(ENTITY_TYPES.length);
       }

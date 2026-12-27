@@ -42,6 +42,23 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+# State of the server (D53): only /actuator/health is published, without details (database and disk are
+# checked, the answer is just UP or DOWN). Docker uses it as the health check of the backend.
+# The mail server is left out: an e-mail that cannot leave does not stop the sales.
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
 app:
   admin:
     email: ${ADMIN_EMAIL:}
@@ -81,11 +98,23 @@ app:
     phone: ${COMPANY_PHONE:}
     email: ${COMPANY_EMAIL:}
     bank-account: ${COMPANY_BANK_ACCOUNT:}
+  security:
+    login:
+      # Failed logins (D53): an e-mail tried from one address is blocked after MAX_ATTEMPTS failures within
+      # WINDOW minutes, an address after IP_MAX_ATTEMPTS failures whatever the e-mails; blocked LOCK minutes.
+      max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
+      ip-max-attempts: ${LOGIN_IP_MAX_ATTEMPTS:20}
+      window-minutes: ${LOGIN_WINDOW_MINUTES:15}
+      lock-minutes: ${LOGIN_LOCK_MINUTES:15}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
 
 springdoc:
+  # The API documentation: on for the development, off in Docker unless API_DOCS_ENABLED=true (D53).
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
   swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: method

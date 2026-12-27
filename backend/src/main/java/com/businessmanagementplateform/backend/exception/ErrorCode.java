@@ -15,6 +15,8 @@ public enum ErrorCode {
     INVALID_SORT_PROPERTY,
     UNAUTHENTICATED,
     INVALID_CREDENTIALS,
+    /** Too many failed logins of an e-mail from an address, or of the address: refused for a while (D53). */
+    TOO_MANY_LOGIN_ATTEMPTS,
     ACCESS_DENIED,
     RESOURCE_NOT_FOUND,
     /** A conflict that has no more specific code. */

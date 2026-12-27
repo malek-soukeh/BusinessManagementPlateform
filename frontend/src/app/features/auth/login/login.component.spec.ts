@@ -85,6 +85,19 @@ describe('LoginComponent', () => {
     expect(fixture.nativeElement.querySelector('.error').textContent).toContain('incorrect');
   });
 
+  it('says how long to wait after too many failed logins', () => {
+    auth.login.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 429, error: { code: 'TOO_MANY_LOGIN_ATTEMPTS', message: 'Too many failed logins: try again in 15 minutes' }
+    })));
+    component.form.setValue({ email: 'admin@techdistrib.tn', password: 'wrong' });
+
+    component.submit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.error').textContent)
+      .toContain('Trop d\'essais de connexion manqués. Réessayez dans 15 minutes.');
+  });
+
   it('tells the user when the server cannot be reached', () => {
     auth.login.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     component.form.setValue({ email: 'admin@techdistrib.tn', password: 'secret' });

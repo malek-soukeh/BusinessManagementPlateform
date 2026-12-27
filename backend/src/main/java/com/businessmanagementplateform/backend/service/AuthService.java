@@ -9,6 +9,7 @@ import com.businessmanagementplateform.backend.exception.ConflictException;
 import com.businessmanagementplateform.backend.exception.ErrorCode;
 import com.businessmanagementplateform.backend.repository.UserRepository;
 import com.businessmanagementplateform.backend.security.JwtService;
+import com.businessmanagementplateform.backend.security.LoginAttemptService;
 import com.businessmanagementplateform.backend.security.TokenRevocationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -33,10 +34,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
     private final TokenRevocationService tokenRevocationService;
+    private final LoginAttemptService loginAttempts;
 
     @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
+    public LoginResponse login(LoginRequest request, String clientAddress) {
         String email = request.email().trim().toLowerCase();
+        // A blocked login is refused before the password is even checked.
+        loginAttempts.check(email, clientAddress);
 
         try {
             authenticationManager.authenticate(
@@ -45,8 +49,13 @@ public class AuthService {
             // Who tried and when, never the password. The login route is public: the user is not known yet.
             auditService.record(new AuditEntry(email, AuditActions.LOGIN_FAILED, "USER", null, null,
                     "POST", LOGIN_PATH, "Invalid credentials or inactive account"));
+            if (loginAttempts.recordFailure(email, clientAddress)) {
+                auditService.record(new AuditEntry(email, AuditActions.LOGIN_BLOCKED, "USER", null, null,
+                        "POST", LOGIN_PATH, "Too many failed logins from " + clientAddress));
+            }
             throw ex;
         }
+        loginAttempts.recordSuccess(email, clientAddress);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalStateException("Authenticated user not found"));

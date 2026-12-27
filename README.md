@@ -97,11 +97,13 @@ Il faut seulement [Docker Desktop](https://www.docker.com/products/docker-deskto
    docker compose up -d --build
    ```
 
-3. Ouvrez http://localhost:8080 et connectez-vous avec `ADMIN_EMAIL` et
+3. Ouvrez https://localhost et connectez-vous avec `ADMIN_EMAIL` et
    `ADMIN_PASSWORD`. L'administrateur est créé au premier démarrage.
-   Swagger : http://localhost:8080/swagger-ui.html
+   Le navigateur prévient tant que l'autorité locale n'est pas installée (voir
+   « Mise en production »). Swagger, coupé par défaut : `API_DOCS_ENABLED=true`, puis
+   https://localhost/swagger-ui.html
 
-Si le port 8080 est déjà pris, changez `APP_PORT` dans `.env`.
+Si les ports 80 ou 443 sont déjà pris, changez `HTTP_PORT` et `HTTPS_PORT` dans `.env`.
 
 | Commande | Effet |
 |---|---|
@@ -110,13 +112,47 @@ Si le port 8080 est déjà pris, changez `APP_PORT` dans `.env`.
 | `docker compose down` | arrêt, les données sont gardées |
 | `docker compose down -v` | arrêt et **suppression** de la base |
 
-Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
+Seul nginx publie des ports : la base et l'API ne sont joignables que par lui.
+
+### Mise en production
+
+**HTTPS.** nginx ne répond qu'en HTTPS ; le HTTP redirige. Deux modes, choisis dans `.env` :
+
+- **Serveur dans le magasin** (`TLS_MODE=local`, par défaut). Mettez dans `SERVER_NAME`
+  l'adresse IP fixe du serveur et son nom, séparés par des virgules
+  (`SERVER_NAME=192.168.1.50,caisse.local`). Au premier démarrage, le serveur crée sa propre
+  autorité de certification, gardée dans le volume `tls`. Sur **chaque poste**, une seule fois :
+  ouvrez `http://192.168.1.50/ca.crt`, puis installez le fichier comme autorité de confiance
+  (Windows : double-clic → Installer le certificat → Ordinateur local → « Autorités de
+  certification racines de confiance » ; Android : Paramètres → Sécurité → Installer un
+  certificat → Certificat CA). Le certificat du serveur est refait tout seul avant sa fin ou si
+  `SERVER_NAME` change, sans rien réinstaller. Ne supprimez pas le volume `tls` : il faudrait
+  réinstaller l'autorité partout.
+- **Serveur sur Internet avec un nom de domaine** (`TLS_MODE=letsencrypt`). Le domaine pointe
+  vers le serveur, les ports 80 et 443 sont ouverts, puis dans `.env` :
+  `SERVER_NAME=erp.exemple.tn`, `LETSENCRYPT_EMAIL=...` et `COMPOSE_PROFILES=letsencrypt`
+  (c'est accepter les conditions de Let's Encrypt). Le service `certbot` obtient le
+  certificat gratuit en une minute environ, puis le renouvelle ; nginx le prend sans redémarrage.
+
+**Connexions manquées.** Après 5 échecs en 15 minutes pour un même e-mail depuis une même
+adresse, ou 20 échecs depuis une même adresse, la connexion est refusée 15 minutes (message
+à l'écran, « Connexion bloquée » dans le journal d'audit). Le même compte reste utilisable
+depuis les autres postes. Réglages : `LOGIN_*` dans `.env`.
+
+**État du serveur.** `docker compose ps` montre `healthy` quand l'API répond, la base comprise
+(contrôle sur `/actuator/health`, joignable seulement à l'intérieur de Docker). Les journaux
+Docker sont limités à 5 fichiers de 10 Mo par service.
 
 ### Variables du fichier `.env`
 
 | Variable | Rôle | Défaut |
 |---|---|---|
-| `APP_PORT` | port de l'application sur la machine | `8080` |
+| `TLS_MODE` | `local` (autorité propre au serveur) ou `letsencrypt` (domaine public) | `local` |
+| `SERVER_NAME` | noms ou adresses IP du serveur, séparés par des virgules | `localhost` |
+| `HTTP_PORT`, `HTTPS_PORT` | ports de l'application sur la machine | `80`, `443` |
+| `COMPOSE_PROFILES`, `LETSENCRYPT_EMAIL` | `letsencrypt` et l'e-mail du compte Let's Encrypt, en mode `letsencrypt` | vides |
+| `API_DOCS_ENABLED` | Swagger sur `/swagger-ui.html` | `false` |
+| `LOGIN_MAX_ATTEMPTS`, `LOGIN_IP_MAX_ATTEMPTS`, `LOGIN_WINDOW_MINUTES`, `LOGIN_LOCK_MINUTES` | limite des connexions manquées | `5`, `20`, `15`, `15` |
 | `DB_NAME`, `DB_USERNAME` | base PostgreSQL | `business_management`, `postgres` |
 | `DB_PASSWORD` | mot de passe de la base | obligatoire |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | premier administrateur | obligatoires |
@@ -131,7 +167,7 @@ Seul nginx publie un port : la base et l'API ne sont joignables que par lui.
 | `MAIL_FROM` | adresse d'expéditeur des e-mails aux clients | `COMPANY_EMAIL` |
 | `RESTOCK_LEAD_DAYS`, `RESTOCK_COVERAGE_DAYS` | délai de livraison du fournisseur et jours de ventes couverts par une commande suggérée | `7`, `30` |
 | `QUOTE_VALIDITY_DAYS` | validité d'un devis quand aucune date n'est choisie | `30` |
-| `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur imprimé en haut des factures PDF (une valeur vide est omise) | vides |
+| `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_TAX_NUMBER`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_BANK_ACCOUNT` | vendeur des documents, lu au premier démarrage seulement ; ensuite il se modifie sur l'écran « Entreprise » | vides |
 
 ## Développement local
 
@@ -170,8 +206,8 @@ L'application est sur http://localhost:4200.
 
 | | Commande | |
 |---|---|---|
-| Backend | `./mvnw test` (dans `backend/`) | 367 tests ; `contextLoads` a besoin de PostgreSQL |
-| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 486 tests |
+| Backend | `./mvnw test` (dans `backend/`) | 475 tests ; les tests d'intégration ont besoin de PostgreSQL |
+| Frontend | `npx ng test --watch=false --browsers=ChromeHeadless` (dans `frontend/`) | 618 tests |
 | Build | `npx ng build` (dans `frontend/`) | vérifie aussi les templates stricts et les budgets |
 
 La CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) tourne à chaque push

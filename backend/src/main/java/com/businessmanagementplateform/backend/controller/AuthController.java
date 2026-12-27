@@ -4,8 +4,10 @@ import com.businessmanagementplateform.backend.dto.ChangePasswordRequest;
 import com.businessmanagementplateform.backend.dto.LoginRequest;
 import com.businessmanagementplateform.backend.dto.LoginResponse;
 import com.businessmanagementplateform.backend.dto.UserProfileResponse;
+import com.businessmanagementplateform.backend.security.ClientAddress;
 import com.businessmanagementplateform.backend.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,8 +29,8 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return authService.login(request, ClientAddress.of(http));
     }
 
     @GetMapping("/me")

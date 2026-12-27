@@ -54,6 +54,9 @@ type Rule = [ApiErrorCode, RegExp, (...groups: string[]) => string, string?];
 const RULES: Rule[] = [
   // Authentication and rights
   ['INVALID_CREDENTIALS', /^Invalid credentials or inactive account$/, () => 'Email ou mot de passe incorrect, ou compte désactivé.'],
+  ['TOO_MANY_LOGIN_ATTEMPTS', /^Too many failed logins: try again in (\d+) minutes$/,
+    minutes => `Trop d'essais de connexion manqués. Réessayez dans ${minutes} minute${Number(minutes) > 1 ? 's' : ''}.`,
+    'Trop d\'essais de connexion manqués. Réessayez dans quelques minutes.'],
   ['UNAUTHENTICATED', /^Authentication required/, () => 'Votre session a expiré. Veuillez vous reconnecter.'],
   ['ACCESS_DENIED', /^Access denied/, () => 'Vous n\'avez pas les droits nécessaires pour cette action.'],
 

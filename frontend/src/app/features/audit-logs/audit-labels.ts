@@ -96,6 +96,7 @@ const VERBS: Record<string, string> = {
 const FIXED_ACTIONS: Record<string, string> = {
   LOGIN: 'Connexion',
   LOGIN_FAILED: 'Échec de connexion',
+  LOGIN_BLOCKED: 'Connexion bloquée',
   CHANGE_PASSWORD: 'Changement de mot de passe'
 };
 
@@ -123,7 +124,7 @@ export function entityTypeLabel(value: string | null): string {
 
 /** Color of the chip of an action: creations green, changes orange, deletions and refused logins red. */
 export function actionTone(action: string): AuditTone {
-  if (action === 'LOGIN_FAILED' || action.startsWith('DELETE_')) {
+  if (action === 'LOGIN_FAILED' || action === 'LOGIN_BLOCKED' || action.startsWith('DELETE_')) {
     return 'danger';
   }
   if (action === 'CHANGE_PASSWORD' || action.startsWith('UPDATE_')) {
@@ -139,7 +140,7 @@ export function actionTone(action: string): AuditTone {
 export const ACTION_GROUPS: OptionGroup[] = [
   {
     label: 'Compte',
-    options: ['LOGIN', 'LOGIN_FAILED', 'CHANGE_PASSWORD'].map(value => ({ value, label: actionLabel(value) }))
+    options: ['LOGIN', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'CHANGE_PASSWORD'].map(value => ({ value, label: actionLabel(value) }))
   },
   ...['CREATE', 'UPDATE', 'DELETE'].map(verb => ({
     label: VERBS[verb],
