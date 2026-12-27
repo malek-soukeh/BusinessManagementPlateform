@@ -59,7 +59,7 @@ class QuotePdfServiceTest {
     void render_buildsAQuoteToSign() throws IOException {
         when(quoteService.findVisible(9L, null)).thenReturn(quote(QuoteStatus.SENT, "Livraison sous 10 jours."));
 
-        QuotePdf pdf = new QuotePdfService(quoteService, COMPANY).render(9L, null);
+        QuotePdf pdf = new QuotePdfService(quoteService, () -> COMPANY).render(9L, null);
 
         assertThat(pdf.fileName()).isEqualTo("devis-DEV-2026-00009.pdf");
         assertThat(text(pdf.content())).contains(
@@ -77,17 +77,17 @@ class QuotePdfServiceTest {
         quote.setOrder(Order.builder().id(12L).orderNumber("ORD-2026-00012").build());
         when(quoteService.findVisible(9L, null)).thenReturn(quote);
 
-        assertThat(text(new QuotePdfService(quoteService, COMPANY).render(9L, null).content()))
+        assertThat(text(new QuotePdfService(quoteService, () -> COMPANY).render(9L, null).content()))
                 .contains("Commande : ORD-2026-00012").doesNotContain("Conditions :");
     }
 
     @Test
     void render_marksARejectedOrExpiredQuote() throws IOException {
         when(quoteService.findVisible(9L, null)).thenReturn(quote(QuoteStatus.REJECTED, null));
-        assertThat(text(new QuotePdfService(quoteService, COMPANY).render(9L, null).content())).contains("DEVIS REFUSÉ");
+        assertThat(text(new QuotePdfService(quoteService, () -> COMPANY).render(9L, null).content())).contains("DEVIS REFUSÉ");
 
         when(quoteService.findVisible(9L, null)).thenReturn(quote(QuoteStatus.EXPIRED, null));
-        assertThat(text(new QuotePdfService(quoteService, COMPANY).render(9L, null).content())).contains("DEVIS EXPIRÉ");
+        assertThat(text(new QuotePdfService(quoteService, () -> COMPANY).render(9L, null).content())).contains("DEVIS EXPIRÉ");
     }
 
     @Test
@@ -95,7 +95,7 @@ class QuotePdfServiceTest {
         when(quoteService.findVisible(9L, "other@techdistrib.tn"))
                 .thenThrow(new ResourceNotFoundException("Quote not found with id 9"));
 
-        assertThatThrownBy(() -> new QuotePdfService(quoteService, COMPANY).render(9L, "other@techdistrib.tn"))
+        assertThatThrownBy(() -> new QuotePdfService(quoteService, () -> COMPANY).render(9L, "other@techdistrib.tn"))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }

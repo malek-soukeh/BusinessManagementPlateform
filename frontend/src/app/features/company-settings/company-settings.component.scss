@@ -1,0 +1,28 @@
+.letterhead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 20px;
+  border: 1px solid var(--app-border);
+  border-left: 3px solid var(--app-primary);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-2);
+  color: var(--app-text-2);
+  font-size: 13px;
+}
+
+.letterhead-name {
+  color: var(--app-text);
+  font-size: 16px;
+
+  &.missing {
+    color: var(--app-muted);
+    font-weight: 500;
+  }
+}
+
+.updated-at {
+  margin-right: auto;
+  color: var(--app-muted);
+  font-size: 13px;
+}

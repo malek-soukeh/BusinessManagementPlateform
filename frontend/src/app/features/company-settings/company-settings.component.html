@@ -1,0 +1,100 @@
+<div class="page narrow">
+  <app-page-header
+    title="Paramètres de l'entreprise"
+    subtitle="L'en-tête de vos factures, devis, avoirs, bons de commande, reçus de caisse et e-mails."
+    [breadcrumbs]="[{ label: 'Administration' }, { label: 'Entreprise' }]"
+  ></app-page-header>
+
+  <mat-card class="form-skeleton" *ngIf="loading" aria-busy="true" aria-label="Chargement des paramètres">
+    <app-skeleton height="40px"></app-skeleton>
+    <app-skeleton height="40px"></app-skeleton>
+  </mat-card>
+
+  <div class="panel error-panel load-error" role="alert" *ngIf="loadError">
+    <mat-icon aria-hidden="true">error_outline</mat-icon>
+    <span class="error-message">{{ loadError }}</span>
+  </div>
+
+  <mat-card class="form-card" *ngIf="!loading && !loadError">
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <section class="form-section">
+        <div>
+          <h2 class="form-section-title">Identité</h2>
+          <p class="form-section-text">Obligatoire sur une facture : la raison sociale, l'adresse et le matricule fiscal.</p>
+        </div>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Raison sociale</mat-label>
+            <input matInput formControlName="name" autocomplete="organization" />
+            <mat-error *ngIf="form.controls.name.hasError('required')">La raison sociale est obligatoire.</mat-error>
+            <mat-error *ngIf="form.controls.name.hasError('maxlength')">150 caractères maximum.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Matricule fiscal</mat-label>
+            <input matInput formControlName="taxNumber" autocomplete="off" class="uppercase" placeholder="1234567/A/M/000" />
+            <mat-error *ngIf="form.controls.taxNumber.hasError('maxlength')">50 caractères maximum.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="span-2">
+            <mat-label>Adresse</mat-label>
+            <input matInput formControlName="address" autocomplete="street-address" />
+            <mat-error *ngIf="form.controls.address.hasError('maxlength')">255 caractères maximum.</mat-error>
+          </mat-form-field>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h2 class="form-section-title">Coordonnées</h2>
+          <p class="form-section-text">L'e-mail sert aussi d'expéditeur aux messages envoyés aux clients.</p>
+        </div>
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Téléphone</mat-label>
+            <input matInput formControlName="phone" autocomplete="tel" />
+            <mat-error *ngIf="form.controls.phone.hasError('maxlength')">20 caractères maximum.</mat-error>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Email</mat-label>
+            <input matInput type="email" formControlName="email" autocomplete="email" />
+            <mat-error *ngIf="form.controls.email.hasError('email')">Format d'email invalide.</mat-error>
+            <mat-error *ngIf="form.controls.email.hasError('maxlength')">255 caractères maximum.</mat-error>
+          </mat-form-field>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h2 class="form-section-title">Banque</h2>
+          <p class="form-section-text">Imprimé au bas des factures et des devis pour le règlement par virement.</p>
+        </div>
+        <div class="form-grid">
+          <mat-form-field appearance="outline" class="span-2">
+            <mat-label>RIB</mat-label>
+            <input matInput formControlName="bankAccount" autocomplete="off" class="tabular" />
+            <mat-error *ngIf="form.controls.bankAccount.hasError('maxlength')">50 caractères maximum.</mat-error>
+          </mat-form-field>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h2 class="form-section-title">Aperçu</h2>
+          <p class="form-section-text">Le haut de vos documents, tel que vous le saisissez.</p>
+        </div>
+        <div class="letterhead" aria-label="Aperçu de l'en-tête">
+          <strong class="letterhead-name" [class.missing]="!preview.name">{{ preview.name || 'Raison sociale' }}</strong>
+          <span *ngFor="let line of preview.lines">{{ line }}</span>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <p class="form-error error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
+        <span class="updated-at" *ngIf="updatedAt && !errorMessage">Modifié le {{ updatedAt | date: "dd/MM/yyyy 'à' HH:mm" }}</span>
+        <button mat-flat-button color="primary" type="submit" id="save-company" [disabled]="saving">
+          <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
+          Enregistrer
+        </button>
+      </div>
+    </form>
+  </mat-card>
+</div>

@@ -4,6 +4,7 @@ import com.businessmanagementplateform.backend.dto.SaleItemRequest;
 import com.businessmanagementplateform.backend.dto.SaleTenderRequest;
 import com.businessmanagementplateform.backend.security.CurrentUser;
 import com.businessmanagementplateform.backend.document.CompanyProperties;
+import com.businessmanagementplateform.backend.document.CompanySource;
 import com.businessmanagementplateform.backend.dto.CreateInvoiceRequest;
 import com.businessmanagementplateform.backend.dto.CreateSaleRequest;
 import com.businessmanagementplateform.backend.dto.PageResponse;
@@ -82,7 +83,7 @@ public class SaleService {
     private final InvoiceService invoiceService;
     private final PaymentService paymentService;
     private final SaleMapper saleMapper;
-    private final CompanyProperties company;
+    private final CompanySource companySource;
     private final CurrentUser currentUser;
     private final Clock clock;
     private final BigDecimal stampDuty;
@@ -98,7 +99,7 @@ public class SaleService {
                        InvoiceService invoiceService,
                        PaymentService paymentService,
                        SaleMapper saleMapper,
-                       CompanyProperties company,
+                       CompanySource companySource,
                        CurrentUser currentUser,
                        Clock clock,
                        @Value("${app.pos.stamp-duty:1.000}") BigDecimal stampDuty,
@@ -113,7 +114,7 @@ public class SaleService {
         this.invoiceService = invoiceService;
         this.paymentService = paymentService;
         this.saleMapper = saleMapper;
-        this.company = company;
+        this.companySource = companySource;
         this.currentUser = currentUser;
         this.clock = clock;
         this.stampDuty = stampDuty.setScale(3, RoundingMode.HALF_UP);
@@ -233,6 +234,7 @@ public class SaleService {
     }
 
     public SaleSettingsResponse settings() {
+        CompanyProperties company = companySource.current();
         return new SaleSettingsResponse(invoiceService.taxRate(), stampDuty, maxDiscount(),
                 company.name(), company.address(), company.phone(), company.taxNumber());
     }

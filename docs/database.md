@@ -453,6 +453,10 @@ un produit au plus une fois par devis.
 
 `purchase_order_items` : `purchase_order_id` (FK CASCADE), `product_id` (FK RESTRICT, unique par bon), `quantity` (> 0), `unit_cost` HT (>= 0), `subtotal`, `received_quantity` (de 0 à `quantity`).
 
+### 3.19 `company_settings` (paramètres de l'entreprise, V29)
+
+Une seule ligne (`id` = 1, CHECK) : `name`, `address`, `tax_number`, `phone`, `email`, `bank_account`, `created_at`, `updated_at`, toutes facultatives (une valeur vide n'est pas imprimée). Écrite au premier démarrage à partir des variables `COMPANY_*`, puis modifiée seulement depuis l'écran (D52).
+
 ---
 
 ## 4. Énumérations
@@ -608,6 +612,7 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V17 | rôle `COURIER` (livreur) et table `deliveries` |
 | V19 | échecs de livraison (`deliveries.failed_at`, `failure_reason`, `failure_note`, `failed_attempts`) |
 | V20 | remboursements (`payments.refunded_at`, `refunded_by`, `refund_reason`) et table `cash_sessions`, retirée en V21 |
+| V29 | table `company_settings` (paramètres de l'entreprise, une seule ligne) |
 | V28 | achats : tables `suppliers`, `purchase_orders`, `purchase_order_items`, séquence `purchase_order_number_seq` ; `stock_movements.purchase_order_id` ; motif de stock `PURCHASE_RECEIVED` |
 | V27 | TVA par produit : `products.tax_rate`, `order_items.tax_rate`, `quote_items.tax_rate` ; tables `invoice_taxes` et `credit_note_taxes` (TVA par taux) |
 | V26 | `products.barcode` (unique si renseigné), `order_items.discount_rate` |
@@ -619,4 +624,4 @@ Les décisions D1 à D8 sont dans `docs/architecture.md`.
 | V18 | rôle `CASHIER` (caissier), `orders.sale_type` et `client_request_id`, `customers.walk_in`, `payments.cash_received` |
 
 Une migration déjà appliquée n'est jamais modifiée : tout changement passe par une
-nouvelle migration (V29, V30…).
+nouvelle migration (V30, V31…).

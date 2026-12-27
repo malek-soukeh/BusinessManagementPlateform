@@ -78,7 +78,7 @@ class InvoicePdfServiceTest {
         when(invoiceService.findVisible(9L, null)).thenReturn(invoice(InvoiceStatus.ISSUED));
         when(invoiceService.paidAmount(9L)).thenReturn(new BigDecimal("500.000"));
 
-        InvoicePdf pdf = new InvoicePdfService(invoiceService, COMPANY).render(9L, null);
+        InvoicePdf pdf = new InvoicePdfService(invoiceService, () -> COMPANY).render(9L, null);
 
         assertThat(pdf.fileName()).isEqualTo("facture-INV-2026-00009.pdf");
         assertThat(new String(pdf.content(), 0, 5)).isEqualTo("%PDF-");
@@ -103,7 +103,7 @@ class InvoicePdfServiceTest {
         when(invoiceService.findVisible(9L, null)).thenReturn(invoice(InvoiceStatus.CANCELLED));
         when(invoiceService.paidAmount(9L)).thenReturn(new BigDecimal("0.000"));
 
-        String text = text(new InvoicePdfService(invoiceService, COMPANY).render(9L, null).content());
+        String text = text(new InvoicePdfService(invoiceService, () -> COMPANY).render(9L, null).content());
 
         assertThat(text).contains("FACTURE ANNULÉE").doesNotContain("Reste à payer");
     }
@@ -114,7 +114,7 @@ class InvoicePdfServiceTest {
         when(invoiceService.paidAmount(9L)).thenReturn(new BigDecimal("0.000"));
         CompanyProperties empty = new CompanyProperties("", null, null, null, null, null);
 
-        String text = text(new InvoicePdfService(invoiceService, empty).render(9L, null).content());
+        String text = text(new InvoicePdfService(invoiceService, () -> empty).render(9L, null).content());
 
         assertThat(text).contains("FACTURE", "Total TTC").doesNotContain("RIB", "Déjà payé", "1234567");
     }
@@ -124,7 +124,7 @@ class InvoicePdfServiceTest {
         when(invoiceService.findVisible(9L, "other@techdistrib.tn"))
                 .thenThrow(new ResourceNotFoundException("Invoice not found with id 9"));
 
-        assertThatThrownBy(() -> new InvoicePdfService(invoiceService, COMPANY).render(9L, "other@techdistrib.tn"))
+        assertThatThrownBy(() -> new InvoicePdfService(invoiceService, () -> COMPANY).render(9L, "other@techdistrib.tn"))
                 .isInstanceOf(ResourceNotFoundException.class);
         verifyNoMoreInteractions(invoiceService);
     }

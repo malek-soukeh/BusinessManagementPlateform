@@ -101,7 +101,7 @@ class SaleServiceTest {
     void setUp() {
         service = new SaleService(productRepository, orderRepository, customerRepository, invoiceRepository,
                 paymentRepository, userRepository, orderService, invoiceService, paymentService, new SaleMapper(),
-                new CompanyProperties("TechDistrib", null, null, null, null, null), currentUser, CLOCK, STAMP,
+                () -> new CompanyProperties("TechDistrib", null, null, null, null, null), currentUser, CLOCK, STAMP,
                 new BigDecimal("10"));
     }
 

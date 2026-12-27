@@ -26,7 +26,7 @@ import static com.businessmanagementplateform.backend.document.PdfBlocks.totalRo
 public class InvoicePdfService {
 
     private final InvoiceService invoiceService;
-    private final CompanyProperties company;
+    private final CompanySource companySource;
 
     /** The file to download: its name and its bytes. */
     public record InvoicePdf(String fileName, byte[] content) {
@@ -38,7 +38,7 @@ public class InvoicePdfService {
         Invoice invoice = invoiceService.findVisible(invoiceId, ownerEmail);
         BigDecimal paid = invoiceService.paidAmount(invoiceId);
         byte[] content = PdfBlocks.render("Facture " + invoice.getInvoiceNumber(), document -> {
-            document.add(PdfBlocks.header(company, "FACTURE", List.of(
+            document.add(PdfBlocks.header(companySource.current(), "FACTURE", List.of(
                     "N° " + invoice.getInvoiceNumber(),
                     "Date : " + date(invoice.getIssueDate()),
                     "Commande : " + invoice.getOrder().getOrderNumber())));
@@ -85,8 +85,9 @@ public class InvoicePdfService {
     private Paragraph footer(Invoice invoice) {
         Paragraph footer = new Paragraph();
         footer.add(small("Conditions de paiement : comptant."));
-        if (!blank(company.bankAccount())) {
-            footer.add(small("Règlement par virement : RIB " + company.bankAccount()));
+        String bankAccount = companySource.current().bankAccount();
+        if (!blank(bankAccount)) {
+            footer.add(small("Règlement par virement : RIB " + bankAccount));
         }
         footer.add(small("Merci de votre confiance."));
         return footer;

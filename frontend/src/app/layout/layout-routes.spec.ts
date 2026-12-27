@@ -40,6 +40,12 @@ describe('layout routes', () => {
     expect(String(result)).toBe('/dashboard');
   });
 
+  it('opens the company settings to an administrator only', () => {
+    expect(open('company-settings', 'ADMIN')).toEqual([true]);
+    expect(String(open('company-settings', 'MANAGER')[0])).toBe('/dashboard');
+    expect(String(open('company-settings', 'EMPLOYEE')[0])).toBe('/dashboard');
+  });
+
   it('opens the users to an administrator only', () => {
     expect(open('users', 'ADMIN')).toEqual([true]);
     expect(String(open('users', 'MANAGER')[0])).toBe('/dashboard');
@@ -59,7 +65,7 @@ describe('layout routes', () => {
     expect(open('deliveries', 'COURIER')).toEqual([true]);
     expect(open('deliveries', 'MANAGER')).toEqual([true]);
     expect(String(open('deliveries', 'EMPLOYEE')[0])).toBe('/dashboard');
-    for (const path of [...STAFF_PAGES, 'categories', 'restock', 'purchases', 'suppliers', 'reports', 'users', 'audit-logs']) {
+    for (const path of [...STAFF_PAGES, 'categories', 'restock', 'purchases', 'suppliers', 'reports', 'company-settings', 'users', 'audit-logs']) {
       expect(String(open(path, 'COURIER')[0])).withContext(path).toBe('/deliveries');
     }
   });
@@ -68,7 +74,7 @@ describe('layout routes', () => {
     expect(open('pos', 'CASHIER')).toEqual([true]);
     expect(open('pos', 'MANAGER')).toEqual([true]);
     expect(String(open('pos', 'EMPLOYEE')[0])).toBe('/dashboard');
-    for (const path of [...STAFF_PAGES, 'deliveries', 'categories', 'restock', 'purchases', 'suppliers', 'reports', 'users', 'audit-logs']) {
+    for (const path of [...STAFF_PAGES, 'deliveries', 'categories', 'restock', 'purchases', 'suppliers', 'reports', 'company-settings', 'users', 'audit-logs']) {
       expect(String(open(path, 'CASHIER')[0])).withContext(path).toBe('/pos');
     }
   });

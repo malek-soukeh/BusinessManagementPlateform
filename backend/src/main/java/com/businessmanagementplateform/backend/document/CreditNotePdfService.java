@@ -24,14 +24,14 @@ import static com.businessmanagementplateform.backend.document.PdfBlocks.totalRo
 public class CreditNotePdfService {
 
     private final CreditNoteService creditNoteService;
-    private final CompanyProperties company;
+    private final CompanySource companySource;
 
     @Transactional(readOnly = true)
     public InvoicePdf render(Long invoiceId, Long id, String ownerEmail) {
         CreditNote note = creditNoteService.findVisible(invoiceId, id, ownerEmail);
         Invoice invoice = note.getInvoice();
         byte[] content = PdfBlocks.render("Avoir " + note.getCreditNoteNumber(), document -> {
-            document.add(PdfBlocks.header(company, "AVOIR", List.of(
+            document.add(PdfBlocks.header(companySource.current(), "AVOIR", List.of(
                     "N° " + note.getCreditNoteNumber(),
                     "Date : " + date(note.getIssueDate()),
                     "Facture d'origine : " + invoice.getInvoiceNumber() + " du " + date(invoice.getIssueDate()))));

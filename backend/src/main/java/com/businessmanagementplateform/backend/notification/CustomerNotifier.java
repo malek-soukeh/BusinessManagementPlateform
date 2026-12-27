@@ -1,7 +1,7 @@
 package com.businessmanagementplateform.backend.notification;
 
 import com.businessmanagementplateform.backend.notification.CustomerMessages.Message;
-import com.businessmanagementplateform.backend.document.CompanyProperties;
+import com.businessmanagementplateform.backend.document.CompanySource;
 import com.businessmanagementplateform.backend.document.InvoicePdfService;
 import com.businessmanagementplateform.backend.entity.Delivery;
 import com.businessmanagementplateform.backend.entity.Invoice;
@@ -38,7 +38,7 @@ public class CustomerNotifier {
     private final InvoicePdfService invoicePdfService;
     private final DeliveryRules deliveryRules;
     private final Mailer mailer;
-    private final CompanyProperties company;
+    private final CompanySource companySource;
     private final MailProperties properties;
     private final Clock clock;
 
@@ -53,7 +53,7 @@ public class CustomerNotifier {
         if (invoice == null || !canWrite(invoice.getOrder())) {
             return;
         }
-        Message message = CustomerMessages.invoice(invoice, company);
+        Message message = CustomerMessages.invoice(invoice, companySource.current());
         byte[] pdf = invoicePdfService.render(invoice.getId(), null).content();
         if (send(invoice.getOrder(), message, "facture-" + invoice.getInvoiceNumber() + ".pdf", pdf)) {
             invoice.setEmailedAt(Instant.now(clock));
@@ -71,7 +71,7 @@ public class CustomerNotifier {
             return;
         }
         send(delivery.getOrder(), CustomerMessages.failedDelivery(delivery.getOrder(), delivery.getFailureReason(),
-                deliveryRules.autoCancelAt(delivery), clock.getZone(), company), null, null);
+                deliveryRules.autoCancelAt(delivery), clock.getZone(), companySource.current()), null, null);
     }
 
     private boolean canWrite(Order order) {
@@ -91,6 +91,6 @@ public class CustomerNotifier {
     }
 
     private String from() {
-        return properties.from() == null || properties.from().isBlank() ? company.email() : properties.from();
+        return properties.from() == null || properties.from().isBlank() ? companySource.current().email() : properties.from();
     }
 }

@@ -87,6 +87,11 @@ export const layoutRoutes: Routes = [
         loadChildren: () => import('../features/reports/reports.module').then(m => m.ReportsModule)
       },
       {
+        path: 'company-settings',
+        canActivate: [roleGuard(['ADMIN'])],
+        loadChildren: () => import('../features/company-settings/company-settings.module').then(m => m.CompanySettingsModule)
+      },
+      {
         path: 'users',
         canActivate: [roleGuard(['ADMIN'])],
         loadChildren: () => import('../features/users/users.module').then(m => m.UsersModule)

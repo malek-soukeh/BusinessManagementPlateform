@@ -64,6 +64,7 @@ export const ENTITY_TYPES: Option[] = [
   { value: 'SUPPLIER', label: 'Fournisseur' },
   { value: 'PURCHASE_ORDER', label: 'Bon de commande' },
   { value: 'RECEPTION', label: 'Réception fournisseur' },
+  { value: 'COMPANY_SETTING', label: 'Paramètres de l\'entreprise' },
   { value: 'USER', label: 'Utilisateur' }
 ];
 
@@ -82,6 +83,7 @@ const ENTITY_PHRASES: Record<string, string> = {
   SUPPLIER: 'de fournisseur',
   PURCHASE_ORDER: 'de bon de commande',
   RECEPTION: 'de réception fournisseur',
+  COMPANY_SETTING: 'des paramètres de l\'entreprise',
   USER: 'd\'utilisateur'
 };
 

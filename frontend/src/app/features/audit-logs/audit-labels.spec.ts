@@ -13,6 +13,7 @@ describe('audit labels', () => {
       expect(actionLabel('UPDATE_PRODUCT')).toBe('Modification de produit');
       expect(actionLabel('DELETE_CUSTOMER')).toBe('Suppression de client');
       expect(actionLabel('UPDATE_USER')).toBe('Modification d\'utilisateur');
+      expect(actionLabel('UPDATE_COMPANY_SETTING')).toBe('Modification des paramètres de l\'entreprise');
     });
 
     it('still reads an action on a record it does not know', () => {

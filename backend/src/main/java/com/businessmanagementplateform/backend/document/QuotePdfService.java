@@ -32,7 +32,7 @@ import static com.businessmanagementplateform.backend.document.PdfBlocks.totalRo
 public class QuotePdfService {
 
     private final QuoteService quoteService;
-    private final CompanyProperties company;
+    private final CompanySource companySource;
 
     public record QuotePdf(String fileName, byte[] content) {
     }
@@ -45,6 +45,7 @@ public class QuotePdfService {
         BigDecimal tax = vat.tax();
         BigDecimal totalWithTax = quote.getTotalAmount().add(tax);
 
+        CompanyProperties company = companySource.current();
         byte[] content = PdfBlocks.render("Devis " + quote.getQuoteNumber(), document -> {
             List<String> references = new ArrayList<>(List.of(
                     "N° " + quote.getQuoteNumber(),

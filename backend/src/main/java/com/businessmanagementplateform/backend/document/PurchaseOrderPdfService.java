@@ -24,7 +24,7 @@ import static com.businessmanagementplateform.backend.document.PdfBlocks.totalRo
 public class PurchaseOrderPdfService {
 
     private final PurchaseOrderService purchaseOrderService;
-    private final CompanyProperties company;
+    private final CompanySource companySource;
 
     public record PurchaseOrderPdf(String fileName, byte[] content) {
     }
@@ -39,7 +39,7 @@ public class PurchaseOrderPdfService {
             if (order.getExpectedDate() != null) {
                 references.add("Livraison souhaitée : " + date(order.getExpectedDate()));
             }
-            document.add(PdfBlocks.header(company, "BON DE COMMANDE", references));
+            document.add(PdfBlocks.header(companySource.current(), "BON DE COMMANDE", references));
             if (order.getStatus() == PurchaseOrderStatus.CANCELLED) {
                 document.add(PdfBlocks.warning("BON DE COMMANDE ANNULÉ"));
             }

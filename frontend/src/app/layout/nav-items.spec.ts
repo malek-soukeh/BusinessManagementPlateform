@@ -48,7 +48,7 @@ describe('visibleNavItems', () => {
       'Gestion: Clients, Produits, Catégories, Stock, Réapprovisionnement',
       'Achats: Bons de commande, Fournisseurs',
       'Ventes: Caisse, Devis, Commandes, Livraisons, Factures, Rapports',
-      'Administration: Utilisateurs, Journal d\'audit'
+      'Administration: Entreprise, Utilisateurs, Journal d\'audit'
     ]);
     expect(groups('EMPLOYEE')).toEqual([
       '-: Tableau de bord',

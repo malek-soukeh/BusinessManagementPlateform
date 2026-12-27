@@ -111,4 +111,13 @@ class AuditActionResolverTest {
     void theLoginIsNotRecordedByTheRoute() {
         assertThat(AuditActionResolver.resolve("POST", "/api/auth/login")).isEmpty();
     }
+
+    @Test
+    void theCompanySettingsAreASingleRecordWithoutId() {
+        Resolved update = resolve("PUT", "/api/company-settings");
+
+        assertThat(update.action()).isEqualTo("UPDATE_COMPANY_SETTING");
+        assertThat(update.entityType()).isEqualTo("COMPANY_SETTING");
+        assertThat(update.entityId()).isNull();
+    }
 }

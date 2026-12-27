@@ -33,6 +33,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Livraisons', icon: 'route', route: '/deliveries', roles: ['ADMIN', 'MANAGER', 'COURIER'], group: 'Ventes' },
   { label: 'Factures', icon: 'receipt_long', route: '/invoices', roles: STAFF, group: 'Ventes' },
   { label: 'Rapports', icon: 'bar_chart', route: '/reports', roles: MANAGEMENT, group: 'Ventes' },
+  { label: 'Entreprise', icon: 'business', route: '/company-settings', roles: ['ADMIN'], group: 'Administration' },
   { label: 'Utilisateurs', icon: 'manage_accounts', route: '/users', roles: ['ADMIN'], group: 'Administration' },
   { label: 'Journal d\'audit', icon: 'history', route: '/audit-logs', roles: MANAGEMENT, group: 'Administration' }
 ];

@@ -58,7 +58,7 @@ class CustomerNotifierTest {
     @BeforeEach
     void setUp() {
         notifier = new CustomerNotifier(invoiceRepository, deliveryRepository, invoicePdfService,
-                new DeliveryRules(24), mailer, new CompanyProperties("TechDistrib", null, null, null, "contact@td.tn", null),
+                new DeliveryRules(24), mailer, () -> new CompanyProperties("TechDistrib", null, null, null, "contact@td.tn", null),
                 new MailProperties(""), Clock.fixed(NOW, ZoneId.of("Africa/Tunis")));
     }
 
