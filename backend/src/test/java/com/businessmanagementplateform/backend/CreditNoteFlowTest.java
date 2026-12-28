@@ -76,6 +76,10 @@ class CreditNoteFlowTest {
     @Autowired
     private ReportService reportService;
 
+    /** The clock of the application (Tunis): the system one of the CI is UTC, a day behind after midnight. */
+    @Autowired
+    private java.time.Clock clock;
+
     private final String run = UUID.randomUUID().toString().substring(0, 8);
     private User manager;
     private Product product;
@@ -171,7 +175,7 @@ class CreditNoteFlowTest {
         assertThat(pdfs.render(invoiceId, first.id(), null).content()).isNotEmpty();
         assertThat(invoicePdfs.render(invoiceId, null).content()).isNotEmpty();
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         assertThat(reports.productSales(List.of(InvoiceStatus.PAID), today.minusDays(1), today.plusDays(1)))
                 .filteredOn(row -> row.productId().equals(product.getId()))
                 .singleElement().satisfies(row -> assertThat(row.toString()).contains("=0"));
@@ -186,7 +190,7 @@ class CreditNoteFlowTest {
                 .quantity(10).minimumStock(0).build();
         em.persist(reduced);
         em.flush();
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         BigDecimal reducedVatBefore = vatAt("7.00", today);
 
         // 2 x 10.000 at 19 % and 1 x 20.000 at 7 %, 4.000 off: 2.000 on each rate.
